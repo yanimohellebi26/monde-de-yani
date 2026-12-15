@@ -312,10 +312,55 @@ function tableauBureau(mesh)
     }))
 }
 
+// ------------------------------------------------------------------ piste : tableau du chrono
+
+const chrono = { texture: null, meilleur: null, dernier: null, cible: 24 }
+
+function dessinerChrono(ctx, w, h)
+{
+    const f = (s) => s ? `${s.toFixed(2).replace('.', ',')} s` : '--,-- s'
+    ctx.fillStyle = '#0b1020'
+    ctx.fillRect(0, 0, w, h)
+    // petites lampes du tableau
+    ctx.fillStyle = '#16203a'
+    for(let x = 12; x < w; x += 24)
+        for(let y = 12; y < h; y += 24)
+            ctx.fillRect(x - 3, y - 3, 6, 6)
+    ctx.textAlign = 'left'
+    ctx.fillStyle = '#8fb8ff'
+    ctx.font = `800 38px ${POLICE}`
+    ctx.fillText('MEILLEUR TOUR', 50, 80)
+    ctx.fillStyle = OR
+    ctx.font = `900 150px ${POLICE}`
+    ctx.fillText(f(chrono.meilleur), 44, 228)
+    ctx.fillStyle = '#c9cfe8'
+    ctx.font = `700 40px ${POLICE}`
+    ctx.fillText(`Dernier : ${f(chrono.dernier)}`, 50, 320)
+    ctx.textAlign = 'right'
+    ctx.fillText(`À battre : ${chrono.cible} s`, w - 50, 320)
+}
+
+/** met à jour le tableau d'affichage de la piste (appelé par Piste.js) */
+export function majChrono(meilleur, dernier, cible)
+{
+    chrono.meilleur = meilleur
+    chrono.dernier = dernier
+    chrono.cible = cible ?? chrono.cible
+    chrono.texture?.userData.redessiner()
+}
+
+function tableauChrono(mesh)
+{
+    chrono.texture = toile(1024, 412, dessinerChrono)
+    materiau(mesh, chrono.texture)
+}
+
 // ------------------------------------------------------------------ aiguillage
 
 export function remplirImage(piece, slot, mesh)
 {
+    if(piece === 'sport' && slot === 'Chrono')
+        return tableauChrono(mesh)
     if(piece === 'cine')
     {
         if(slot === 'Ecran')

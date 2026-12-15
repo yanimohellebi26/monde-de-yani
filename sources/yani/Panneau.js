@@ -37,6 +37,7 @@ const THEMES = {
     anime: { accent: '#ff6f91', police: POLICES.ui },
     bureau: { accent: '#8fd8c0', police: POLICES.ui },
     arcade: { accent: '#c77dff', police: POLICES.pixel },
+    sport: { accent: '#e8604a', police: POLICES.affiche },
 }
 
 const ECRITS = Object.entries(import.meta.glob('./contenu/ecrits/*.md', { query: '?raw', import: 'default', eager: true }))
@@ -355,6 +356,9 @@ export class Panneau
             }),
             'bureau/statut': () => this.statut(),
             'arcade/jeux': () => this.jeux(),
+            'sport/course': () => this.sport('course'),
+            'sport/velo': () => this.sport('velo'),
+            'sport/natation': () => this.sport('natation'),
         }
     }
 
@@ -509,6 +513,31 @@ export class Panneau
             salle.appli?.lien ? h('a', { class: 'bouton', href: salle.appli.lien, target: '_blank', rel: 'noopener' }, `Mon appli de suivi : ${salle.appli.nom}`) : '',
         )
         this.afficher({ piece: 'gym', titre: 'Tableau des records', sous: salle.nom, exemple: EX_GYM || EX_SPORT, corps })
+    }
+
+    // -------------------------------------------------------------- piste, vélo, piscine
+
+    sport(quoi)
+    {
+        const donnees = { course, velo, natation }[quoi]
+        const titres = { course: 'La course', velo: 'Le vélo', natation: 'La natation' }
+        const corps = h('div', { class: 'pile' },
+            h('div', { class: 'case' }, h('small', {}, 'Rythme'), h('b', {}, `${donnees.parSemaine} par semaine`)),
+            h('table', {}, ...donnees.records.map((r) => h('tr', {}, h('td', {}, r.epreuve), h('td', {}, r.temps)))),
+            donnees.note ? h('p', { class: 'discret' }, donnees.note) : '',
+        )
+        if(quoi === 'course')
+        {
+            const meilleur = Number(localStorage.getItem('yaniMeilleurTour'))
+            corps.append(
+                h('div', { class: 'sous-titre' }, 'Le tour de piste'),
+                h('p', {}, `Passe la ligne d'arrivée, fais le tour dans le sens inverse des aiguilles d'une montre et repasse-la : le chrono part tout seul. En voiture, mon temps à battre est de ${course.tourDePiste} secondes.`),
+                meilleur ? h('div', { class: 'case' }, h('small', {}, 'Ton meilleur tour'), h('b', {}, `${meilleur.toFixed(2)} s`)) : '',
+            )
+        }
+        if(profil.liens.strava)
+            corps.append(h('a', { class: 'bouton', href: profil.liens.strava, target: '_blank', rel: 'noopener' }, 'Mon Strava'))
+        this.afficher({ piece: 'sport', titre: titres[quoi], exemple: EX_SPORT, corps })
     }
 
     // -------------------------------------------------------------- écrits

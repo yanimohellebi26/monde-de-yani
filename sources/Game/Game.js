@@ -10,6 +10,7 @@ import { Time } from './Time.js'
 import { Player } from './Player.js'
 import { Pieton } from '../yani/Pieton.js'
 import { Panneau } from '../yani/Panneau.js'
+import { Piste } from '../yani/Piste.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -158,6 +159,7 @@ export class Game
                 [ 'sceneryModel',                          `scenery/scenery${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'areasModel',                            `areas/areas${compressedModelSuffix}.glb${cb}`,                                       'gltf' ],
                 [ 'yaniBatiments',                         `yani/batiments.glb${cb}`,                                                          'gltf' ],
+                [ 'yaniDecor',                             `yani/decor.glb${cb}`,                                                              'gltf' ],
                 [ 'yaniPerso',                             `yani/perso.glb${cb}`,                                                              'gltf' ],
                 [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],
                 [ 'whisperFlameTexture',                   `whispers/whisperFlame.${compressedTextureExtension}${cb}`,                           compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
@@ -196,6 +198,7 @@ export class Game
         this.player = new Player()
         this.pieton = new Pieton()
         this.panneau = new Panneau()
+        this.piste = new Piste()
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()

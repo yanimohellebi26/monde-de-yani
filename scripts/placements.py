@@ -81,6 +81,15 @@ sp = L["spawn"]
 taken.append((sp["x"], sp["z"], 5))
 px_, pz_ = polar(L["portal"]["angle"], L["portal"]["r"])
 taken.append((px_, pz_, 5))
+# fontaine de la place
+taken.append((0, 0, L["plaza"]["fountainR"] + 1.5))
+# zone sportive (blender/decor.py) : piste, piscine, tribunes, tableau, range-vélos
+_t = L["track"]
+for _dx in (-10, -5, 0, 5, 10):
+    taken.append((_t["x"] + _dx, _t["z"], 12.5))
+for _dx in (-7, 7):
+    taken.append((_t["x"] + _dx, _t["z"] - _t["r"] - _t["w"] / 2 - 2.6, 4.5))
+taken.append((_t["x"] - 3.8, _t["z"] - _t["r"] - _t["w"] / 2 - 5.6, 2.8))
 
 out = {k: [] for k in ["oak", "birch", "cherry", "bushes", "flowers", "poleLights", "lanterns", "benches",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
@@ -135,10 +144,6 @@ for a in (45, 135, 225, 315):
     out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, 0, 0), 3), 1.09])
     taken.append((x, z, 1.6))
 t = L["track"]
-for dx in (-6, 6):
-    x, z = t["x"] + dx, t["z"] - t["r"] - t["w"] - 1.6
-    out["benches"].append([x, 0.76, round(z, 2), round(face(x, z, x, t["z"]), 3), 1.09])
-    taken.append((x, z, 1.6))
 for a in (60, 200, 300):
     x, z = polar(a, L["bikePath"]["r"] - 3)
     out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, x * 2, z * 2), 3), 1.09])
@@ -149,7 +154,7 @@ p = L["pool"]
 fx0, fx1 = t["x"] - t["straight"] / 2 - t["r"] - t["w"] - 1, t["x"] + t["straight"] / 2 + t["r"] + t["w"] + 1
 x = fx0
 while x <= fx1:
-    z = t["z"] - t["r"] - t["w"] - 3.4
+    z = t["z"] - t["r"] - t["w"] - 5.8
     if abs(x - t["x"]) > 2.6:  # entrée face au chemin
         out["fences"].append([round(x, 2), 1.04, round(z, 2), 0, 1])
     x += 2.14
@@ -208,7 +213,7 @@ out["respawns"].append(["landing", sp["x"], 0.5, sp["z"], heading(sp["angle"])])
 for b, cx, cz in BUILDINGS:
     x, z = polar(b["angle"], ring["r"] + ring["w"] / 2 + 2)
     out["respawns"].append([b["id"], round(x, 2), 0.5, round(z, 2), heading(b["angle"])])
-out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 6, 2), heading(180)])
+out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 9, 2), heading(180)])
 
 # ---------- trajet de la tornade ----------
 for i in range(16):

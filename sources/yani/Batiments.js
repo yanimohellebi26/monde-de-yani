@@ -19,11 +19,14 @@ const ETIQUETTES = {
     mangas: 'Les mangas',
     statut: 'Ce que je fais',
     jeux: 'Les jeux',
+    course: 'La course',
+    velo: 'Le vélo',
+    natation: 'La natation',
 }
 
 class Batiment extends Area
 {
-    constructor(model, id)
+    constructor(model, id, options = {})
     {
         // les noms finissent par __id dans Blender (unicité) : on les nettoie
         const images = []
@@ -45,7 +48,8 @@ class Batiment extends Area
 
         this.id = id
         this.images = images
-        this.events.on('boundingIn', () => this.game.achievements.setProgress('areas', id))
+        if(!options.decor)
+            this.events.on('boundingIn', () => this.game.achievements.setProgress('areas', id))
 
         this.setHaut()
         this.setPoints()
@@ -125,6 +129,12 @@ export class Batiments
         {
             const id = child.name
             this.items.set(id, new Batiment(child, id))
+        }
+        // fontaine, arche, piste et piscine : chargés de la même façon, sans compter comme bâtiments
+        for(const child of [ ...this.game.resources.yaniDecor.scene.children ])
+        {
+            const id = child.name
+            this.items.set(id, new Batiment(child, id, { decor: true }))
         }
     }
 }
