@@ -136,6 +136,11 @@ export class Salle
             o.layers.enable(CALQUE)
             this.objets.push(o)
         }
+        // la voiture garée devant la porte reste dehors
+        const voiture = new Set()
+        const vv = game.world.visualVehicle
+        for(const racine of [ vv?.parts?.chassis, vv?.antenna?.head ])
+            racine?.traverse((o) => voiture.add(o))
         scene.traverse((o) =>
         {
             if(o.isLight)
@@ -143,6 +148,8 @@ export class Salle
                 ajouter(o)
                 return
             }
+            if(voiture.has(o))
+                return
             if(!o.isMesh || o.isInstancedMesh || o.isLine2 || o.isLineSegments2 || !o.geometry?.attributes?.position)
                 return
             if(!o.geometry.boundingBox)
