@@ -67,8 +67,10 @@ export class Pieton
         this.vitesse = new THREE.Vector3()
         this.cap = 0
         this.tempsEnLAir = 0
-        this.sautDemande = -1
+        this.sautTampon = 0
         this.sautEnCours = false
+        this.hisse = 0
+        this.bloque = false
         this.phase = 0
         this.ecrasement = 0
         this.ecrasementVitesse = 0
@@ -185,7 +187,7 @@ export class Pieton
         this.game.inputs.events.on('suspensions', (action) =>
         {
             if(action.active && this.actif)
-                this.sautDemande = this.game.ticker.elapsed
+                this.sautTampon = REGLAGES.memoireSaut
         })
     }
 
@@ -307,6 +309,16 @@ export class Pieton
         else if(this.nage && profondeur < 0.75 && this.auSol)
             this.nage = false
 
+        // se hisser : en nageant contre un bord, on monte le long de la paroi et on passe par-dessus
+        if(this.nage && this.bloque && entree.lengthSq() > 0.01)
+            this.hisse = 0.3
+        if(this.hisse > 0)
+        {
+            this.hisse -= dt
+            if(this.nage && profondeur < 0.2)
+                this.nage = false
+        }
+
         // --- horizontal
         const vh = TMP.set(this.vitesse.x, 0, this.vitesse.z)
         if(this.nage)
@@ -354,23 +366,30 @@ export class Pieton
         else
             this.tempsEnLAir += dt
 
-        const sautMemorise = t - this.sautDemande < R.memoireSaut
+        // saut mémorisé en temps de simulation : il tient au moins trois images, même à 20 i/s
+        const sautMemorise = this.sautTampon > 0
+        this.sautTampon -= dt
         const peutSauter = (this.auSol || this.tempsEnLAir < R.coyote) && !this.sautEnCours
-        if(this.nage)
+        if(this.hisse > 0)
+        {
+            this.vitesse.y = 3.6
+            vh.copy(entree).multiplyScalar(1.6)
+        }
+        else if(this.nage)
         {
             const cibleY = niveauEau - 0.98 + Math.sin(t * 2.4) * 0.03
             this.vitesse.y = amortir(this.vitesse.y, (cibleY - this.position.y) * 5, 8, dt)
             if(sautMemorise && profondeur < 1.2)
             {
                 this.vitesse.y = 5.5
-                this.sautDemande = -1
+                this.sautTampon = 0
             }
         }
         else if(sautMemorise && peutSauter)
         {
             const h = this.patins ? R.hauteurSautPatins : R.hauteurSaut
             this.vitesse.y = Math.sqrt(2 * R.gravite * h)
-            this.sautDemande = -1
+            this.sautTampon = 0
             this.sautEnCours = true
             this.auSol = false
             this.tempsEnLAir = R.coyote
@@ -397,6 +416,8 @@ export class Pieton
         const m = this.controleur.computedMovement()
         const etaitAuSol = this.auSol
         this.auSol = this.controleur.computedGrounded()
+        const vouluH = Math.hypot(voulu.x, voulu.z)
+        this.bloque = vouluH > 0.002 && Math.hypot(m.x, m.z) < vouluH * 0.4
 
         // on garde la vitesse réellement obtenue (un mur arrête, un plafond coupe le saut)
         if(dt > 0)
