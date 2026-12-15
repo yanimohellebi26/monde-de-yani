@@ -12,6 +12,8 @@ import { profil } from './contenu/profil.ts'
 import { cover } from './contenu/covers.ts'
 import { loadStatus, ago } from './contenu/statut.ts'
 import { afficherFilm } from './Affiches.js'
+import { projets } from './contenu/projets.ts'
+import { langue, t } from './langue.js'
 
 /**
  * Le panneau de contenu. Les points d'interaction des bâtiments envoient
@@ -38,6 +40,8 @@ const THEMES = {
     bureau: { accent: '#8fd8c0', police: POLICES.ui },
     arcade: { accent: '#c77dff', police: POLICES.pixel },
     sport: { accent: '#e8604a', police: POLICES.affiche },
+    cv: { accent: '#f2c14e', police: "'Fraunces', Georgia, serif" },
+    peche: { accent: '#6fc3ff', police: POLICES.ui },
 }
 
 const ECRITS = Object.entries(import.meta.glob('./contenu/ecrits/*.md', { query: '?raw', import: 'default', eager: true }))
@@ -324,10 +328,17 @@ export class Panneau
         this.game.inputs.filters.clear()
         this.game.inputs.filters.add('wandering')
         this.dernierFocus?.blur?.()
+        window.dispatchEvent(new CustomEvent('yani:panneau-ferme'))
     }
 
     ouvrir(piece, cle)
     {
+        if(piece.startsWith('projet-'))
+        {
+            this.projet(piece.slice(7))
+            this.game.achievements.setProgress('contenu', piece)
+            return
+        }
         const vue = this.vues()[`${piece}/${cle}`]
         if(vue)
         {
@@ -361,7 +372,89 @@ export class Panneau
             'sport/course': () => this.sport('course'),
             'sport/velo': () => this.sport('velo'),
             'sport/natation': () => this.sport('natation'),
+            'cv/cv': () => this.cv(),
         }
+    }
+
+    // -------------------------------------------------------------- mon CV, mes projets, la pêche
+
+    cv()
+    {
+        const autre = langue === 'fr' ? 'en' : 'fr'
+        const corps = h('div', { class: 'pile' },
+            h('div', { class: 'liens' },
+                h('a', { class: 'bouton', href: `yani/cv/cv-yani-mohellebi-${langue}.pdf`, target: '_blank', rel: 'noopener' }, t({ fr: 'Ouvrir le PDF', en: 'Open the PDF' })),
+                h('a', { class: 'bouton discret', href: `yani/cv/cv-yani-mohellebi-${autre}.pdf`, target: '_blank', rel: 'noopener', hreflang: autre }, t({ fr: 'English version', en: 'Version française' })),
+                h('a', { class: 'bouton discret', href: 'https://www.yanimohellebi.tech', target: '_blank', rel: 'noopener' }, t({ fr: 'Mon portfolio pro', en: 'My professional portfolio' })),
+            ),
+            h('a', { class: 'feuille-cv', href: `yani/cv/cv-${langue}.webp`, target: '_blank', rel: 'noopener', title: t({ fr: 'Voir en grand', en: 'View full size' }) },
+                h('img', { src: `yani/cv/cv-${langue}.webp`, alt: t({ fr: 'Mon CV, une page', en: 'My CV, one page' }), width: 1191, height: 1684, decoding: 'async' })),
+        )
+        this.afficher({
+            piece: 'cv', large: true, corps,
+            titre: t({ fr: 'Mon CV', en: 'My CV' }),
+            sous: t({ fr: 'Ingénieur IA : agents LLM, RAG, évaluation. Disponible en septembre 2027.', en: 'AI Engineer: LLM agents, RAG, evaluation. Available September 2027.' }),
+        })
+    }
+
+    carteProjet(p)
+    {
+        const x = p[langue]
+        const liens = []
+        if(p.demo)
+            liens.push(h('a', { class: 'bouton', href: p.demo, target: '_blank', rel: 'noopener' }, p.demoLabel ? t(p.demoLabel) : t({ fr: 'Essayer la démo', en: 'Try the demo' })))
+        for(const d of p.depots)
+            liens.push(h('a', { class: 'bouton discret', href: d.url, target: '_blank', rel: 'noopener' }, p.depots.length > 1 ? `GitHub : ${d.label}` : 'GitHub'))
+        liens.push(h('a', { class: 'bouton discret', href: p.fiche, target: '_blank', rel: 'noopener' }, t({ fr: 'La fiche complète', en: 'Full write-up' })))
+        return h('div', { class: 'pile projet' },
+            h('img', { class: p.figure ? 'projet-image figure' : 'projet-image', src: p.image, alt: x.titre, decoding: 'async', style: { aspectRatio: String(p.ratio) } }),
+            h('p', {}, x.resume),
+            x.stack?.length ? h('div', { class: 'puces' }, ...x.stack.slice(0, 9).map((m) => h('span', {}, m))) : '',
+            h('div', { class: 'liens' }, ...liens),
+        )
+    }
+
+    projet(id)
+    {
+        const p = projets.find((q) => q.id === id)
+        if(!p)
+            return
+        const corps = this.carteProjet(p)
+        corps.append(h('p', { class: 'discret note' }, t({
+            fr: 'Mes autres projets sont dans l\'étang, après l\'arche. Il faut les pêcher.',
+            en: 'My other projects are in the pond past the arch. You\'ll have to fish them out.',
+        })))
+        this.afficher({ piece: 'cv', titre: p[langue].titre, sous: p[langue].sous, corps })
+    }
+
+    /** une prise : la fiche du projet, avec où on en est de la collection */
+    prise(p, { nouveau, nombre, relancer, collection })
+    {
+        const corps = this.carteProjet(p)
+        const total = projets.length
+        corps.prepend(h('div', { class: 'ligne prise' },
+            h('span', { class: 'badge' }, nouveau ? t({ fr: 'Nouvelle prise', en: 'New catch' }) : t({ fr: 'Déjà pêché', en: 'Caught before' })),
+            p.vedette ? h('span', { class: 'badge or' }, t({ fr: 'Projet phare', en: 'Featured project' })) : '',
+            h('span', { class: 'discret' }, t({ fr: `${nombre} projet${nombre > 1 ? 's' : ''} sur ${total}`, en: `${nombre} of ${total} projects` })),
+        ))
+        corps.append(h('div', { class: 'liens' },
+            h('button', { class: 'bouton', onclick: () => { this.fermer(); relancer() } }, t({ fr: 'Relancer', en: 'Cast again' })),
+            h('button', { class: 'bouton discret', onclick: () => collection() }, t({ fr: 'Ma collection', en: 'My collection' })),
+        ))
+        this.afficher({ piece: 'peche', titre: p[langue].titre, sous: p[langue].sous, corps })
+    }
+
+    collection(pris, ouvrir)
+    {
+        const grille = h('div', { class: 'grille collection' }, ...projets.map((p) => pris.has(p.id)
+            ? h('button', { title: p[langue].titre, onclick: () => ouvrir(p) }, h('img', { src: p.image, alt: '', loading: 'lazy' }), h('span', {}, p[langue].titre))
+            : h('div', { class: 'inconnu', 'aria-label': t({ fr: 'Pas encore pêché', en: 'Not caught yet' }) }, h('b', {}, '?'), h('span', {}, t({ fr: 'Pas encore pêché', en: 'Not caught yet' })))))
+        this.afficher({
+            piece: 'peche', large: true,
+            titre: t({ fr: 'Ma collection', en: 'My collection' }),
+            sous: t({ fr: `${pris.size} projet${pris.size > 1 ? 's' : ''} pêché${pris.size > 1 ? 's' : ''} sur ${projets.length}. Ils viennent tous de mon portfolio pro.`, en: `${pris.size} of ${projets.length} projects caught. They all come from my professional portfolio.` }),
+            corps: grille,
+        })
     }
 
     // -------------------------------------------------------------- bibliothèque

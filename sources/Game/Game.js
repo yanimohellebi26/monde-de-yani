@@ -13,6 +13,7 @@ import { Panneau } from '../yani/Panneau.js'
 import { Piste } from '../yani/Piste.js'
 import { Circuit } from '../yani/Circuit.js'
 import { Bowling } from '../yani/Bowling.js'
+import { Peche } from '../yani/Peche.js'
 import { Aide } from '../yani/Aide.js'
 import { Salle } from '../yani/Salle.js'
 import { Fluidite } from '../yani/Fluidite.js'
@@ -190,6 +191,7 @@ export class Game
         this.piste = new Piste()
         this.circuit = new Circuit()
         this.bowling = new Bowling()
+        this.peche = new Peche()
         this.aide = new Aide()
         this.salle = new Salle()
         this.fluidite = new Fluidite()

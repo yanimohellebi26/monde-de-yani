@@ -43,6 +43,13 @@ export default
         1
     ],
     [
+        'peche',
+        'Pêcheur de projets',
+        'Pêche <strong>cinq</strong> projets différents au bout du ponton.',
+        5,
+        true
+    ],
+    [
         'strike',
         'Strike',
         'Renverse les dix quilles du bowling d\'un seul coup.',

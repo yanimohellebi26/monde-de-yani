@@ -3,27 +3,31 @@ import { Game } from '../Game/Game.js'
 import { Area } from '../Game/World/Areas/Area.js'
 import { InteractivePoints } from '../Game/InteractivePoints.js'
 import { remplirImage } from './Affiches.js'
+import { t } from './langue.js'
 
-/** texte des points d'interaction, par clé (refPoint<Clé> dans blender/batiments.py) */
+/** texte des points d'interaction, par clé (refPoint<Clé> dans blender/batiments.py et decor.py) */
 const ETIQUETTES = {
-    classement: 'Mon classement',
-    etageres: 'Les étagères',
-    films: 'Les films',
-    bacs: 'Les bacs',
-    platine: 'La platine',
-    dessins: 'Les dessins',
-    machines: 'Les machines',
-    records: 'Mes records',
-    textes: 'Mes textes',
-    tierlist: 'Tier list',
-    mangas: 'Les mangas',
-    statut: 'Ce que je fais',
-    jeux: 'Les jeux',
-    course: 'La course',
-    velo: 'Le vélo',
-    natation: 'La natation',
-    circuit: 'Lancer une course',
-    bowling: 'Remettre les quilles',
+    classement: { fr: 'Mon classement', en: 'My ranking' },
+    etageres: { fr: 'Les étagères', en: 'The shelves' },
+    films: { fr: 'Les films', en: 'The films' },
+    bacs: { fr: 'Les bacs', en: 'The crates' },
+    platine: { fr: 'La platine', en: 'The turntable' },
+    dessins: { fr: 'Les dessins', en: 'The drawings' },
+    machines: { fr: 'Les machines', en: 'The machines' },
+    records: { fr: 'Mes records', en: 'My records' },
+    textes: { fr: 'Mes textes', en: 'My writing' },
+    tierlist: { fr: 'Tier list', en: 'Tier list' },
+    mangas: { fr: 'Les mangas', en: 'The manga' },
+    statut: { fr: 'Ce que je fais', en: 'What I\'m up to' },
+    jeux: { fr: 'Les jeux', en: 'The games' },
+    course: { fr: 'La course', en: 'Running' },
+    velo: { fr: 'Le vélo', en: 'Cycling' },
+    natation: { fr: 'La natation', en: 'Swimming' },
+    circuit: { fr: 'Lancer une course', en: 'Start a race' },
+    bowling: { fr: 'Remettre les quilles', en: 'Reset the pins' },
+    cv: { fr: 'Lire mon CV', en: 'Read my CV' },
+    projet: { fr: 'Voir le projet', en: 'See the project' },
+    peche: { fr: 'Pêcher', en: 'Go fishing' },
 }
 
 class Batiment extends Area
@@ -263,7 +267,7 @@ class Batiment extends Area
         {
             const item = this.game.interactivePoints.create(
                 items[0].position,
-                ETIQUETTES[cle] ?? cle,
+                t(ETIQUETTES[cle] ?? cle),
                 InteractivePoints.ALIGN_RIGHT,
                 InteractivePoints.STATE_CONCEALED,
                 () =>
@@ -275,6 +279,12 @@ class Batiment extends Area
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
             )
+            // pendant la pêche, c'est Peche.js qui écoute la touche : le point se retire tout à fait
+            if(this.id === 'peche')
+            {
+                item.disponible = () => !this.game.peche || this.game.peche.etat === 'repos'
+                this.game.ticker.events.on('tick', () => { item.group.visible = item.disponible() }, 15)
+            }
             // le circuit et le bowling sont dehors : leurs points restent toujours visibles
             if(this.interieur)
             {

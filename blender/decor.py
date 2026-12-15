@@ -805,6 +805,156 @@ def bowling():
     return Z.build(16)
 
 
+
+# ------------------------------------------------------------------ affiches : mon CV, cinq projets
+
+def tourne(x, y, rz):
+    """point local (Blender) tourné autour de z"""
+    return (math.cos(rz) * x - math.sin(rz) * y, math.sin(rz) * x + math.cos(rz) * y)
+
+
+def affiche_cv():
+    """grand panneau publicitaire, deux faces, à côté de l'arche : on le voit dès l'arrivée"""
+    a = LAYOUT["affiches"]["cv"]
+    Z = Zone("cv", a["x"], a["z"])
+    rz = math.radians(a["angle"])
+    W, H, zc = 6.4, 6.4 / 1.5, 3.25
+    hp = zc + H / 2 + 0.55             # les poteaux dépassent un peu du toit
+    dur, deco = [], []
+    for sx in (-1, 1):
+        x = sx * (W / 2 + 0.5)
+        dur.append(box("mat", (0.36, 0.36, hp), (x, 0, hp / 2), "ardoise", bevel=0.04))
+        dur.append(box("socle", (0.8, 0.8, 0.4), (x, 0, 0.2), "pierre", bevel=0.05))
+        for zz in (zc - 1.4, zc + 1.4):
+            deco.append(box("bras", (0.5, 0.16, 0.16), (sx * (W / 2 + 0.22), 0, zz), "ardoise"))
+    # cadre : fond nuit, filet or des deux côtés
+    deco.append(box("cadre", (W + 0.3, 0.24, H + 0.3), (0, 0, zc), "bleuNuit", bevel=0.03))
+    for sy in (-1, 1):
+        y = sy * 0.135
+        for zz in (zc - H / 2 - 0.08, zc + H / 2 + 0.08):
+            deco.append(box("filet", (W + 0.3, 0.05, 0.1), (0, y, zz), "or"))
+        for xx in (-W / 2 - 0.08, W / 2 + 0.08):
+            deco.append(box("filet", (0.1, 0.05, H + 0.3), (xx, y, zc), "or"))
+    # toit et rampe de projecteurs (côté face) : la nuit, l'affiche reste éclairée
+    deco.append(box("toit", (W + 1.5, 1.0, 0.14), (0, 0, zc + H / 2 + 0.42), "ardoise", bevel=0.03))
+    for xx in (-W / 3, 0, W / 3):
+        deco.append(cyl("tige", 0.035, 0.9, (xx, -0.75, zc + H / 2 + 0.42), "noir", axis="Y", verts=6))
+        deco.append(box("projecteur", (0.42, 0.26, 0.2), (xx, -1.15, zc + H / 2 + 0.36), "noir", bevel=0.03))
+        deco.append(glow("feu", (0.34, 0.06, 0.14), (xx, -1.15, zc + H / 2 + 0.24), "emissiveWhiteRadialGradient"))
+    images = [image_plane("imageAffiche__cv", W, H, (0, -0.125, zc)),
+              image_plane("imageDos__cv", W, H, (0, 0.125, zc), rot=(0, 0, math.pi))]
+    put(dur + deco + images, (0, 0, 0), rz)
+    Z.dur += dur
+    Z.deco += deco
+    Z.images += images
+    for sx in (-1, 1):
+        Z.solide((0.45, 0.45, hp), (*tourne(sx * (W / 2 + 0.5), 0, rz), hp / 2), rz)
+    Z.solide((W + 0.3, 0.3, H + 0.3), (*tourne(0, 0, rz), zc), rz)
+    Z.points.append(("Cv", (*tourne(0, -3.2, rz), 0.4)))
+    return Z.build(16, 9)
+
+
+def affiche_projet(p):
+    """petite affiche sur deux piquets, au bord d'une route : discrète, on tombe dessus en roulant"""
+    Z = Zone(f"projet-{p['id']}", p["x"], p["z"])
+    rz = math.radians(p["angle"])
+    W, H, zc = 1.8, 1.2, 2.3
+    dur, deco = [], []
+    for sx in (-1, 1):
+        dur.append(cyl("piquet", 0.06, 2.95, (sx * 0.78, 0, 1.475), "noir", verts=8))
+    deco.append(box("cadre", (W + 0.16, 0.1, H + 0.16), (0, 0, zc), "bleuNuit", bevel=0.02))
+    deco.append(box("chapeau", (W + 0.4, 0.36, 0.07), (0, 0, zc + H / 2 + 0.16), "ardoise", bevel=0.02))
+    for sy in (-1, 1):
+        deco.append(box("filet", (W + 0.16, 0.03, 0.05), (0, sy * 0.055, zc - H / 2 - 0.05), "or"))
+    images = [image_plane(f"imageAffiche__{Z.nom}", W, H, (0, -0.055, zc)),
+              image_plane(f"imageDos__{Z.nom}", W, H, (0, 0.055, zc), rot=(0, 0, math.pi))]
+    put(dur + deco + images, (0, 0, 0), rz)
+    Z.dur += dur
+    Z.deco += deco
+    Z.images += images
+    Z.solide((1.75, 0.25, 2.95), (*tourne(0, 0, rz), 1.475), rz)
+    Z.points.append(("Projet", (*tourne(0, -1.7, rz), 0.4)))
+    return Z.build(7, 4)
+
+
+def affiches():
+    return [affiche_cv()] + [affiche_projet(p) for p in LAYOUT["affiches"]["projets"]]
+
+
+# ------------------------------------------------------------------ la pêche : un ponton sur l'étang
+
+def peche():
+    """ponton de bois qui part de la rive est de l'étang ; on pêche au bout, face à l'ouest"""
+    P = LAYOUT["peche"]
+    x0, x1, zc, w = P["x0"], P["x1"], P["z"], P["w"]
+    xp = x1 + 3.0                       # la plateforme va de x1 à xp, plus large que l'allée
+    Z = Zone("peche", (x0 + x1) / 2, zc)
+    dessus = 0.22
+    dur, deco = [], []
+    L_ = x0 - xp
+    # allée : planches en travers sur deux longerons
+    n = int(L_ / 0.5)
+    for i in range(n):
+        x = xp + (i + 0.5) * L_ / n
+        dur.append(box("planche", (L_ / n - 0.05, w, 0.08), Z.loc(x, zc, dessus - 0.04), "planche" if i % 2 else "plancheClaire"))
+    for sy in (-1, 1):
+        deco.append(box("longeron", (L_, 0.2, 0.26), Z.loc((x0 + xp) / 2, zc + sy * (w / 2 - 0.15), dessus - 0.2), "boisFonce"))
+    # plateforme du bout, planches dans l'autre sens
+    lp = 4.0
+    m = int(lp / 0.5)
+    for i in range(m):
+        z = zc - lp / 2 + (i + 0.5) * lp / m
+        dur.append(box("planche", (xp - x1, lp / m - 0.05, 0.08), Z.loc((x1 + xp) / 2, z, dessus - 0.04), "plancheClaire" if i % 2 else "planche"))
+    # pieux : sous l'allée, et aux quatre coins de la plateforme où ils dépassent (bittes d'amarrage)
+    for k in range(int(L_ / 2.2) + 1):
+        x = xp + 0.4 + k * 2.2
+        for sy in (-1, 1):
+            deco.append(cyl("pieu", 0.12, 1.9, Z.loc(x, zc + sy * (w / 2 - 0.1), -0.85), "boisFonce", verts=8))
+    for xx in (x1 + 0.2, xp - 0.2):
+        for sy in (-1, 1):
+            dur.append(cyl("bitte", 0.14, 2.6, Z.loc(xx, zc + sy * (lp / 2 - 0.2), -0.6), "boisFonce", verts=10))
+            deco.append(cyl("bitteHaut", 0.17, 0.06, Z.loc(xx, zc + sy * (lp / 2 - 0.2), 0.72), "ecorce", verts=10))
+    # bouée sur un pieu, lanterne sur l'autre, banc tourné vers l'eau, seau et canne de rechange
+    bx, by_ = xp - 0.2, zc + lp / 2 - 0.2
+    deco.append(torus("bouee", 0.32, 0.09, Z.loc(bx, by_ - 0.12, 0.55), "rouge", rot=(math.pi / 2, 0, 0), major=20, minor=8))
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        deco.append(box("bandeBouee", (0.1, 0.2, 0.2), tuple(v + d for v, d in zip(Z.loc(bx, by_ - 0.12, 0.55), (math.cos(a) * 0.32, 0, math.sin(a) * 0.32))), "blanc"))
+    lx, lz = xp - 0.2, zc - lp / 2 + 0.2
+    deco += lanterne(*Z.loc(lx, lz)[:2], 0.72, 0.7)
+    for sx_ in (-0.5, 0.5):
+        deco.append(box("pied", (0.1, 0.36, 0.42), Z.loc(xp - 0.75 + sx_ * 0.9, zc + 0.9, dessus + 0.21), "boisFonce"))
+    deco.append(box("assise", (1.4, 0.42, 0.07), Z.loc(xp - 0.75, zc + 0.9, dessus + 0.45), "bois", bevel=0.02))
+    deco.append(cyl("seau", 0.17, 0.3, Z.loc(x1 + 0.9, zc - 1.4, dessus + 0.15), "bleu", r2=0.21, verts=12))
+    deco.append(cyl("eauSeau", 0.19, 0.02, Z.loc(x1 + 0.9, zc - 1.4, dessus + 0.27), "eau", verts=12))
+    deco.append(cyl("canne", 0.025, 2.2, Z.loc(xp - 0.5, zc + 1.6, dessus + 1.0), "boisClair", verts=6, rot=(0.0, 0.5, 0.2)))
+    # barque amarrée au sud de la plateforme
+    bq = Z.loc(x1 + 1.5, zc + lp / 2 + 1.2, -0.32)
+    deco.append(sphere("coque", 1.0, bq, "bois", scale=(1.45, 0.62, 0.42)))
+    deco.append(sphere("fond", 1.0, (bq[0], bq[1], bq[2] + 0.06), "boisFonce", scale=(1.3, 0.5, 0.33)))
+    for dx in (-0.55, 0.45):
+        deco.append(box("banc", (0.22, 1.0, 0.06), (bq[0] + dx, bq[1], bq[2] + 0.34), "boisClair"))
+    # écriteau à l'entrée, tourné vers l'arrivée (nord-est)
+    ex, ez = x0 - 0.4, zc - w / 2 - 1.0
+    rz = math.radians(135)
+    ecr = [cyl("poteau", 0.05, 1.5, (sx_ * 0.5, 0, 0.75), "boisFonce", verts=6) for sx_ in (-1, 1)]
+    ecr.append(box("planchette", (1.3, 0.08, 0.6), (0, 0, 1.25), "bois", bevel=0.02))
+    img = image_plane("imagePanneau__peche", 1.16, 0.48, (0, -0.045, 1.25))
+    put(ecr + [img], Z.loc(ex, ez), rz)
+    deco += ecr
+    Z.images.append(img)
+    Z.dur += dur
+    Z.deco += deco
+    # collisions : allée, plateforme, bittes, banc, barque
+    Z.solide((L_, w, 0.3), Z.loc((x0 + xp) / 2, zc, dessus - 0.15))
+    Z.solide((xp - x1, lp, 0.3), Z.loc((x1 + xp) / 2, zc, dessus - 0.15))
+    for xx in (x1 + 0.2, xp - 0.2):
+        for sy in (-1, 1):
+            Z.solide((0.3, 0.3, 1.0), Z.loc(xx, zc + sy * (lp / 2 - 0.2), dessus + 0.4))
+    Z.solide((1.4, 0.45, 0.5), Z.loc(xp - 0.75, zc + 0.9, dessus + 0.25))
+    Z.points.append(("Peche", Z.loc(x1 + 1.0, zc, dessus + 0.4)))
+    return Z.build(14, 8)
+
 def put_image(nom, w, h, loc, rz):
     o = image_plane(nom, w, h, (0, 0, 0))
     put([o], loc, rz)
@@ -813,7 +963,7 @@ def put_image(nom, w, h, loc, rz):
 
 def main():
     reset()
-    roots = [fontaine(), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling()]
+    roots = [fontaine(), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche()]
     export(os.path.join(ROOT, "static", "yani", "decor.glb"), roots)
 
 

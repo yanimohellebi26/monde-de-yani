@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { langue, anglais } from './langue.js'
 import { films } from './contenu/films.ts'
 import { albums } from './contenu/musique.ts'
 import { dessins } from './contenu/dessins.ts'
@@ -17,6 +18,50 @@ const CREME = '#f6ecd8'
 const OR = '#f2c14e'
 
 const loader = new THREE.TextureLoader()
+const photos = new Map()
+
+/** une image de static/ posée telle quelle (affiches du CV et des projets) ; chargée une fois pour les deux faces */
+function photo(mesh, src)
+{
+    if(!photos.has(src))
+        photos.set(src, loader.loadAsync(src))
+    photos.get(src).then((texture) => materiau(mesh, texture)).catch(() => {})
+}
+
+function ecriteauPeche(mesh)
+{
+    materiau(mesh, toile(580, 240, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#2a3f7a'
+        ctx.fillRect(0, 0, w, h)
+        ctx.strokeStyle = OR
+        ctx.lineWidth = 8
+        ctx.strokeRect(10, 10, w - 20, h - 20)
+        // un poisson stylisé à gauche
+        ctx.fillStyle = '#6fc3ff'
+        ctx.beginPath()
+        ctx.ellipse(118, 120, 62, 34, 0, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.beginPath()
+        ctx.moveTo(170, 120)
+        ctx.lineTo(214, 88)
+        ctx.lineTo(214, 152)
+        ctx.closePath()
+        ctx.fill()
+        ctx.fillStyle = NUIT
+        ctx.beginPath()
+        ctx.arc(88, 110, 7, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = CREME
+        ctx.textAlign = 'left'
+        ctx.textBaseline = 'alphabetic'
+        ctx.font = `900 72px ${POLICE}`
+        ctx.fillText(anglais ? 'FISHING' : 'PÊCHE', 240, 122)
+        ctx.font = `700 30px ${POLICE}`
+        ctx.fillStyle = OR
+        ctx.fillText(anglais ? 'catch my projects' : 'mes projets à pêcher', 242, 172)
+    }))
+}
 
 function materiau(mesh, texture)
 {
@@ -359,6 +404,12 @@ function tableauChrono(mesh)
 
 export function remplirImage(piece, slot, mesh)
 {
+    if(piece === 'cv')
+        return photo(mesh, `yani/affiches/cv-${langue}.webp`)
+    if(piece.startsWith('projet-'))
+        return photo(mesh, `yani/affiches/${piece.slice(7)}-${langue}.webp`)
+    if(piece === 'peche' && slot === 'Panneau')
+        return ecriteauPeche(mesh)
     if(piece === 'sport' && slot === 'Chrono')
         return tableauChrono(mesh)
     if(piece === 'cine')

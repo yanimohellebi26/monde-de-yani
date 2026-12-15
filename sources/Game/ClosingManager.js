@@ -50,6 +50,10 @@ export class ClosingManager
                 else if(this.game.world.areas?.lab && (this.game.world.areas?.lab.state === LabArea.STATE_OPEN || this.game.world.areas?.lab.state === LabArea.STATE_OPENING))
                     this.game.world.areas.lab?.close()
 
+                // Pêche en cours => on range la canne
+                else if(this.game.peche && this.game.peche.etat !== 'repos')
+                    this.game.peche.arreter()
+
                 // Nothing opened and used the keyboard Escape key => Open default modal
                 else if(action.activeKeys.has('Keyboard.Escape'))
                     this.game.menu.open()

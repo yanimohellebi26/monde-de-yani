@@ -268,3 +268,22 @@
 @media (prefers-reduced-motion: reduce) {
     #yani-panneau, #yani-panneau * { transition-duration: 0.01ms !important; }
 }
+
+/* mon CV, mes projets, la pêche */
+#yani-panneau .feuille-cv { display: block; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
+#yani-panneau .feuille-cv img { display: block; width: 100%; height: auto; }
+#yani-panneau .projet-image { display: block; width: 100%; height: auto; border-radius: 10px; object-fit: cover; background: var(--encre-2); }
+#yani-panneau .projet-image.figure { background: #fff; object-fit: contain; padding: 0.4rem; }
+#yani-panneau .puces { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+#yani-panneau .puces span { padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(232, 238, 249, 0.08); color: var(--lune-2); font-size: 0.82rem; }
+#yani-panneau .note { font-size: 0.92rem; }
+#yani-panneau .prise { gap: 0.5rem; }
+#yani-panneau .badge { padding: 0.22rem 0.7rem; border-radius: 999px; background: var(--accent); color: #0d1730; font-weight: 800; font-size: 0.82rem; }
+#yani-panneau .badge.or { background: #f2c14e; }
+#yani-panneau .collection { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+#yani-panneau .collection img { aspect-ratio: 3 / 2; object-fit: cover; }
+#yani-panneau .collection .inconnu {
+    display: grid; place-items: center; align-content: center; gap: 0.2rem; aspect-ratio: 3 / 2;
+    border-radius: 10px; border: 1px dashed rgba(232, 238, 249, 0.2); color: var(--lune-2);
+}
+#yani-panneau .collection .inconnu b { font: 800 1.6rem/1 var(--police); opacity: 0.6; }

@@ -96,6 +96,19 @@ taken.append((_t["x"] - 3.8, _t["z"] - _t["r"] - _t["w"] / 2 - 5.6, 2.8))
 bo = L["bowling"]
 for zz in range(int(bo["z0"]) - 2, int(bo["z1"]) + 3, 3):
     taken.append((bo["x"] + 0.8, zz, 4.2))
+# affiches (mon CV, cinq projets) et ponton de pêche : rien devant, rien dessus
+_a = L["affiches"]
+taken.append((_a["cv"]["x"], _a["cv"]["z"], 6.5))
+_n = math.radians(_a["cv"]["angle"])
+taken.append((_a["cv"]["x"] + math.sin(_n) * 4, _a["cv"]["z"] + math.cos(_n) * 4, 4))
+for _p in _a["projets"]:
+    taken.append((_p["x"], _p["z"], 2.5))
+    _n = math.radians(_p["angle"])
+    taken.append((_p["x"] + math.sin(_n) * 2.2, _p["z"] + math.cos(_n) * 2.2, 2))
+_pe = L["peche"]
+for _f in (0, 0.33, 0.66, 1):
+    taken.append((_pe["x0"] + (_pe["x1"] - _pe["x0"]) * _f, _pe["z"], 3))
+taken.append((_pe["x0"] + 1.5, _pe["z"], 4))
 # rochers, ponts, tribune du circuit
 for x, z, t_, y in GEN["rochers"]:
     taken.append((x, z, t_ * 2.2))
