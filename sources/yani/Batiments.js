@@ -44,14 +44,19 @@ class Batiment extends Area
             mesh.material.userData.prevent = true
         }
 
+        // centre du bâtiment (l'empty racine), avant qu'Area ne range ses enfants
+        const centre = model.position.clone()
+
         super(model)
 
         this.id = id
+        this.centre = centre
         this.images = images
         if(!options.decor)
             this.events.on('boundingIn', () => this.game.achievements.setProgress('areas', id))
 
         this.setHaut()
+        this.setPorte()
         this.setPoints()
         this.setImages()
     }
@@ -88,6 +93,65 @@ class Batiment extends Area
             haut.position.y = y + levee * 24
             haut.visible = levee < 0.98
         })
+    }
+
+    /**
+     * Entrer et sortir d'un appui : « Entrer » devant la porte (même en voiture, on descend tout seul),
+     * « Sortir » juste derrière. La porte fait 1,7 m : trop étroite pour la voiture, facile à rater à pied.
+     */
+    setPorte()
+    {
+        const porte = this.references.items.get('porte')?.[0]
+        if(!porte)
+            return
+
+        const dehors = porte.position.clone()
+        const axe = this.centre.clone().sub(dehors).setY(0).normalize()
+        const sol = dehors.y
+        const le = (d, y) => dehors.clone().addScaledVector(axe, d).setY(y)
+        const arriveeDedans = le(3.6, sol + 0.3)
+        const arriveeDehors = le(-0.9, 0.3)
+        const capDedans = Math.atan2(axe.x, axe.z)
+        const boutons = [
+            () => { this.game.inputs.interactiveButtons.addItems(['interact']) },
+            () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
+            () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
+        ]
+
+        const entrer = this.game.interactivePoints.create(
+            le(0, sol + 1.3),
+            'Entrer',
+            InteractivePoints.ALIGN_RIGHT,
+            InteractivePoints.STATE_CONCEALED,
+            () =>
+            {
+                const pieton = this.game.pieton
+                this.game.inputs.interactiveButtons.clearItems()
+                if(!pieton.actif)
+                    pieton.descendre(true)
+                pieton.placer(arriveeDedans)
+                pieton.cap = capDedans
+            },
+            ...boutons
+        )
+        entrer.rayon = 4
+
+        this.game.interactivePoints.create(
+            le(2.3, sol + 1.3),
+            'Sortir',
+            InteractivePoints.ALIGN_RIGHT,
+            InteractivePoints.STATE_CONCEALED,
+            () =>
+            {
+                const pieton = this.game.pieton
+                if(!pieton.actif)
+                    return
+                this.game.inputs.interactiveButtons.clearItems()
+                pieton.placer(arriveeDehors)
+                pieton.cap = capDedans + Math.PI
+            },
+            ...boutons
+        )
     }
 
     setPoints()

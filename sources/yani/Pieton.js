@@ -161,15 +161,22 @@ export class Pieton
             { name: 'patins',   categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyP', 'Gamepad.l3' ] },
         ])
 
-        this.game.inputs.events.on('vehicule', (action) =>
+        const basculer = () =>
         {
-            if(!action.active || this.game.player.state !== Player.STATE_DEFAULT)
+            if(this.game.player.state !== Player.STATE_DEFAULT)
                 return
             if(this.actif)
                 this.monter()
             else
                 this.descendre()
+        }
+        this.game.inputs.events.on('vehicule', (action) =>
+        {
+            if(action.active)
+                basculer()
         })
+        // sur écran tactile, pas de touche F : un bouton « Descendre » / « Monter »
+        this.game.inputs.interactiveButtons.events.on('voiture', basculer)
 
         this.game.inputs.events.on('patins', (action) =>
         {
@@ -231,10 +238,10 @@ export class Pieton
 
     // ------------------------------------------------------------------ voiture
 
-    descendre()
+    descendre(force = false)
     {
         const voiture = this.game.physicalVehicle
-        if(voiture.xzSpeed > 3)
+        if(!force && voiture.xzSpeed > 3)
         {
             this.montrerIndice('Ralentis pour descendre', 1.5)
             return
@@ -649,9 +656,30 @@ export class Pieton
         document.head.appendChild(style)
 
         // près de la voiture, on rappelle la touche
+        const boutons = this.game.inputs.interactiveButtons
+        const bouton = boutons.items.get('voiture')
         this.game.ticker.events.on('tick', () =>
         {
             const voiture = this.game.physicalVehicle
+
+            // bouton tactile : « Descendre » à l'arrêt, « Monter » à côté de la voiture
+            if(bouton)
+            {
+                const libre = this.game.player.state === Player.STATE_DEFAULT && this.game.inputs.filters.has('wandering')
+                const texte = !this.actif && voiture.xzSpeed < 3 ? 'Descendre'
+                    : this.actif && this.position.distanceTo(voiture.position) < 3.4 ? 'Monter'
+                    : null
+                if(libre && texte)
+                {
+                    if(bouton.element.textContent !== texte)
+                        bouton.element.textContent = texte
+                    if(!boutons.list.has('voiture'))
+                        boutons.addItems(['voiture'])
+                }
+                else if(boutons.list.has('voiture'))
+                    boutons.removeItems(['voiture'])
+            }
+
             if(this.actif)
             {
                 const proche = this.position.distanceTo(voiture.position) < 3.4

@@ -592,7 +592,7 @@ export class InteractivePoints
             for(const item of this.items)
             {
                 const itemDistance = Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
-                const isIn = itemDistance < 2.5
+                const isIn = itemDistance < (item.rayon ?? 2.5)
                 
                 if(isIn)
                 {
