@@ -76,4 +76,6 @@ Les images de référence générées avant la modélisation sont dans `concepts
 
 ## Licence
 
-Le code d'origine est sous licence MIT, © 2025 Bruno Simon (`license.md`).
+Le code d'origine est sous licence MIT, © 2025 Bruno Simon (`license.md`). Les trois musiques sont de
+[Kounine](https://linktr.ee/Kounine), sous licence CC0. Les bruitages de folio-2025 viennent de banques de
+sons sous licence : ils ne sont pas publiés, donc en ligne le jeu n'a que la musique.

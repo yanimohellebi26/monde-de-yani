@@ -81,7 +81,7 @@ export class InteractivePoints
 
         // Uniforms
         this.playerPosition = uniform(vec2())
-        this.backColor = uniform(color('#251f2b'))
+        this.backColor = uniform(color('#16264d'))
         this.frontColor = uniform(color('#ffffff'))
 
         // Debug

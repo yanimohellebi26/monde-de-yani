@@ -23,7 +23,7 @@ export class Areas
         // Les zones de Bruno sont débranchées : celles de Yani arrivent une par une
         const list = []
 
-        const model = [...this.game.resources.areasModel.scene.children]
+        const model = list.length ? [...this.game.resources.areasModel.scene.children] : []
         
         for(const child of model)
         {

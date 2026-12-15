@@ -44,6 +44,10 @@ export class Audio
 
     register(options = {})
     {
+        // Les bruitages de folio-2025 viennent de banques de sons sous licence : ils restent sur la
+        // machine de développement. En ligne, seules les musiques de Kounine (CC0) sont jouées.
+        const bruitages = import.meta.env.DEV || import.meta.env.VITE_BRUITAGES === '1'
+
         // Group
         const groupName = options.group ?? 'all'
         let group = this.groups.get(groupName)
@@ -75,10 +79,10 @@ export class Audio
         item.howl = new Howl({
             src: [ options.path ],
             pool: 2,
-            autoplay: (this.initiated && options.autoplay) ?? false,
+            autoplay: bruitages && ((this.initiated && options.autoplay) ?? false),
             loop: options.loop ?? false,
             volume: options.volume ?? 0.5,
-            preload: options.preload ?? true,
+            preload: bruitages && (options.preload ?? true),
             onloaderror: () =>
             {
                 console.error(`Audio > Load error > ${options.path}`, options)
@@ -138,6 +142,9 @@ export class Audio
             // Save for group
             group.lastPlayedId = item.id
         }
+
+        if(!bruitages)
+            item.play = () => {}
 
         group.items.push(item)
 
@@ -248,7 +255,7 @@ export class Audio
             this.playlist.current.sound.play()
         }
 
-        if(import.meta.env.VITE_MUSIC)
+        if(import.meta.env.VITE_MUSIC === '1')
         {
             this.playlist.play()
         }
