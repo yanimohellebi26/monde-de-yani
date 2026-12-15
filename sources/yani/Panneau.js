@@ -1,0 +1,599 @@
+import './panneau.css'
+import { Game } from '../Game/Game.js'
+import { livres, EXEMPLE as EX_LIVRES } from './contenu/livres.ts'
+import { films, EXEMPLE as EX_FILMS } from './contenu/films.ts'
+import { albums, playlist, EXEMPLE as EX_MUSIQUE } from './contenu/musique.ts'
+import { dessins } from './contenu/dessins.ts'
+import { machines, salle, EXEMPLE as EX_GYM } from './contenu/gym.ts'
+import { course, velo, natation, EXEMPLE as EX_SPORT } from './contenu/sport.ts'
+import { oeuvres, EXEMPLE as EX_ANIME } from './contenu/anime.ts'
+import { mesJeux, jeuxJoues, EXEMPLE as EX_JEUX } from './contenu/jeux.ts'
+import { profil } from './contenu/profil.ts'
+import { cover } from './contenu/covers.ts'
+import { loadStatus, ago } from './contenu/statut.ts'
+import { afficherFilm } from './Affiches.js'
+
+/**
+ * Le panneau de contenu. Les points d'interaction des bâtiments envoient
+ * `yani:contenu` avec { piece, cle } ; on ouvre la vue qui correspond.
+ */
+
+const POLICES = {
+    ui: "'Bricolage Grotesque', system-ui, sans-serif",
+    serif: "'Fraunces', Georgia, serif",
+    affiche: "'Bebas Neue', Impact, sans-serif",
+    main: "'Caveat', cursive",
+    pixel: "'Press Start 2P', monospace",
+    machine: "'Special Elite', 'Courier New', monospace",
+}
+
+const THEMES = {
+    biblio: { accent: '#d9a441', police: POLICES.serif },
+    cine: { accent: '#ff5a6e', police: POLICES.affiche },
+    disques: { accent: '#3fd0c9', police: POLICES.main },
+    musee: { accent: '#d9a441', police: POLICES.serif },
+    gym: { accent: '#ff8a3d', police: POLICES.affiche },
+    ecrits: { accent: '#e0b98f', police: POLICES.machine },
+    anime: { accent: '#ff6f91', police: POLICES.ui },
+    bureau: { accent: '#8fd8c0', police: POLICES.ui },
+    arcade: { accent: '#c77dff', police: POLICES.pixel },
+}
+
+const ECRITS = Object.entries(import.meta.glob('./contenu/ecrits/*.md', { query: '?raw', import: 'default', eager: true }))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([chemin, brut]) =>
+    {
+        const { meta, corps } = enTete(brut)
+        return { id: chemin, titre: meta.titre || chemin.split('/').pop().replace('.md', ''), date: meta.date, type: meta.type, corps }
+    })
+
+// ------------------------------------------------------------------ petits outils
+
+function h(tag, props = {}, ...enfants)
+{
+    const el = document.createElement(tag)
+    for(const [k, v] of Object.entries(props))
+    {
+        if(v === undefined || v === null || v === false)
+            continue
+        if(k.startsWith('on') && typeof v === 'function')
+            el.addEventListener(k.slice(2).toLowerCase(), v)
+        else if(k === 'class')
+            el.className = v
+        else if(k === 'style' && typeof v === 'object')
+            Object.assign(el.style, v)
+        else if(k === 'html')
+            el.innerHTML = v
+        else
+            el.setAttribute(k, v === true ? '' : String(v))
+    }
+    for(const c of enfants.flat())
+    {
+        if(c === null || c === undefined || c === false || c === '')
+            continue
+        el.append(c instanceof Node ? c : String(c))
+    }
+    return el
+}
+
+function etoiles(n, max = 5)
+{
+    const s = h('span', { class: 'etoiles', 'aria-label': `${n} sur ${max}` })
+    for(let i = 1; i <= max; i++)
+    {
+        const plein = n >= i
+        const demi = !plein && n >= i - 0.5
+        s.append(h('span', { class: plein || demi ? '' : 'off' }, demi ? '⯪' : '★'))
+    }
+    return s
+}
+
+function image(src, alt, cls = '')
+{
+    if(!src)
+        return h('div', { class: `vide ${cls}`, 'aria-hidden': 'true' }, alt.slice(0, 40))
+    const i = h('img', { src, alt, loading: 'lazy', class: cls })
+    i.addEventListener('error', () => i.replaceWith(h('div', { class: `vide ${cls}` }, alt.slice(0, 40))))
+    return i
+}
+
+function enTete(brut)
+{
+    const m = brut.match(/^---\n([\s\S]*?)\n---\n?([\s\S]*)$/)
+    const meta = {}
+    if(!m)
+        return { meta, corps: brut }
+    for(const ligne of m[1].split('\n'))
+    {
+        const i = ligne.indexOf(':')
+        if(i > 0)
+            meta[ligne.slice(0, i).trim()] = ligne.slice(i + 1).trim()
+    }
+    return { meta, corps: m[2] }
+}
+
+/** markdown minimal : paragraphes, titres, *italique*, **gras**, `code` */
+function md(src)
+{
+    const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const enLigne = (s) => esc(s)
+        .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*(.+?)\*/g, '<em>$1</em>')
+        .replace(/`(.+?)`/g, '<code>$1</code>')
+    return src.trim().split(/\n\s*\n/).map((b) =>
+    {
+        const m = b.match(/^(#{1,3})\s+(.*)/)
+        if(m)
+            return `<h${m[1].length + 1}>${enLigne(m[2])}</h${m[1].length + 1}>`
+        return `<p>${enLigne(b).replace(/\n/g, '<br>')}</p>`
+    }).join('')
+}
+
+/** petite courbe de progression */
+function courbe(points, couleur)
+{
+    if(points.length < 2)
+        return h('div')
+    const W = 400
+    const H = 110
+    const vs = points.map((p) => p[1])
+    const min = Math.min(...vs) * 0.92
+    const max = Math.max(...vs) * 1.04
+    const x = (i) => 14 + (i / (points.length - 1)) * (W - 28)
+    const y = (v) => H - 22 - ((v - min) / (max - min || 1)) * (H - 40)
+    const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
+    return h('div', { 'aria-label': 'Progression', html: `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img">
+        <path d="${d}" fill="none" stroke="${couleur}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="4" fill="${couleur}"/><text x="${x(i)}" y="${y(p[1]) - 9}" fill="#e8eef9" font-size="12" text-anchor="middle" font-weight="700">${p[1]}</text><text x="${x(i)}" y="${H - 4}" fill="#a9b6d3" font-size="11" text-anchor="middle">${p[0]}</text>`).join('')}
+    </svg>` })
+}
+
+// ------------------------------------------------------------------ catalogue (liste classée + fiche)
+
+function catalogue(o)
+{
+    const racine = h('div')
+    const fiche = h('div')
+    const recherche = h('input', { class: 'recherche', type: 'search', placeholder: 'Chercher un titre…', 'aria-label': 'Chercher un titre' })
+    const filtres = h('div', { class: 'filtres', role: 'group', 'aria-label': o.libelleGroupe })
+    const liste = h('ol', { class: `liste ${o.carre ? 'carre' : ''}` })
+    let groupe = o.groupe ?? 'Tout'
+    let tri = o.tri ?? 'note'
+    const groupes = [ 'Tout', ...Array.from(new Set(o.items.map((i) => i.groupe))).sort() ]
+    for(const g of groupes)
+        filtres.append(h('button', { 'aria-pressed': String(g === groupe), onclick: () => { groupe = g; rendre() } }, g))
+    const boutonTri = h('button', { class: 'bouton discret', style: { marginBottom: '0.8rem' }, onclick: () => { tri = tri === 'note' ? 'titre' : 'note'; rendre() } })
+
+    const montrer = (it) =>
+    {
+        fiche.replaceChildren(h('div', { class: `fiche ${o.carre ? 'carre' : ''}` },
+            image(it.img, it.titre),
+            h('div', { class: 'pile' },
+                h('div', {}, h('h3', {}, it.titre), h('div', { class: 'discret' }, it.sous)),
+                h('div', { class: 'ligne' }, etoiles(it.note), it.coeur ? h('span', { title: 'Coup de cœur' }, '♥') : ''),
+                it.extra ? h('div', { class: 'discret' }, it.extra) : '',
+                it.texte ? h('p', {}, it.texte) : '',
+                it.liens?.length ? h('div', { class: 'liens' }, ...it.liens.map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label))) : '',
+            ),
+        ))
+        liste.querySelectorAll('li').forEach((li) => li.classList.toggle('choisi', li.dataset.cle === it.cle))
+        o.choisir?.(it)
+    }
+
+    const rendre = () =>
+    {
+        filtres.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === groupe)))
+        boutonTri.textContent = tri === 'note' ? 'Trié par note' : 'Trié par titre'
+        const q = recherche.value.trim().toLowerCase()
+        const items = o.items
+            .filter((i) => groupe === 'Tout' || i.groupe === groupe)
+            .filter((i) => !q || (i.titre + ' ' + i.sous).toLowerCase().includes(q))
+            .sort((a, b) => tri === 'note' ? b.note - a.note || a.titre.localeCompare(b.titre) : a.titre.localeCompare(b.titre))
+        liste.replaceChildren(...items.map((it, i) => h('li',
+            { 'data-cle': it.cle, tabindex: 0, onclick: () => montrer(it), onkeydown: (e) => e.key === 'Enter' && montrer(it) },
+            h('span', { class: 'rang' }, tri === 'note' ? i + 1 : ''),
+            image(it.img, it.titre),
+            h('div', {}, h('div', { class: 't' }, it.titre), h('div', { class: 's' }, it.sous)),
+            etoiles(it.note),
+        )))
+        if(!items.length)
+            liste.append(h('li', { style: { display: 'block' } }, h('span', { class: 'discret' }, 'Rien ne correspond à cette recherche.')))
+    }
+    recherche.addEventListener('input', rendre)
+    rendre()
+    const premier = o.items.find((i) => i.cle === o.focus) ?? [ ...o.items ].filter((i) => groupe === 'Tout' || i.groupe === groupe).sort((a, b) => b.note - a.note)[0]
+    if(premier)
+        montrer(premier)
+    racine.append(fiche, o.intro ? h('p', { class: 'discret', style: { marginTop: 0 } }, o.intro) : '', recherche, filtres, boutonTri, liste)
+    return racine
+}
+
+// ------------------------------------------------------------------ données → éléments de catalogue
+
+const itemsLivres = livres.map((l, i) => ({
+    cle: `l${i}`, titre: l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
+    img: l.couverture ?? cover('livre', l.titre, l.auteur)?.img, coeur: l.coupDeCoeur, texte: l.avis, extra: l.lu ? `Lu ${l.lu}` : '',
+    liens: l.lien ? [ { label: 'Voir le livre', href: l.lien } ] : undefined,
+}))
+
+const itemsFilms = films.map((f, i) => ({
+    cle: `f${i}`, titre: f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
+    img: f.affiche ?? cover('film', f.titre, String(f.annee))?.img, coeur: f.coupDeCoeur, texte: f.avis, extra: f.vu ? `Vu ${f.vu}` : '', film: f,
+}))
+
+const itemsAlbums = albums.map((a, i) =>
+{
+    const c = cover('album', a.artiste, a.titre)
+    return {
+        cle: `a${i}`, titre: a.titre, sous: `${a.artiste}${a.annee ? ', ' + a.annee : ''}`, note: a.note, groupe: a.genre,
+        img: a.pochette ?? c?.img, coeur: a.coupDeCoeur, texte: a.avis, extrait: a.extrait ?? c?.preview,
+        liens: (a.lien ?? c?.link) ? [ { label: 'Écouter', href: a.lien ?? c.link } ] : undefined,
+    }
+})
+
+const itemsOeuvres = oeuvres.map((o, i) => ({
+    cle: `o${i}`, titre: o.titre, sous: `${o.type === 'anime' ? 'Anime' : 'Manga'}${o.annee ? ', ' + o.annee : ''} · ${o.statut}`,
+    note: o.note, groupe: o.type === 'anime' ? 'Anime' : 'Manga', tier: o.tier,
+    img: o.image ?? cover(o.type, o.recherche ?? o.titre)?.img, texte: o.avis, extra: `Tier ${o.tier}`,
+}))
+
+// ------------------------------------------------------------------ le panneau
+
+export class Panneau
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+        this.ouvert = false
+        this.audio = null
+        this.enLecture = null
+
+        this.el = h('aside', { id: 'yani-panneau', role: 'dialog', 'aria-modal': 'false', 'aria-hidden': 'true' })
+        document.body.append(this.el)
+
+        window.addEventListener('yani:contenu', (e) => this.ouvrir(e.detail.piece, e.detail.cle))
+        window.addEventListener('keydown', (e) =>
+        {
+            if(this.ouvert && e.key === 'Escape')
+            {
+                e.preventDefault()
+                this.fermer()
+            }
+        })
+        // on ne conduit pas pendant la lecture : les touches restent dans le panneau
+        for(const type of [ 'keydown', 'keyup' ])
+        {
+            this.el.addEventListener(type, (e) =>
+            {
+                e.stopPropagation()
+                if(type === 'keydown' && e.key === 'Escape')
+                {
+                    e.preventDefault()
+                    this.fermer()
+                }
+            })
+        }
+        this.el.addEventListener('pointerdown', (e) => e.stopPropagation())
+        this.el.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true })
+    }
+
+    afficher({ piece, titre, sous, exemple, corps, large })
+    {
+        const theme = THEMES[piece] ?? THEMES.bureau
+        this.el.style.setProperty('--accent', theme.accent)
+        this.el.style.setProperty('--police-titre', theme.police)
+        this.el.classList.toggle('large', !!large)
+        const fermer = h('button', { class: 'fermer', 'aria-label': 'Fermer', onclick: () => this.fermer() }, '✕')
+        this.el.replaceChildren(
+            h('div', { class: 'tete' },
+                h('h2', {}, titre),
+                sous ? h('p', {}, sous) : '',
+                exemple ? h('span', { class: 'exemple', title: 'Liste à remplacer dans sources/yani/contenu' }, 'Contenu d\'exemple') : '',
+                fermer,
+            ),
+            h('div', { class: 'corps' }, corps),
+        )
+        this.el.setAttribute('aria-label', titre)
+        this.el.setAttribute('aria-hidden', 'false')
+        this.el.querySelector('.corps').scrollTop = 0
+
+        if(!this.ouvert)
+        {
+            this.ouvert = true
+            this.dernierFocus = document.activeElement
+            this.game.inputs.filters.clear()
+            this.game.inputs.filters.add('panneau')
+        }
+        requestAnimationFrame(() =>
+        {
+            this.el.classList.add('ouvert')
+            fermer.focus({ preventScroll: true })
+        })
+    }
+
+    fermer()
+    {
+        if(!this.ouvert)
+            return
+        this.ouvert = false
+        this.el.classList.remove('ouvert')
+        this.el.setAttribute('aria-hidden', 'true')
+        this.game.inputs.filters.clear()
+        this.game.inputs.filters.add('wandering')
+        this.dernierFocus?.blur?.()
+    }
+
+    ouvrir(piece, cle)
+    {
+        const vue = this.vues()[`${piece}/${cle}`]
+        if(vue)
+            vue()
+    }
+
+    vues()
+    {
+        return {
+            'biblio/classement': () => this.afficher({
+                piece: 'biblio', titre: 'Bibliothèque', sous: 'Tout ce que j\'ai lu, du mieux noté au moins bien.', exemple: EX_LIVRES, large: true,
+                corps: catalogue({ items: itemsLivres, libelleGroupe: 'Genre', intro: `${livres.length} livres. Clique un titre pour voir ma note et ce que j'en ai pensé.` }),
+            }),
+            'biblio/etageres': () => this.etageres(),
+            'cine/films': () => this.programmation(),
+            'disques/bacs': () => this.bac(),
+            'disques/platine': () => this.enLecture ? this.album(this.enLecture) : this.bac(),
+            'musee/dessins': () => this.galerie(),
+            'gym/machines': () => this.machines(),
+            'gym/records': () => this.records(),
+            'ecrits/textes': () => this.textes(),
+            'anime/tierlist': () => this.tierList(),
+            'anime/mangas': () => this.afficher({
+                piece: 'anime', titre: 'Mangas', sous: 'Classés par note.', exemple: EX_ANIME, large: true,
+                corps: catalogue({ items: itemsOeuvres, libelleGroupe: 'Type', groupe: 'Manga' }),
+            }),
+            'bureau/statut': () => this.statut(),
+            'arcade/jeux': () => this.jeux(),
+        }
+    }
+
+    // -------------------------------------------------------------- bibliothèque
+
+    etageres()
+    {
+        const corps = h('div')
+        const parGenre = new Map()
+        for(const it of itemsLivres)
+        {
+            if(!parGenre.has(it.groupe))
+                parGenre.set(it.groupe, [])
+            parGenre.get(it.groupe).push(it)
+        }
+        for(const [ genre, items ] of [ ...parGenre ].sort((a, b) => b[1].length - a[1].length))
+        {
+            corps.append(h('div', { class: 'sous-titre' }, `${genre} (${items.length})`))
+            corps.append(h('div', { class: 'grille' }, ...items.sort((a, b) => b.note - a.note).map((it) =>
+                h('button', { title: `${it.titre}, ${it.sous}`, onclick: () => this.afficher({
+                    piece: 'biblio', titre: 'Bibliothèque', exemple: EX_LIVRES, large: true,
+                    corps: catalogue({ items: itemsLivres, libelleGroupe: 'Genre', focus: it.cle, groupe: genre }),
+                }) }, image(it.img, it.titre), h('span', {}, it.titre)))))
+        }
+        this.afficher({ piece: 'biblio', titre: 'Les étagères', sous: 'Rangées par genre.', exemple: EX_LIVRES, large: true, corps })
+    }
+
+    // -------------------------------------------------------------- cinéma
+
+    programmation()
+    {
+        const corps = h('div')
+        const auHasard = h('button', { class: 'bouton discret', style: { marginBottom: '1rem' }, onclick: () =>
+        {
+            const it = itemsFilms[Math.floor(Math.random() * itemsFilms.length)]
+            corps.replaceChildren(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', focus: it.cle, choisir: (x) => afficherFilm(x.film), intro: 'Choisir un film le met sur l\'écran.' }))
+        } }, 'Un film au hasard')
+        corps.append(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', choisir: (x) => afficherFilm(x.film), intro: 'Choisir un film le met sur l\'écran.' }))
+        this.afficher({ piece: 'cine', titre: 'Programmation', sous: `${films.length} films vus et notés.`, exemple: EX_FILMS, large: true, corps })
+    }
+
+    // -------------------------------------------------------------- disquaire
+
+    bac()
+    {
+        const grille = h('div', { class: 'grille' }, ...[ ...itemsAlbums ].sort((a, b) => b.note - a.note).map((a) =>
+            h('button', { title: `${a.titre}, ${a.sous}`, onclick: () => this.jouer(a) }, image(a.img, a.titre), h('span', {}, h('b', {}, a.titre), h('br'), a.sous))))
+        const corps = h('div', { class: 'pile' },
+            playlist.lien ? h('a', { class: 'bouton', href: playlist.lien, target: '_blank', rel: 'noopener' }, playlist.nom) : '',
+            grille,
+        )
+        this.afficher({ piece: 'disques', titre: 'Le bac à disques', sous: 'Choisis un album : il part sur la platine. Les mieux notés sont devant.', exemple: EX_MUSIQUE, large: true, corps })
+    }
+
+    jouer(a)
+    {
+        this.enLecture = a
+        this.audio?.pause()
+        this.audio = null
+        if(a.extrait)
+        {
+            this.audio = new Audio(a.extrait)
+            this.audio.volume = 0.6
+            this.audio.play().catch(() => {})
+        }
+        this.album(a)
+    }
+
+    album(a)
+    {
+        const corps = h('div', { class: 'pile' },
+            h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${a.groupe}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
+            h('div', { class: 'discret' }, a.extrait ? 'Extrait de 30 secondes en cours.' : 'Pas d\'extrait pour cet album.'),
+            h('div', { class: 'liens' },
+                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.audio?.pause(); this.enLecture = null } }, 'Arrêter') : '',
+                ...(a.liens ?? []).map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label)),
+                h('button', { class: 'bouton discret', onclick: () => this.bac() }, 'Retour au bac'),
+            ),
+        )
+        this.afficher({ piece: 'disques', titre: a.titre, sous: a.sous, exemple: EX_MUSIQUE, corps })
+    }
+
+    // -------------------------------------------------------------- musée
+
+    galerie()
+    {
+        const grille = h('div', { class: 'grille' }, ...dessins.map((d, i) =>
+            h('button', { title: d.titre, onclick: () => this.dessin(i) }, image(d.image, d.titre), h('span', {}, d.titre))))
+        this.afficher({ piece: 'musee', titre: 'Le musée', sous: 'Mes dessins, du plus récent au plus ancien.', large: true, corps: grille })
+    }
+
+    dessin(i)
+    {
+        const d = dessins[i]
+        const corps = h('div', { class: 'pile' },
+            d.image ? h('img', { class: 'toile', src: d.image, alt: d.titre }) : h('div', { class: 'vide toile', style: { aspectRatio: d.format === 'paysage' ? '4 / 3' : d.format === 'carre' ? '1' : '3 / 4' } }, 'image à venir'),
+            h('div', { class: 'discret' }, [ d.technique, d.date ].filter(Boolean).join(', ')),
+            d.texte ? h('p', {}, d.texte) : '',
+            !d.image ? h('p', { class: 'discret' }, 'Ce cadre attend encore son dessin.') : '',
+            h('div', { class: 'liens' },
+                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + dessins.length - 1) % dessins.length) }, 'Précédent'),
+                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + 1) % dessins.length) }, 'Suivant'),
+                h('button', { class: 'bouton discret', onclick: () => this.galerie() }, 'Toute la salle'),
+            ),
+        )
+        this.afficher({ piece: 'musee', titre: d.titre, large: true, corps })
+    }
+
+    // -------------------------------------------------------------- salle de sport
+
+    machines()
+    {
+        const liste = h('ol', { class: 'liste carre' }, ...machines.map((m) => h('li',
+            { tabindex: 0, onclick: () => this.machine(m), onkeydown: (e) => e.key === 'Enter' && this.machine(m) },
+            h('span', { class: 'rang' }, m.favori ? '★' : ''),
+            h('div', { class: 'vide' }, m.type),
+            h('div', {}, h('div', { class: 't' }, m.nom), h('div', { class: 's' }, m.note ?? '')),
+            h('b', {}, m.pr ? `${m.pr.kg} kg × ${m.pr.reps}` : ''),
+        )))
+        const corps = h('div', { class: 'pile' },
+            h('div', { class: 'colonnes' },
+                h('div', { class: 'case' }, h('small', {}, 'Programme'), h('b', {}, salle.programme)),
+                h('div', { class: 'case' }, h('small', {}, 'Séances par semaine'), h('b', {}, salle.seancesParSemaine)),
+            ),
+            liste,
+        )
+        this.afficher({ piece: 'gym', titre: 'Les machines', sous: `${salle.nom}, depuis ${salle.depuis}.`, exemple: EX_GYM, corps })
+    }
+
+    machine(m)
+    {
+        const corps = h('div', { class: 'pile' },
+            m.pr ? h('div', { class: 'ligne', style: { alignItems: 'baseline' } }, h('span', { class: 'gros-chiffre' }, `${m.pr.kg} kg`), h('span', { class: 'discret' }, `× ${m.pr.reps} rép.${m.pr.date ? `, ${m.pr.date}` : ''}`)) : '',
+            m.historique?.length ? h('div', { class: 'discret' }, 'Progression') : '',
+            m.historique?.length ? courbe(m.historique, THEMES.gym.accent) : '',
+            m.note ? h('p', {}, m.note) : '',
+            h('button', { class: 'bouton discret', onclick: () => this.machines() }, 'Toutes les machines'),
+        )
+        this.afficher({ piece: 'gym', titre: m.nom, sous: salle.nom, exemple: EX_GYM, corps })
+    }
+
+    records()
+    {
+        const tableau = (records) => h('table', {}, ...records.map((r) => h('tr', {}, h('td', {}, r.epreuve), h('td', {}, r.temps))))
+        const corps = h('div', { class: 'pile' },
+            h('table', {}, ...machines.filter((m) => m.pr).map((m) => h('tr', {}, h('td', {}, m.nom), h('td', {}, `${m.pr.kg} kg × ${m.pr.reps}`)))),
+            h('div', { class: 'sous-titre' }, `Course, ${course.parSemaine} par semaine`), tableau(course.records), h('p', { class: 'discret' }, course.note),
+            h('div', { class: 'sous-titre' }, `Vélo, ${velo.parSemaine}`), tableau(velo.records), h('p', { class: 'discret' }, velo.note),
+            h('div', { class: 'sous-titre' }, `Natation, ${natation.parSemaine}`), tableau(natation.records), h('p', { class: 'discret' }, natation.note),
+            h('div', { class: 'sous-titre' }, 'Mes habitudes'),
+            h('ul', {}, ...salle.preferences.map((p) => h('li', {}, p))),
+            salle.appli?.lien ? h('a', { class: 'bouton', href: salle.appli.lien, target: '_blank', rel: 'noopener' }, `Mon appli de suivi : ${salle.appli.nom}`) : '',
+        )
+        this.afficher({ piece: 'gym', titre: 'Tableau des records', sous: salle.nom, exemple: EX_GYM || EX_SPORT, corps })
+    }
+
+    // -------------------------------------------------------------- écrits
+
+    textes()
+    {
+        const liste = h('ol', { class: 'liste carre' }, ...ECRITS.map((e) => h('li',
+            { tabindex: 0, onclick: () => this.texte(e), onkeydown: (ev) => ev.key === 'Enter' && this.texte(e) },
+            h('span', { class: 'rang' }, ''),
+            h('div', { class: 'vide' }, '✎'),
+            h('div', {}, h('div', { class: 't' }, e.titre), h('div', { class: 's' }, [ e.type, e.date ].filter(Boolean).join(', '))),
+            h('span', { class: 'discret' }, 'Lire'),
+        )))
+        this.afficher({ piece: 'ecrits', titre: 'Mes textes', sous: `${ECRITS.length} texte${ECRITS.length > 1 ? 's' : ''}.`, corps: liste })
+    }
+
+    texte(e)
+    {
+        const corps = h('div', { class: 'pile' },
+            h('div', { class: 'discret' }, [ e.type, e.date ].filter(Boolean).join(', ')),
+            h('div', { class: 'lecture', html: md(e.corps) }),
+            h('button', { class: 'bouton discret', onclick: () => this.textes() }, 'Tous les textes'),
+        )
+        this.afficher({ piece: 'ecrits', titre: e.titre, large: true, corps })
+    }
+
+    // -------------------------------------------------------------- anime
+
+    tierList()
+    {
+        const couleurs = { S: '#ff6f91', A: '#ffb547', B: '#8fd8c0', C: '#8fb8ff' }
+        const corps = h('div')
+        for(const t of [ 'S', 'A', 'B', 'C' ])
+        {
+            const cases = h('div', { class: 'cases' })
+            for(const it of itemsOeuvres.filter((o) => o.tier === t).sort((a, b) => b.note - a.note))
+                cases.append(h('button', { title: it.titre, onclick: () => this.afficher({
+                    piece: 'anime', titre: 'Anime & manga', sous: 'Classés par note.', exemple: EX_ANIME, large: true,
+                    corps: catalogue({ items: itemsOeuvres, libelleGroupe: 'Type', focus: it.cle }),
+                }) }, it.img ? image(it.img, it.titre) : it.titre))
+            corps.append(h('div', { class: 'tier' }, h('div', { class: 'lettre', style: { background: couleurs[t] } }, t), cases))
+        }
+        corps.append(h('p', { class: 'discret' }, 'Clique une case pour la fiche complète.'))
+        this.afficher({ piece: 'anime', titre: 'Tier list', sous: 'Anime et manga mélangés.', exemple: EX_ANIME, large: true, corps })
+    }
+
+    // -------------------------------------------------------------- bureau
+
+    statut()
+    {
+        const corps = h('div', { class: 'pile' }, h('p', { class: 'discret' }, '…'))
+        loadStatus().then((l) =>
+        {
+            const m = l.s.maintenant ?? {}
+            corps.replaceChildren(
+                h('div', { class: 'case' }, h('b', { style: { color: l.view.couleur } }, `${l.view.icone} ${l.view.titre}`), h('small', {}, l.s.detail || ' '), l.s.depuis ? h('div', { class: 'discret', style: { marginTop: '0.3rem', fontSize: '0.85rem' } }, `Mis à jour ${ago(new Date(l.s.depuis))}`) : ''),
+                l.github ? h('div', { class: 'case' }, h('b', {}, l.github.repo), h('small', {}, `Dernier commit public ${ago(l.github.when)}`), l.github.msg ? h('div', { class: 'discret', style: { marginTop: '0.3rem' } }, `« ${l.github.msg} »`) : '') : '',
+                h('div', { class: 'colonnes' }, ...[ [ 'J\'apprends', m.apprend ], [ 'Je lis', m.lit ], [ 'J\'écoute', m.ecoute ], [ 'Je regarde', m.regarde ] ]
+                    .map(([ k, v ]) => h('div', { class: 'case' }, h('small', {}, k), h('div', { style: { fontWeight: 700, marginTop: '0.2rem' } }, v || '…')))),
+                h('div', { class: 'liens' },
+                    profil.liens.github ? h('a', { class: 'bouton', href: profil.liens.github, target: '_blank', rel: 'noopener' }, 'Mon GitHub') : '',
+                    profil.liens.portfolioPro ? h('a', { class: 'bouton discret', href: profil.liens.portfolioPro, target: '_blank', rel: 'noopener' }, 'Mon portfolio pro') : '',
+                ),
+                h('p', { class: 'discret', style: { fontSize: '0.85rem' } }, 'Quand je pousse du code sur GitHub, l\'écran passe tout seul à « en train de coder » pendant 45 minutes.'),
+            )
+        })
+        this.afficher({ piece: 'bureau', titre: 'Bureau', sous: 'Ce que je fais en ce moment.', corps })
+    }
+
+    // -------------------------------------------------------------- arcade
+
+    jeux()
+    {
+        const corps = h('div', { class: 'pile' })
+        for(const j of mesJeux)
+        {
+            corps.append(h('div', { class: 'case', style: { borderLeft: `4px solid ${j.couleur}` } },
+                h('b', { style: { fontFamily: POLICES.pixel, fontSize: '0.95rem', lineHeight: 1.5 } }, j.titre),
+                h('p', { style: { margin: '0.4rem 0' } }, j.pitch),
+                h('small', {}, j.tech),
+                h('div', { class: 'liens', style: { marginTop: '0.6rem' } },
+                    j.jouer ? h('a', { class: 'bouton', href: j.jouer, target: '_blank', rel: 'noopener', style: { background: j.couleur } }, 'Jouer') : '',
+                    j.code ? h('a', { class: 'bouton discret', href: j.code, target: '_blank', rel: 'noopener' }, 'Le code') : '',
+                ),
+            ))
+        }
+        corps.append(h('div', { class: 'sous-titre' }, 'Je joue à'))
+        corps.append(h('table', {}, ...[ ...jeuxJoues ].sort((a, b) => b.note - a.note).map((j) => h('tr', {}, h('td', {}, j.titre, h('span', { class: 'discret' }, ` · ${j.plateforme}`)), h('td', {}, etoiles(j.note))))))
+        this.afficher({ piece: 'arcade', titre: 'Les jeux', sous: 'Ceux que j\'ai codés, puis ceux auxquels je joue.', exemple: EX_JEUX, corps })
+    }
+}

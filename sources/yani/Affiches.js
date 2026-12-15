@@ -105,9 +105,18 @@ function couverture(mesh, src, titre, sousTitre, fond = NUIT)
 
 const filmsTries = [ ...films ].sort((a, b) => (b.coupDeCoeur ? 1 : 0) - (a.coupDeCoeur ? 1 : 0) || b.note - a.note)
 
-function ecranCine(mesh)
+let ecran = null
+
+/** met un film à l'écran du cinéma (appelé par le panneau « Programmation ») */
+export function afficherFilm(film)
 {
-    const film = filmsTries[0]
+    if(ecran)
+        ecranCine(ecran, film)
+}
+
+function ecranCine(mesh, film = filmsTries[0])
+{
+    ecran = mesh
     const src = film.affiche ?? cover('film', film.titre, String(film.annee))?.img
     const texture = toile(1216, 512, (ctx, w, h) =>
     {

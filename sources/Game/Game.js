@@ -9,6 +9,7 @@ import { Ticker } from './Ticker.js'
 import { Time } from './Time.js'
 import { Player } from './Player.js'
 import { Pieton } from '../yani/Pieton.js'
+import { Panneau } from '../yani/Panneau.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -194,6 +195,7 @@ export class Game
         this.zones = new Zones()
         this.player = new Player()
         this.pieton = new Pieton()
+        this.panneau = new Panneau()
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()
