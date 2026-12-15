@@ -178,3 +178,7 @@ html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.
 @media (prefers-reduced-motion: reduce) {
     .yani-aide, .yani-aide .carte, .yani-aide-bouton .interieur { transition: none; }
 }
+
+/* le texte d'accueil du menu parle de touches au clavier, ou de boutons sur un écran tactile */
+html.is-mode-touch .yani-clavier,
+html:not(.is-mode-touch) .yani-tactile { display: none; }

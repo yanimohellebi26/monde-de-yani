@@ -153,8 +153,9 @@ for i, (x, z, dx, dz) in enumerate(reseau.le_long(CIRCUIT["pts"] + CIRCUIT["pts"
     off = CIRCUIT["w"] / 2 + 2.4
     poser_lampadaire(x + dz * off, z - dx * off)
 # autour de la fontaine
-for i in range(5):
-    a = math.radians(i * 72 + 36)
+# pas au nord ni au sud : les routes entrent par là et la voiture apparaît au sud
+for deg in (50, 110, 250, 310):
+    a = math.radians(deg)
     x, z = P_["x"] + math.sin(a) * (P_["r"] - 0.8), P_["z"] - math.cos(a) * (P_["r"] - 0.8)
     out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
     taken.append((x, z, 1.2))
@@ -239,12 +240,12 @@ for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (44, 26, 10, 3)
 anime = next(b for b in BATIMENTS if b["id"] == "anime")
 scatter("cherry", 6, 3.2, need=0.6, margin=3, where=lambda x, z: (x - anime["cx"]) ** 2 + (z - anime["cz"]) ** 2 < 22 ** 2)
 scatter("cherry", 5, 3.2, need=0.6, margin=3, where=lambda x, z: (x - P_["x"]) ** 2 + (z - P_["z"]) ** 2 < 22 ** 2)
-scatter("cherry", 6, 3.2, need=0.7, margin=4)
+scatter("cherry", 10, 3.2, need=0.7, margin=4)
 # bouleaux près des rivages, chênes partout ailleurs
-scatter("birch", 26, 3.0, need=0.55, margin=3, tries=30000, where=lambda x, z: ile.echantillon(C["d"], x, z) > -14)
-scatter("oak", 40, 3.6, need=0.55, margin=4, tries=30000)
-scatter("bushes", 150, 1.4, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000)
-scatter("flowers", 140, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
+scatter("birch", 32, 3.0, need=0.55, margin=3, tries=30000, where=lambda x, z: ile.echantillon(C["d"], x, z) > -14)
+scatter("oak", 60, 3.6, need=0.55, margin=4, tries=40000)
+scatter("bushes", 210, 1.4, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000)
+scatter("flowers", 190, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
 # ---------- points de réapparition (le premier est celui du départ) ----------
 # le véhicule avance selon +x : pour regarder vers l'angle a (0 = nord), rotation = pi/2 - a
@@ -270,6 +271,30 @@ for i in range(16):
     a = i * math.tau / 16
     r = 0.82 * float(ile.rayon_cote(np.array(a))) - 8
     out["tornado"].append([round(r * math.sin(a), 2), 3.27, round(-r * math.cos(a), 2), 0, 1])
+
+# rien de solide sur un point d'apparition : la voiture tomberait dessus
+SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
+           "fences": 3.5, "bricks": 4.0, "crates": 4.0}
+for k, r in SOLIDES.items():
+    avant = len(out[k])
+    out[k] = [o for o in out[k] if all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > r for rp in out["respawns"])]
+    if len(out[k]) != avant:
+        print(f"retiré près d'un point d'apparition : {avant - len(out[k])} {k}")
+
+# l'allée devant chaque porte reste dégagée : un arbre entre la caméra et la voiture garée
+# cachait la voiture et le panneau « Entrer » (vu devant le musée)
+def dist_segment(x, z, ax, az, bx, bz):
+    dx, dz = bx - ax, bz - az
+    t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ((dx * dx + dz * dz) or 1)))
+    return math.hypot(x - ax - t * dx, z - az - t * dz)
+
+
+ALLEES = [r["pts"] for r in ROUTES if r["type"] == "allee"]
+for k, r in {"oak": 5.0, "birch": 4.5, "cherry": 5.0, "bushes": 3.0}.items():
+    avant = len(out[k])
+    out[k] = [o for o in out[k] if all(dist_segment(o[0], o[2], *pts[0], *pts[-1]) > r for pts in ALLEES)]
+    if len(out[k]) != avant:
+        print(f"retiré le long des allées : {avant - len(out[k])} {k}")
 
 os.makedirs(os.path.join(ROOT, "sources", "yani"), exist_ok=True)
 json.dump(out, open(os.path.join(ROOT, "sources", "yani", "placements.json"), "w"), separators=(",", ":"))

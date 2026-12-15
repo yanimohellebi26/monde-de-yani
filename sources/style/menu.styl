@@ -401,3 +401,10 @@
 
                         .is-mode-gamepad.is-gamepad-xbox &
                             display block
+
+// Yani : menu ouvert, les boutons de la colonne de droite s'effacent.
+// Sur téléphone, ils couvraient la croix de fermeture du menu.
+html.input-filter-menu
+    .menu-trigger, .map-trigger, .yani-aide-bouton
+        opacity 0
+        pointer-events none

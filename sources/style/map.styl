@@ -328,3 +328,14 @@
                     
                     @media only screen and (max-width 520px)
                         display initial
+
+// Yani : étiquette sous le repère (Bibliothèque et Bureau ont un voisin juste à côté)
+.map .location.dessous .name-container
+    bottom auto
+    top calc(100% - 4px)
+
+    @media only screen and (max-width 520px)
+        top calc(100% - 12px)
+
+    .name
+        transform-origin 50% 20%

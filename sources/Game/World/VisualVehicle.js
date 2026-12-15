@@ -416,6 +416,8 @@ export class VisualVehicle
     setScreenPosition()
     {
         this.screenPosition = new THREE.Vector2(0, 0)
+        // Yani : profondeur (distance devant la caméra) de ce qu'on doit voir à travers les feuillages
+        this.profondeurVue = 1000
     }
 
     update()
@@ -542,7 +544,13 @@ export class VisualVehicle
         // Screen position
         const vector = new THREE.Vector3()
         vector.setFromMatrixPosition(this.parts.chassis.matrixWorld)
-        vector.project(this.game.view.camera)
+        // Yani : à pied, c'est le personnage qu'on doit voir à travers les feuillages, pas la voiture garée
+        const pieton = this.game.pieton
+        if(pieton?.actif)
+            vector.copy(pieton.position).setY(pieton.position.y + 0.9)
+        const camera = this.game.view.camera
+        this.profondeurVue = - vector.clone().applyMatrix4(camera.matrixWorldInverse).z
+        vector.project(camera)
 
         this.screenPosition.x = (vector.x * 0.5 + 0.5)
         this.screenPosition.y = (vector.y * -0.5 + 0.5)

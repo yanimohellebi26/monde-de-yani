@@ -47,7 +47,7 @@
  "herbe": {
   "graine": 5,
   "taille": 6.5,
-  "seuil": -0.32
+  "seuil": -1.0
  },
  "lagunes": [
   {

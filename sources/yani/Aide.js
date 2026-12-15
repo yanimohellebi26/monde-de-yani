@@ -82,7 +82,7 @@ export class Aide
                 this.fermer()
             }
         })
-        this.element.addEventListener('keyup', (event) => event.stopPropagation())
+        // les relâchements passent : le clavier du jeu doit savoir qu'une touche n'est plus enfoncée
     }
 
     remplir()

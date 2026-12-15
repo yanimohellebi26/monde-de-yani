@@ -42,12 +42,12 @@ export class Map
         this.locations = {}
         this.locations.items = [
             { name: 'Place', respawnName: 'landing', offset: { x: 0, y: -0.02 } },
-            { name: 'Bibliothèque', respawnName: 'biblio', offset: { x: 0, y: -0.03 } },
+            { name: 'Bibliothèque', respawnName: 'biblio', offset: { x: 0, y: -0.03 }, dessous: true },
             { name: 'Cinéma', respawnName: 'cine', offset: { x: 0, y: -0.03 } },
             { name: 'Disquaire', respawnName: 'disques', offset: { x: 0, y: -0.03 } },
             { name: 'Musée', respawnName: 'musee', offset: { x: 0, y: -0.03 } },
             { name: 'Salle de sport', respawnName: 'gym', offset: { x: 0, y: -0.03 } },
-            { name: 'Bureau', respawnName: 'bureau', offset: { x: 0, y: -0.03 } },
+            { name: 'Bureau', respawnName: 'bureau', offset: { x: 0, y: -0.03 }, dessous: true },
             { name: 'Écrits', respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
             { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
@@ -70,6 +70,9 @@ export class Map
 
             const element = document.createElement('div')
             element.classList.add('location')
+            // deux bâtiments voisins : l'étiquette de l'un passe sous son repère pour ne pas cacher l'autre
+            if(item.dessous)
+                element.classList.add('dessous')
             element.innerHTML = html
             element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`

@@ -93,7 +93,7 @@ function image(src, alt, cls = '')
 {
     if(!src)
         return h('div', { class: `vide ${cls}`, 'aria-hidden': 'true' }, alt.slice(0, 40))
-    const i = h('img', { src, alt, loading: 'lazy', class: cls })
+    const i = h('img', { src, alt, loading: 'lazy', decoding: 'async', class: cls })
     i.addEventListener('error', () => i.replaceWith(h('div', { class: `vide ${cls}` }, alt.slice(0, 40))))
     return i
 }
@@ -155,7 +155,7 @@ function catalogue(o)
 {
     const racine = h('div')
     const fiche = h('div')
-    const recherche = h('input', { class: 'recherche', type: 'search', placeholder: 'Chercher un titre…', 'aria-label': 'Chercher un titre' })
+    const recherche = h('input', { class: 'recherche', type: 'search', name: 'recherche', placeholder: 'Chercher un titre…', 'aria-label': 'Chercher un titre' })
     const filtres = h('div', { class: 'filtres', role: 'group', 'aria-label': o.libelleGroupe })
     const liste = h('ol', { class: `liste ${o.carre ? 'carre' : ''}` })
     let groupe = o.groupe ?? 'Tout'
@@ -261,8 +261,10 @@ export class Panneau
                 this.fermer()
             }
         })
-        // on ne conduit pas pendant la lecture : les touches restent dans le panneau
-        for(const type of [ 'keydown', 'keyup' ])
+        // on ne conduit pas pendant la lecture : les appuis restent dans le panneau.
+        // Les relâchements, eux, doivent arriver au jeu : sinon la touche E qui a ouvert le panneau
+        // reste « enfoncée » pour le clavier du jeu, et E ne rouvre plus rien après la fermeture.
+        for(const type of [ 'keydown' ])
         {
             this.el.addEventListener(type, (e) =>
             {

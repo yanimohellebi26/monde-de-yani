@@ -26,21 +26,29 @@ export class Intro
         this.label.position.copy(this.center)
         this.label.rotation.reorder('YXZ')
         
-        if(this.game.quality.level === 0)
+        // Yani : la caméra ne regarde pas l'arrivée sous le même angle que chez Bruno.
+        // Le texte se tourne vers elle (sinon on voit son dos, que le rendu ne dessine pas)
+        // et se place à droite du cercle, vu depuis la caméra.
+        const theta = this.game.view?.spherical?.theta ?? Math.PI * 0.82
+        const droite = new THREE.Vector3(Math.cos(theta), 0, - Math.sin(theta))
+        const arriere = new THREE.Vector3(Math.sin(theta), 0, Math.cos(theta))
+        this.droite = droite
+        this.label.rotation.y = theta
+        this.label.position.y = 3.3
+        if((this.game.viewport?.ratio ?? 1.6) < 0.9)
         {
-            this.label.position.x += 3.5
-            this.label.position.z -= 1
-            this.label.position.y = 3.3
-            
-            this.label.rotation.y = 0.4
+            // téléphone en portrait : à droite, le texte sort de l'écran ; on le met au-dessus du cercle
+            this.label.position.addScaledVector(droite, 0.6).addScaledVector(arriere, - 4.6)
+            this.label.position.y = 2.2
+            this.label.rotation.x = -0.4
+        }
+        else if(this.game.quality.level === 0)
+        {
+            this.label.position.addScaledVector(droite, 3.5)
         }
         else
         {
-            this.label.position.x += 2.3
-            this.label.position.z -= 1.8
-            this.label.position.y = 3.3
-
-            this.label.rotation.y = 0.4
+            this.label.position.addScaledVector(droite, 2.3).addScaledVector(arriere, - 0.9)
             this.label.rotation.x = -0.4
         }
         
@@ -231,9 +239,9 @@ export class Intro
         mesh.position.y = - 1
         this.label.add(mesh)
 
-        // Intersect
-        const position = this.label.position.clone()
-        position.x += 0.38
+        // Intersect (au même endroit que le bouton, quelle que soit l'orientation du texte)
+        // (le groupe est encore à l'échelle 0,01 ici : on n'utilise pas sa matrice)
+        const position = this.label.position.clone().addScaledVector(this.droite, 0.38)
         position.y += - 1
 
         this.soundButton.intersect = this.game.rayCursor.addIntersect({

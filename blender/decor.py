@@ -125,11 +125,16 @@ def stade(nom, rho0, rho1, z, col, a, n_arc=20, mat=None):
 
 
 def lanterne(x, y, z=0.0, h=2.6):
-    return [cyl("mat", 0.07, h, (x, y, z + h / 2), "noir", verts=8),
-            box("socle", (0.3, 0.3, 0.3), (x, y, z + 0.15), "ardoise", bevel=0.03),
-            box("cage", (0.34, 0.34, 0.42), (x, y, z + h + 0.12), "noir", bevel=0.02),
-            glow("feu", (0.26, 0.26, 0.34), (x, y, z + h + 0.12), "emissiveOrangeRadialGradient"),
-            box("chapeau", (0.46, 0.46, 0.08), (x, y, z + h + 0.38), "noir")]
+    """lampadaire : une cage ajourée (quatre montants), le feu se voit de tous les côtés"""
+    p = [cyl("mat", 0.07, h, (x, y, z + h / 2), "noir", verts=8),
+         box("socle", (0.3, 0.3, 0.3), (x, y, z + 0.15), "ardoise", bevel=0.03),
+         box("fond", (0.36, 0.36, 0.05), (x, y, z + h - 0.1), "noir"),
+         glow("feu", (0.26, 0.26, 0.34), (x, y, z + h + 0.12), "emissiveOrangeRadialGradient"),
+         box("chapeau", (0.46, 0.46, 0.08), (x, y, z + h + 0.34), "noir", bevel=0.02)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(box("montant", (0.05, 0.05, 0.44), (x + sx * 0.16, y + sy * 0.16, z + h + 0.12), "noir"))
+    return p
 
 
 # ------------------------------------------------------------------ fontaine
@@ -148,14 +153,47 @@ def fontaine():
     Z.dur.append(cyl("coupe", 0.22, 0.2, (0, 0, 2.42), "blanc", r2=0.6, verts=18))
     Z.dur.append(cyl("eauCoupe", 0.54, 0.04, (0, 0, 2.5), "eau", verts=18))
     Z.dur.append(sphere("pomme", 0.16, (0, 0, 2.7), "or", subdiv=2))
-    # nappes d'eau qui tombent : lumineuses la nuit
-    Z.dur.append(cyl("nappe", 1.1, 1.2, (0, 0, 1.06), mat="emissiveBlueRadialGradient", verts=24, caps=False, r2=1.16))
-    Z.dur.append(cyl("nappeHaute", 0.58, 0.75, (0, 0, 2.1), mat="emissiveBlueRadialGradient", verts=18, caps=False, r2=0.6))
+    # filets d'eau qui tombent des vasques (plutôt que deux cylindres pleins qui ressemblaient à des lampes)
+    def filets(r_haut, z_haut, z_bas, n, nom):
+        for k in range(n):
+            a = k * math.tau / n + 0.13
+            ca, sa = math.cos(a), math.sin(a)
+            h = z_haut - z_bas
+            # un peu évasé vers le bas : l'eau s'écarte de la vasque en tombant
+            for j, (t0, t1) in enumerate(((0.0, 0.5), (0.5, 1.0))):
+                rr = r_haut + 0.04 + 0.1 * (t0 + t1) / 2
+                zc = z_haut - h * (t0 + t1) / 2
+                Z.dur.append(box(nom, (0.03, 0.1 - 0.02 * j, h * (t1 - t0) + 0.02), (ca * rr, sa * rr, zc), mat="emissiveBlueRadialGradient", rot=(0, 0, a)))
+            # éclaboussure là où le filet touche l'eau
+            rr = r_haut + 0.16
+            Z.plat.append(cyl("ecume", 0.11, 0.012, (ca * rr, sa * rr, z_bas + 0.006), "blanc", verts=8))
+    filets(1.15, 1.67, 0.45, 14, "filet")
+    filets(0.6, 2.49, 1.71, 9, "filetHaut")
+    # quatre jets en arc depuis les bouches, vers la vasque
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        ca, sa = math.cos(a), math.sin(a)
+        r0, r1 = rf - 0.3, 1.25
+        for j in range(9):
+            t = (j + 0.5) / 9
+            r = r0 + (r1 - r0) * t
+            z = 0.82 + 0.9 * 4 * t * (1 - t) - 0.35 * t
+            Z.dur.append(sphere("goutte", 0.06 - 0.015 * t, (ca * r, sa * r, z), mat="emissiveBlueRadialGradient", subdiv=1))
+    # nénuphars et une fleur
+    for k, (x, y, rr, rz) in enumerate(((1.55, 0.7, 0.24, 0.4), (-1.3, 1.25, 0.2, 2.1), (0.35, -1.75, 0.22, 4.0))):
+        Z.plat.append(cyl("nenuphar", rr, 0.015, (x, y, 0.455), "vertClair", verts=10, rot=(0, 0, rz)))
+        if k == 0:
+            Z.dur.append(sphere("fleur", 0.07, (x + 0.05, y, 0.5), "rose", subdiv=1, scale=(1, 1, 0.7)))
+    # petites lumières sous l'eau, au pied des vasques : elles éclairent la fontaine la nuit
+    for k in range(6):
+        a = k * math.tau / 6
+        Z.dur.append(glow("spot", (0.2, 0.2, 0.04), (math.cos(a) * 1.55, math.sin(a) * 1.55, 0.43), "emissiveWhiteRadialGradient"))
     # poissons-jets autour
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
         x, y = math.cos(a) * (rf - 0.2), math.sin(a) * (rf - 0.2)
         Z.dur.append(box("jet", (0.18, 0.18, 0.3), (x, y, 0.75), "bleuPierre", bevel=0.04, rot=(0, 0, a)))
+        Z.dur.append(box("bouche", (0.1, 0.1, 0.06), (x - math.cos(a) * 0.1, y - math.sin(a) * 0.1, 0.84), "ardoise", rot=(0, 0, a)))
     Z.tubes.append((rf + 0.06, 0.65, (0, 0, 0.325)))
     Z.tubes.append((0.5, 2.8, (0, 0, 1.4)))
     return Z.build(8)
@@ -174,11 +212,12 @@ def portail():
         Z.dur += lanterne(x + s * 0.9, -0.2, 0, 2.2)
         Z.solide((0.8, 0.8, h + 0.3), (x, 0, (h + 0.3) / 2))
     Z.dur.append(box("linteau", (ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55), "bleuNuit", bevel=0.06))
-    Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.42), (0, -0.37, h + 0.55), "creme", bevel=0.03))
+    # bandeau sombre et lettres lumineuses : lisibles de jour comme de nuit
+    Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.46), (0, -0.37, h + 0.55), "ardoise", bevel=0.03))
     # texte des deux côtés (la caméra regarde vers le nord, mais on passe dans les deux sens)
-    Z.dur.append(texte("nom", "LE MONDE DE YANI", 0.34, (0, -0.44, h + 0.43), col="bleuNuit", depth=0.05))
-    Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.42), (0, 0.37, h + 0.55), "creme", bevel=0.03))
-    t = texte("nomNord", "LE MONDE DE YANI", 0.34, (0, 0.44, h + 0.43), rot=(math.pi / 2, 0, math.pi), col="bleuNuit", depth=0.05)
+    Z.dur.append(texte("nom", "LE MONDE DE YANI", 0.34, (0, -0.44, h + 0.41), mat="emissiveWhiteRadialGradient", depth=0.05))
+    Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.46), (0, 0.37, h + 0.55), "ardoise", bevel=0.03))
+    t = texte("nomNord", "LE MONDE DE YANI", 0.34, (0, 0.44, h + 0.41), rot=(math.pi / 2, 0, math.pi), mat="emissiveWhiteRadialGradient", depth=0.05)
     Z.dur.append(t)
     # petite étoile au sommet
     Z.dur.append(sphere("etoile", 0.3, (0, 0, h + 1.15), "jaune", subdiv=1, smooth=False))
@@ -512,6 +551,8 @@ def circuit():
         dehors = -1 if C["courb"][k] > 0 else 1   # virage à droite : l'extérieur est à gauche
         for dk in (-6, -3, 0, 3, 6):
             q = (k + dk) % n
+            if "sec" in C and not C["sec"][q][0 if dehors < 0 else 1]:
+                continue  # le bord du virage donne sur l'eau : pas de pneus qui flottent
             x = pts[q][0] + norms[q][0] * dehors * (w / 2 + 3.2)
             z = pts[q][1] + norms[q][1] * dehors * (w / 2 + 3.2)
             Z.dur += pile_pneus(Z, x, z, 3 if dk % 2 == 0 else 2)

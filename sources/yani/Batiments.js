@@ -111,6 +111,67 @@ class Batiment extends Area
             else if(!dedans && ici)
                 salle.sortir()
         }, 9)
+
+        this.setOcclusion(info)
+    }
+
+    /**
+     * Les bâtiments font 6 à 8 m : vus de biais, ils cachent souvent la voiture ou le personnage.
+     * Quand le bâtiment est entre la caméra et le joueur, on enlève son étage et son toit
+     * (les murs bas restent, comme dans la vue de la pièce). On le remet après un court délai.
+     */
+    setOcclusion(info)
+    {
+        const d = this.dimensions
+        const demiX = info.demiL + d.mur + 0.2
+        const demiZ = info.demiP + d.mur + 0.2
+        const bas = this.centre.y + d.sol + 1.3
+        const haut = this.centre.y + (d.hauteur ?? 6) + 3
+        const origine = new THREE.Vector3()
+        const cible = new THREE.Vector3()
+        let cacheJusqua = 0
+
+        this.game.ticker.events.on('tick', () =>
+        {
+            const salle = this.game.salle
+            if(!this.haut || salle?.batiment)
+                return
+
+            const pieton = this.game.pieton
+            cible.copy(pieton?.actif ? pieton.position : this.game.player.position)
+            cible.y += 0.8
+            origine.copy(this.game.view.camera.position)
+
+            // segment caméra → joueur, dans le repère du bâtiment
+            const o = origine.sub(info.centre)
+            const v = cible.sub(info.centre).sub(o)
+            const ox = o.dot(info.axeX), oz = o.dot(info.axeZ), oy = o.y + info.centre.y
+            const vx = v.dot(info.axeX), vz = v.dot(info.axeZ), vy = v.y
+            let t0 = 0, t1 = 1
+            for(const [p, dv, min, max] of [ [ ox, vx, - demiX, demiX ], [ oz, vz, - demiZ, demiZ ], [ oy, vy, bas, haut ] ])
+            {
+                if(Math.abs(dv) < 1e-6)
+                {
+                    if(p < min || p > max)
+                    {
+                        t0 = 2
+                        break
+                    }
+                    continue
+                }
+                let a = (min - p) / dv, b = (max - p) / dv
+                if(a > b)
+                    [ a, b ] = [ b, a ]
+                t0 = Math.max(t0, a)
+                t1 = Math.min(t1, b)
+            }
+            const maintenant = this.game.ticker.elapsed
+            if(t0 <= t1)
+                cacheJusqua = maintenant + 0.6
+            const visible = maintenant > cacheJusqua
+            if(this.haut.visible !== visible)
+                this.haut.visible = visible
+        }, 14)
     }
 
     /**

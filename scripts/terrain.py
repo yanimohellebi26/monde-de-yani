@@ -250,10 +250,18 @@ for rr, cc in cand:
     if len(rochers) >= 34:
         break
 
+# pour chaque point du circuit : le bord gauche (-norm) et le bord droit (+norm), à 3 m de la piste,
+# sont-ils sur la terre ferme ? decor.py ne pose pas de piles de pneus dans l'eau.
+cote_sec = []
+for (x, z), (nx, nz) in zip(CIRCUIT["pts"], CIRCUIT["norm"]):
+    off = CIRCUIT["w"] / 2 + 3.2
+    cote_sec.append([bool(ile.echantillon(C["d"], x + s_ * nx * off, z + s_ * nz * off) < -1.0) for s_ in (-1, 1)])
+circuit_genere = {k: CIRCUIT[k] for k in ("pts", "norm", "tang", "courb", "s", "w", "longueur", "depart")}
+circuit_genere["sec"] = cote_sec
 genere = {
     "_doc": "Écrit par scripts/terrain.py à partir de layout.json : ne pas modifier à la main.",
     "routes": troncons,
-    "circuit": {k: CIRCUIT[k] for k in ("pts", "norm", "tang", "courb", "s", "w", "longueur", "depart")},
+    "circuit": circuit_genere,
     "ponts": C["ponts"],
     "rochers": rochers,
 }

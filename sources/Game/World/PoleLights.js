@@ -137,7 +137,7 @@ export class PoleLights
             }
         }
 
-        this.game.dayCycles.events.on('night', intervalChange)
-        intervalChange(this.game.dayCycles.intervalEvents.get('night').inInterval)
+        this.game.dayCycles.events.on('eclairage', intervalChange)
+        intervalChange(this.game.dayCycles.intervalEvents.get('eclairage').inInterval)
     }
 }

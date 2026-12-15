@@ -1,6 +1,6 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, mix, normalWorld, positionLocal, rotateUV, screenSize, screenUV, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { float, Fn, instance, mix, normalWorld, positionLocal, positionView, rotateUV, screenSize, screenUV, smoothstep, step, texture, uniform, uv, vec2 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -95,6 +95,7 @@ export class Foliage
         this.material.seeThroughPosition = uniform(vec2())
         this.material.seeThroughEdgeMin = uniform(0.11)
         this.material.seeThroughEdgeMax = uniform(0.57)
+        this.material.seeThroughDepth = uniform(1000)
 
         const foliageAlpha = Fn(() =>
         {
@@ -118,7 +119,11 @@ export class Foliage
                 const toVehicle = screenUV.sub(this.material.seeThroughPosition)
                 toVehicle.mulAssign(vec2(screenSize.x.div(screenSize.y), 1))
                 const distanceToVehicle = toVehicle.length()
-                const distanceFade = smoothstep(this.material.seeThroughEdgeMin, this.material.seeThroughEdgeMax, distanceToVehicle)
+                const distanceFade = smoothstep(this.material.seeThroughEdgeMin, this.material.seeThroughEdgeMax, distanceToVehicle).toVar()
+
+                // Yani : seules les feuilles entre la caméra et la voiture s'effacent ; celles de derrière restent pleines
+                const devant = step(positionView.z.negate(), this.material.seeThroughDepth)
+                distanceFade.assign(mix(float(1), distanceFade, devant))
 
                 // Foliage texture
                 const foliageSDF = foliageAlpha()
@@ -168,6 +173,8 @@ export class Foliage
     setFromReferences()
     {
         this.transformMatrices = []
+        // Yani : on garde l'angle de chaque feuillage pour pouvoir le réorienter quand la caméra tourne
+        this.angles = []
 
         const towardCamera = this.game.view.spherical.offset.clone().normalize()
 
@@ -179,6 +186,7 @@ export class Foliage
             
             // Rotate randomly but always facing the camera default angle
             const angle = Math.PI * 2 * rng()
+            this.angles.push(angle)
             object.up.set(Math.sin(angle), Math.cos(angle), 0)
             object.lookAt(towardCamera)
 
@@ -188,6 +196,34 @@ export class Foliage
 
             this.transformMatrices.push(object.matrix)
         }
+        this.orientation = towardCamera.clone()
+    }
+
+    /**
+     * Yani : les feuillages sont des plans tournés vers la caméra une fois pour toutes (chez Bruno,
+     * elle ne tourne jamais). Ici on peut tourner autour de la voiture : vus de dos ou de profil,
+     * les plans disparaissaient et les arbres avaient l'air morts. On les retourne vers la caméra
+     * dès qu'elle a tourné de quelques degrés.
+     */
+    reorienter(towardCamera)
+    {
+        const object = new THREE.Object3D()
+        const cible = new THREE.Vector3()
+        let i = 0
+        for(const _child of this.references)
+        {
+            const angle = this.angles[i]
+            object.up.set(Math.sin(angle), Math.cos(angle), 0)
+            object.position.set(0, 0, 0)
+            object.lookAt(cible.copy(towardCamera))
+            object.position.copy(_child.position)
+            object.scale.setScalar(_child.scale.x)
+            object.updateMatrix()
+            object.matrix.toArray(this.instanceMatrix.array, i * 16)
+            i++
+        }
+        this.instanceMatrix.needsUpdate = true
+        this.orientation.copy(towardCamera)
     }
     
     setInstancedMesh()
@@ -200,7 +236,7 @@ export class Foliage
         this.game.scene.add(this.mesh)
 
         this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.mesh.count * 16), 16)
-        this.instanceMatrix.setUsage(THREE.StaticDrawUsage)
+        this.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
 
         let i = 0
         for(const matrix of this.transformMatrices)
@@ -212,9 +248,21 @@ export class Foliage
 
     update()
     {
+        const versCamera = this.game.view.spherical.offset
+        if(versCamera.lengthSq() > 0)
+        {
+            const direction = this._direction ?? (this._direction = new THREE.Vector3())
+            direction.copy(versCamera).normalize()
+            if(direction.dot(this.orientation) < 0.9986) // 3°
+                this.reorienter(direction)
+        }
+
         this.material.seeThroughPosition.value.copy(this.game.world.visualVehicle.screenPosition)
 
+        // Yani : le trou ne vise que les feuilles devant la voiture (seeThroughDepth), il peut donc rester large
+        // sans faire paraître morts les arbres d'à côté
+        this.material.seeThroughDepth.value = this.game.world.visualVehicle.profondeurVue - 0.8
         this.material.seeThroughEdgeMin.value = 3 / this.game.view.spherical.radius.current * this.seeThroughMultiplier
-        this.material.seeThroughEdgeMax.value = 15 / this.game.view.spherical.radius.current * this.seeThroughMultiplier
+        this.material.seeThroughEdgeMax.value = 10 / this.game.view.spherical.radius.current * this.seeThroughMultiplier
     }
 }

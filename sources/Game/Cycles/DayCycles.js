@@ -68,6 +68,8 @@ export class DayCycles extends Cycles
         return [
             { name: 'night', start: 0.25, end: 0.7 },
             { name: 'deepNight', start: 0.35, end: 0.6 },
+            // Yani : les lampadaires s'allument dès le crépuscule et s'éteignent une fois l'aube passée
+            { name: 'eclairage', start: 0.19, end: 0.82 },
         ]
     }
 }

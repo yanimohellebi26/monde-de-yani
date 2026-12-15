@@ -44,15 +44,15 @@
                 <button data-name="interact" class="js-button interact">Interagir</button>
                 <button data-name="unstuck" class="js-button unstuck">Débloquer</button>
                 <button data-name="voiture" class="js-button voiture">Descendre</button>
-                <button data-name="previous" class="js-button previous"></button>
-                <button data-name="next" class="js-button next"></button>
-                <button data-name="open" class="js-button open"></button>
-                <button data-name="close" class="js-button close"></button>
+                <button data-name="previous" class="js-button previous" aria-label="Précédent"></button>
+                <button data-name="next" class="js-button next" aria-label="Suivant"></button>
+                <button data-name="open" class="js-button open" aria-label="Ouvrir"></button>
+                <button data-name="close" class="js-button close" aria-label="Fermer"></button>
             </div>
         </div>
 
         <!-- Menu trigger -->
-        <button class="js-menu-trigger menu-trigger">
+        <button class="js-menu-trigger menu-trigger" aria-label="Menu">
             <div class="button-inner">
                 <div class="icon-container">
                     <div class="icon">
@@ -65,7 +65,7 @@
         </button>
 
         <!-- Map trigger -->
-        <button class="js-map-trigger map-trigger">
+        <button class="js-map-trigger map-trigger" aria-label="Carte de l'île">
             <div class="button-inner">
                 <div class="icon-container">
                     <img class="map-icon" src="ui/map.svg" loading="lazy">
@@ -78,7 +78,7 @@
 
             <div class="inner">
 
-                <button class="js-close close">
+                <button class="js-close close" aria-label="Fermer">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
@@ -174,7 +174,8 @@
                             <div class="content-inner">
                                 <div class="title">Le monde de Yani</div>
                                 <p class="text">Une île, neuf bâtiments : mes livres, mes films, ma musique, mes dessins, mes records à la salle et le reste.</p>
-                                <p class="text">Prends la voiture et fais le tour. Devant un bâtiment, descends avec <strong>F</strong> et entre à pied ; <strong>P</strong> te met en patins. Dedans, approche-toi d'un présentoir et appuie sur <strong>E</strong>.</p>
+                                <p class="text yani-clavier">Prends la voiture et fais le tour. Devant un bâtiment, descends avec <strong>F</strong> et entre à pied ; <strong>P</strong> te met en patins. Dedans, approche-toi d'un présentoir et appuie sur <strong>E</strong>.</p>
+                                <p class="text yani-tactile">Prends la voiture et fais le tour en glissant un doigt. Devant un bâtiment, touche <strong>Descendre</strong> et entre à pied. Dedans, approche-toi d'un présentoir et touche <strong>Interagir</strong>.</p>
                                 <p class="text">Mon portfolio pro est sur <a href="https://www.yanimohellebi.tech" target="_blank" rel="noopener">yanimohellebi.tech</a>.</p>
                             </div>
                         </div>
@@ -614,7 +615,7 @@
                                             <div class="js-flag-remove remove">
                                                 <img src="ui/remove.svg" loading="lazy">
                                             </div>
-                                            <input type="text" class="js-flag-search search" placeholder="Search…">
+                                            <input type="text" name="drapeau" class="js-flag-search search" placeholder="Search…">
                                             <div class="js-no-result no-result">
                                                 No result
                                             </div>
@@ -680,7 +681,7 @@
             <div class="js-modal modal circuit-end" data-name="circuit-end">
                 <div class="container">
                     <div class="content">
-                        <button class="js-close close">
+                        <button class="js-close close" aria-label="Fermer">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
                             <span class="icon is-xbox">A</span>
                         </button>
@@ -716,7 +717,7 @@
                                         <div class="js-flag-remove remove">
                                             <img src="ui/remove.svg" loading="lazy">
                                         </div>
-                                        <input type="text" class="js-flag-search search" placeholder="Search…">
+                                        <input type="text" name="drapeau" class="js-flag-search search" placeholder="Search…">
                                         <div class="js-no-result no-result">
                                             No result
                                         </div>
@@ -727,7 +728,7 @@
                                         </div>
                                     </div>
                                 </div>
-                                <input class="js-input js-main-focus input-text" type="text" placeholder="---" maxlength="3" />
+                                <input class="js-input js-main-focus input-text" name="initiales" type="text" placeholder="---" maxlength="3" />
                                 <button class="submit has-text">
                                     Submit
                                 </button>
@@ -753,7 +754,7 @@
             <!-- Map -->
             <div class="js-modal modal map" data-name="map">
 
-                <button class="js-close close">
+                <button class="js-close close" aria-label="Fermer">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
