@@ -3,7 +3,7 @@ import { Game } from '../Game/Game.js'
 import { Area } from '../Game/World/Areas/Area.js'
 import { InteractivePoints } from '../Game/InteractivePoints.js'
 import { remplirImage } from './Affiches.js'
-import { t } from './langue.js'
+import { t, anglais } from './langue.js'
 
 /** texte des points d'interaction, par clé (refPoint<Clé> dans blender/batiments.py et decor.py) */
 const ETIQUETTES = {
@@ -36,12 +36,19 @@ class Batiment extends Area
     {
         // les noms finissent par __id dans Blender (unicité) : on les nettoie
         const images = []
+        const autreLangue = anglais ? 'langueFr' : 'langueEn'
+        const horsLangue = []
         model.traverse((child) =>
         {
             child.name = child.name.split('__')[0]
             if(child.isMesh && child.name.startsWith('image'))
                 images.push(child)
+            // enseignes en deux langues (blender/lib.py, texte2) : on garde celle du jeu
+            if(child.name.startsWith(autreLangue))
+                horsLangue.push(child)
         })
+        for(const child of horsLangue)
+            child.removeFromParent()
 
         // les plans d'image gardent leur propre matériau
         for(const mesh of images)
@@ -205,7 +212,7 @@ class Batiment extends Area
 
         const entrer = this.game.interactivePoints.create(
             le(0, sol + 1.3),
-            'Entrer',
+            t({ fr: 'Entrer', en: 'Enter' }),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -227,7 +234,7 @@ class Batiment extends Area
 
         const sortir = this.game.interactivePoints.create(
             le(2.3, sol + 1.3),
-            'Sortir',
+            t({ fr: 'Sortir', en: 'Exit' }),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>

@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { mix, screenUV, uniform } from 'three/tsl'
 import { Game } from '../Game/Game.js'
 import './salle.css'
+import { t } from './langue.js'
 
 /**
  * Entrer dans un bâtiment, c'est changer de page : un fondu au noir, puis seule la pièce reste à
@@ -16,13 +17,13 @@ import './salle.css'
 const CALQUE = 7
 
 const SALLES = {
-    biblio: { nom: 'Bibliothèque', haut: '#4a3128', bas: '#1d1210' },
-    cine: { nom: 'Cinéma', haut: '#3a1d3f', bas: '#120914' },
-    disques: { nom: 'Disquaire', haut: '#164a4a', bas: '#081a1c' },
-    musee: { nom: 'Musée', haut: '#3a3c4c', bas: '#14151c' },
-    gym: { nom: 'Salle de sport', haut: '#4a2c16', bas: '#1a0f08' },
-    bureau: { nom: 'Bureau', haut: '#22345a', bas: '#0b1222' },
-    ecrits: { nom: 'Écrits', haut: '#4a3e22', bas: '#1a160b' },
+    biblio: { nom: t({ fr: 'Bibliothèque', en: 'Library' }), haut: '#4a3128', bas: '#1d1210' },
+    cine: { nom: t({ fr: 'Cinéma', en: 'Cinema' }), haut: '#3a1d3f', bas: '#120914' },
+    disques: { nom: t({ fr: 'Disquaire', en: 'Record shop' }), haut: '#164a4a', bas: '#081a1c' },
+    musee: { nom: t({ fr: 'Musée', en: 'Museum' }), haut: '#3a3c4c', bas: '#14151c' },
+    gym: { nom: t({ fr: 'Salle de sport', en: 'Gym' }), haut: '#4a2c16', bas: '#1a0f08' },
+    bureau: { nom: t({ fr: 'Bureau', en: 'Office' }), haut: '#22345a', bas: '#0b1222' },
+    ecrits: { nom: t({ fr: 'Écrits', en: 'Writing' }), haut: '#4a3e22', bas: '#1a160b' },
     anime: { nom: 'Anime & manga', haut: '#4c1f2c', bas: '#1a0a0f' },
     arcade: { nom: 'Arcade', haut: '#2c1a5a', bas: '#0d0820' },
 }
@@ -46,7 +47,7 @@ export class Salle
 
         this.bandeau = document.createElement('div')
         this.bandeau.className = 'yani-salle'
-        this.bandeau.innerHTML = '<button class="sortir" type="button">Sortir</button><h2 class="nom"></h2>'
+        this.bandeau.innerHTML = `<button class="sortir" type="button">${t({ fr: 'Sortir', en: 'Exit' })}</button><h2 class="nom"></h2>`
         this.bandeau.querySelector('.sortir').addEventListener('click', () => this.batiment?.sortie?.())
         document.body.appendChild(this.bandeau)
     }

@@ -1,5 +1,6 @@
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
+import { t } from '../yani/langue.js'
 
 export class Map
 {
@@ -41,18 +42,19 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: 'Place', respawnName: 'landing', offset: { x: 0, y: -0.02 } },
-            { name: 'Bibliothèque', respawnName: 'biblio', offset: { x: 0, y: -0.03 }, dessous: true },
-            { name: 'Cinéma', respawnName: 'cine', offset: { x: 0, y: -0.03 } },
-            { name: 'Disquaire', respawnName: 'disques', offset: { x: 0, y: -0.03 } },
-            { name: 'Musée', respawnName: 'musee', offset: { x: 0, y: -0.03 } },
-            { name: 'Salle de sport', respawnName: 'gym', offset: { x: 0, y: -0.03 } },
-            { name: 'Bureau', respawnName: 'bureau', offset: { x: 0, y: -0.03 }, dessous: true },
-            { name: 'Écrits', respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Place', en: 'Square' }), respawnName: 'landing', offset: { x: 0, y: -0.02 } },
+            { name: t({ fr: 'Bibliothèque', en: 'Library' }), respawnName: 'biblio', offset: { x: 0, y: -0.03 }, dessous: true },
+            { name: t({ fr: 'Cinéma', en: 'Cinema' }), respawnName: 'cine', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Disquaire', en: 'Record shop' }), respawnName: 'disques', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Musée', en: 'Museum' }), respawnName: 'musee', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Salle de sport', en: 'Gym' }), respawnName: 'gym', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Bureau', en: 'Office' }), respawnName: 'bureau', offset: { x: 0, y: -0.03 }, dessous: true },
+            { name: t({ fr: 'Écrits', en: 'Writing' }), respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
             { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
-            { name: 'Piste et piscine', respawnName: 'sport', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Piste et piscine', en: 'Track and pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
             { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Pêche', en: 'Fishing' }), respawnName: 'peche', offset: { x: 0, y: -0.03 } },
         ].filter((item) => this.game.respawns.getByName(item.respawnName))
 
         for(const item of this.locations.items)

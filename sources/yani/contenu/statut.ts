@@ -1,4 +1,5 @@
 import { profil } from './profil';
+import { anglais } from '../langue.js';
 
 export interface Statut {
   statut: string;
@@ -8,13 +9,13 @@ export interface Statut {
 }
 
 export const STATUTS: Record<string, { titre: string; couleur: string; icone: string }> = {
-  code: { titre: 'En train de coder', couleur: '#7dffa8', icone: '💻' },
-  revision: { titre: 'En révision', couleur: '#ffb547', icone: '📖' },
-  revise: { titre: 'En révision', couleur: '#ffb547', icone: '📖' },
-  dehors: { titre: 'Dehors', couleur: '#5ee2e8', icone: '🌳' },
-  sport: { titre: 'À la salle', couleur: '#ff7a2f', icone: '🏋️' },
-  dort: { titre: 'Je dors', couleur: '#9b8cff', icone: '😴' },
-  cours: { titre: 'En cours', couleur: '#ffd166', icone: '🎓' },
+  code: { titre: anglais ? 'Coding' : 'En train de coder', couleur: '#7dffa8', icone: '💻' },
+  revision: { titre: anglais ? 'Revising' : 'En révision', couleur: '#ffb547', icone: '📖' },
+  revise: { titre: anglais ? 'Revising' : 'En révision', couleur: '#ffb547', icone: '📖' },
+  dehors: { titre: anglais ? 'Outside' : 'Dehors', couleur: '#5ee2e8', icone: '🌳' },
+  sport: { titre: anglais ? 'At the gym' : 'À la salle', couleur: '#ff7a2f', icone: '🏋️' },
+  dort: { titre: anglais ? 'Asleep' : 'Je dors', couleur: '#9b8cff', icone: '😴' },
+  cours: { titre: anglais ? 'In class' : 'En cours', couleur: '#ffd166', icone: '🎓' },
 };
 
 export interface Live {
@@ -25,11 +26,17 @@ export interface Live {
 
 export function ago(d: Date) {
   const m = Math.round((Date.now() - d.getTime()) / 60000);
+  const h = Math.round(m / 60);
+  const j = Math.round(h / 24);
+  if (anglais) {
+    if (m < 1) return 'just now';
+    if (m < 60) return `${m} min ago`;
+    if (h < 24) return `${h} h ago`;
+    return `${j} day${j > 1 ? 's' : ''} ago`;
+  }
   if (m < 1) return 'à l\'instant';
   if (m < 60) return `il y a ${m} min`;
-  const h = Math.round(m / 60);
   if (h < 24) return `il y a ${h} h`;
-  const j = Math.round(h / 24);
   return `il y a ${j} jour${j > 1 ? 's' : ''}`;
 }
 

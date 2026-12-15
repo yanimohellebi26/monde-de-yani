@@ -182,3 +182,13 @@ html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.
 /* le texte d'accueil du menu parle de touches au clavier, ou de boutons sur un écran tactile */
 html.is-mode-touch .yani-clavier,
 html:not(.is-mode-touch) .yani-tactile { display: none; }
+
+/* choix de la langue (accueil du menu, carte d'aide) */
+.yani-langues { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+.yani-langues button {
+    padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid rgba(232, 238, 249, 0.25);
+    background: transparent; color: inherit; font: inherit; font-size: 0.9em; cursor: pointer;
+    transition: background 0.2s ease-in, border-color 0.2s ease-in;
+}
+.yani-langues button:hover { border-color: rgba(232, 238, 249, 0.6); }
+.yani-langues button[aria-pressed='true'] { background: #f2c14e; border-color: #f2c14e; color: #0d1730; font-weight: 700; }

@@ -1,6 +1,26 @@
 import * as THREE from 'three/webgpu'
+import { anglais } from '../yani/langue.js'
 
-const text = `
+const text = anglais ? `
+╔═ Yani's World ════════╗
+║ An island to explore by car, on foot or on skates.
+║ My professional portfolio: https://yanimohellebi.tech
+╚═══════════════════════╝
+
+╔═ Engine ══════════════╗
+║ The engine comes from folio-2025, Bruno Simon's portfolio, under the MIT licence.
+║ https://github.com/brunosimon/folio-2025
+║ Three.js (rendering, release ${THREE.REVISION}) ⇒ https://threejs.org/
+║ Rapier (physics)          ⇒ https://rapier.rs/
+║ Howler.js (sound)         ⇒ https://howlerjs.com/
+║ Music by Kounine (CC0)    ⇒ https://linktr.ee/Kounine
+╚═══════════════════════╝
+
+╔═ Debug ═══════════════╗
+║ Add #debug to the address and reload the page.
+║ [V] for the free camera.
+╚═══════════════════════╝
+` : `
 ╔═ Le monde de Yani ════╗
 ║ Une île à explorer en voiture, à pied ou en patins.
 ║ Mon portfolio pro : https://yanimohellebi.tech

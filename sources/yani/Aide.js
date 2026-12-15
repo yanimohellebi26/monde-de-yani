@@ -1,5 +1,6 @@
 import { Game } from '../Game/Game.js'
 import './aide.css'
+import { langue, t, changerLangue } from './langue.js'
 
 /**
  * « Comment jouer » : s'ouvre une fois, à la fin de l'intro, puis revient avec le bouton « ? ».
@@ -7,19 +8,20 @@ import './aide.css'
  */
 
 const CLAVIER = [
-    [ [ 'Z', 'Q', 'S', 'D' ], 'ou les flèches', 'Rouler, puis marcher une fois descendu' ],
-    [ [ 'Clic' ], 'maintenu, puis glisser', 'Tourner la caméra. La molette zoome.' ],
-    [ [ 'E' ], null, 'Entrer dans un bâtiment, ouvrir un présentoir' ],
-    [ [ 'F' ], null, 'Descendre de la voiture ou y remonter' ],
-    [ [ 'Maj', 'Espace', 'P' ], null, 'Courir, sauter, mettre les patins' ],
-    [ [ 'M' ], null, 'La carte, pour trouver les bâtiments' ],
+    [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler, puis marcher une fois descendu', en: 'Drive, then walk once you get out' } ],
+    [ { fr: [ 'Souris' ], en: [ 'Mouse' ] }, null, { fr: 'Vers un bord de l\'écran : la vue tourne de ce côté', en: 'Toward an edge of the screen: the view turns that way' } ],
+    [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner la caméra. La molette zoome.', en: 'Rotate the camera. The wheel zooms.' } ],
+    [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
+    [ [ 'F' ], null, { fr: 'Descendre de la voiture ou y remonter', en: 'Get out of the car or back in' } ],
+    [ { fr: [ 'Maj', 'Espace', 'P' ], en: [ 'Shift', 'Space', 'P' ] }, null, { fr: 'Courir, sauter, mettre les patins', en: 'Run, jump, put on skates' } ],
+    [ [ 'M' ], null, { fr: 'La carte, pour trouver les bâtiments', en: 'The map, to find the buildings' } ],
 ]
 
 const TACTILE = [
-    [ [ 'Un doigt' ], null, 'Pose-le et glisse : on roule, on marche' ],
-    [ [ 'Deux doigts' ], null, 'Tourner la caméra, pincer pour zoomer' ],
-    [ [ 'Interagir' ], null, 'Entrer dans un bâtiment, ouvrir un présentoir' ],
-    [ [ 'Descendre' ], null, 'Quitter la voiture, puis « Monter » pour y revenir' ],
+    [ { fr: [ 'Un doigt' ], en: [ 'One finger' ] }, null, { fr: 'Pose-le et glisse : on roule, on marche', en: 'Put it down and slide: you drive, you walk' } ],
+    [ { fr: [ 'Deux doigts' ], en: [ 'Two fingers' ] }, null, { fr: 'Tourner la caméra, pincer pour zoomer', en: 'Rotate the camera, pinch to zoom' } ],
+    [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
+    [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture, puis « Monter » pour y revenir', en: 'Leave the car, then "Get in" to drive again' } ],
 ]
 
 export class Aide
@@ -53,7 +55,7 @@ export class Aide
     {
         this.bouton = document.createElement('button')
         this.bouton.className = 'yani-aide-bouton'
-        this.bouton.setAttribute('aria-label', 'Comment jouer')
+        this.bouton.setAttribute('aria-label', t({ fr: 'Comment jouer', en: 'How to play' }))
         this.bouton.innerHTML = '<span class="interieur"><span class="point">?</span></span>'
         this.bouton.addEventListener('click', () => this.ouvrir())
         document.querySelector('.game')?.appendChild(this.bouton) ?? document.body.appendChild(this.bouton)
@@ -90,21 +92,27 @@ export class Aide
         const tactile = document.documentElement.classList.contains('is-mode-touch')
         const lignes = (tactile ? TACTILE : CLAVIER).map(([ touches, apres, texte ]) =>
         {
-            const caps = touches.map((t) => `<kbd>${t}</kbd>`).join('')
-            const suite = apres ? `<span class="apres">${apres}</span>` : ''
-            return `<li><span class="touches">${caps}${suite}</span><span class="texte">${texte}</span></li>`
+            const caps = (Array.isArray(touches) ? touches : touches[langue]).map((k) => `<kbd>${k}</kbd>`).join('')
+            const suite = apres ? `<span class="apres">${t(apres)}</span>` : ''
+            return `<li><span class="touches">${caps}${suite}</span><span class="texte">${t(texte)}</span></li>`
         }).join('')
 
         this.element.innerHTML = `
             <div class="carte">
-                <h2 id="yani-aide-titre">Bienvenue sur mon île</h2>
-                <p class="chapeau">Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu'à l'un d'eux et entre. Au nord-est, il y a un circuit chronométré, et un bowling au milieu de la boucle.</p>
+                <h2 id="yani-aide-titre">${t({ fr: 'Bienvenue sur mon île', en: 'Welcome to my island' })}</h2>
+                <p class="chapeau">${t({
+                    fr: 'Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu\'à l\'un d\'eux et entre. Mon CV est sur le grand panneau près de la fontaine, et mes projets sont dans l\'étang, juste après l\'arche : on les pêche au bout du ponton. Il y a aussi un circuit chronométré au nord-est et un bowling au milieu de la boucle.',
+                    en: 'Nine buildings, one per hobby: books, films, music, drawings, sport, anime… Drive up to one and walk in. My CV is on the big billboard by the fountain, and my projects are in the pond just past the arch: you fish them from the end of the pier. There is also a timed circuit to the north-east and a bowling lane inside the loop.',
+                })}</p>
                 <ul class="gestes">${lignes}</ul>
                 <div class="pied">
-                    <button class="js-fermer partir">C'est parti</button>
-                    <p class="note">Ce panneau revient avec le bouton <b>?</b> en haut à droite.</p>
+                    <button class="js-fermer partir">${t({ fr: 'C\'est parti', en: 'Let\'s go' })}</button>
+                    <p class="note">${t({ fr: 'Ce panneau revient avec le bouton <b>?</b> en haut à droite.', en: 'This card comes back with the <b>?</b> button at the top right.' })}</p>
+                    <p class="yani-langues"><button type="button" data-langue="fr" lang="fr" aria-pressed="${langue === 'fr'}">Français</button><button type="button" data-langue="en" lang="en" aria-pressed="${langue === 'en'}">English</button></p>
                 </div>
             </div>`
+        for(const bouton of this.element.querySelectorAll('[data-langue]'))
+            bouton.addEventListener('click', () => changerLangue(bouton.dataset.langue))
     }
 
     ouvrir()
@@ -136,7 +144,7 @@ export class Aide
         {
             this.vue = true
             localStorage.setItem('yaniAideVue', '1')
-            setTimeout(() => this.game.pieton?.montrerIndice('Astuce : la carte (M) montre où sont les bâtiments', 5), 2500)
+            setTimeout(() => this.game.pieton?.montrerIndice(t({ fr: 'Astuce : la carte (M) montre où sont les bâtiments', en: 'Tip: the map (M) shows where the buildings are' }), 5), 2500)
         }
     }
 }

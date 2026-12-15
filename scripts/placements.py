@@ -278,6 +278,9 @@ out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 9
 # sur la grille du circuit, dans le sens de la course
 gx, gz = x0 - tx0 * 5 + nx0 * CIRCUIT["w"] / 4, z0 - tz0 * 5 + nz0 * CIRCUIT["w"] / 4
 out["respawns"].append(["circuit", round(gx, 2), 0.5, round(gz, 2), heading(math.degrees(math.atan2(tx0, -tz0)))])
+# à l'entrée du ponton de pêche, tourné vers l'étang
+_pe = L["peche"]
+out["respawns"].append(["peche", round(_pe["x0"] + 3.5, 2), 0.5, round(_pe["z"] - 2.5, 2), heading(270)])
 
 # ---------- trajet de la tornade : un tour de l'île à 60 m du centre ----------
 for i in range(16):

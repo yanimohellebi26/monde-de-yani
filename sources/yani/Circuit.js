@@ -1,6 +1,7 @@
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import genere from '../../blender/genere.json'
+import { t } from './langue.js'
 
 /**
  * Le circuit automobile (blender/decor.py, scripts/reseau.py) : un chrono au tour, en voiture.
@@ -99,7 +100,7 @@ export class Circuit
             this.afficher(null)
             game.overlay.hide()
 
-            const etapes = [ '3', '2', '1', 'Partez' ]
+            const etapes = [ '3', '2', '1', t({ fr: 'Partez', en: 'Go' }) ]
             etapes.forEach((texte, i) =>
             {
                 setTimeout(() =>
@@ -231,8 +232,8 @@ export class Circuit
             return
         }
         this.el.classList.remove('record')
-        const bas = this.meilleur ? `Meilleur tour : ${format(this.meilleur)}` : `${this.balise}/${BALISES - 1} balises`
-        this.el.innerHTML = `<small>Circuit, tour ${this.tour}</small><b>${format(temps)}</b><small>${bas}</small>`
+        const bas = this.meilleur ? t({ fr: `Meilleur tour : ${format(this.meilleur)}`, en: `Best lap: ${format(this.meilleur)}` }) : t({ fr: `${this.balise}/${BALISES - 1} balises`, en: `${this.balise}/${BALISES - 1} checkpoints` })
+        this.el.innerHTML = `<small>${t({ fr: `Circuit, tour ${this.tour}`, en: `Circuit, lap ${this.tour}` })}</small><b>${format(temps)}</b><small>${bas}</small>`
         this.el.classList.add('visible')
     }
 
@@ -245,7 +246,7 @@ export class Circuit
             localStorage.setItem('yaniMeilleurCircuit', String(temps))
         }
         this.game.achievements.setProgress('tourDeCircuit', 1)
-        this.el.innerHTML = `<small>${record ? 'Nouveau record' : `Tour ${this.tour} bouclé`}</small><b>${format(temps)}</b><small>${record ? 'Le tour suivant est lancé' : `Meilleur tour : ${format(this.meilleur)}`}</small>`
+        this.el.innerHTML = `<small>${record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: `Tour ${this.tour} bouclé`, en: `Lap ${this.tour} done` })}</small><b>${format(temps)}</b><small>${record ? t({ fr: 'Le tour suivant est lancé', en: 'Next lap started' }) : t({ fr: `Meilleur tour : ${format(this.meilleur)}`, en: `Best lap: ${format(this.meilleur)}` })}</small>`
         this.el.classList.toggle('record', record)
         this.el.classList.add('visible')
         this.resultatJusqua = this.game.ticker.elapsed + 3

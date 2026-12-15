@@ -124,6 +124,12 @@ def dessiner(nom):
     d.line([a_, b_], fill=pal["ligne"], width=10)
     for pt in GEN["ponts"]:
         d.line([monde_vers_px(*pt["a"]), monde_vers_px(*pt["b"])], fill=pal["bois"], width=int(pt["w"] / SIZE * N))
+    # ponton de pêche : l'allée puis la plateforme du bout (4 m de large)
+    pe = L["peche"]
+    xp = pe["x1"] + 3.0
+    d.line([monde_vers_px(pe["x0"], pe["z"]), monde_vers_px(xp, pe["z"])], fill=pal["bois"], width=int(pe["w"] / SIZE * N))
+    (ax, az), (bx, bz) = monde_vers_px(pe["x1"], pe["z"] - 2.0), monde_vers_px(xp, pe["z"] + 2.0)
+    d.rectangle((min(ax, bx), min(az, bz), max(ax, bx), max(az, bz)), fill=pal["bois"])
     for x, z, t_, y in GEN["rochers"]:
         px, pz = monde_vers_px(x, z)
         r = t_ * 1.1 / SIZE * N

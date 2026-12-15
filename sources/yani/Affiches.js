@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { langue, anglais } from './langue.js'
+import { langue, anglais, t, mot } from './langue.js'
 import { films } from './contenu/films.ts'
 import { albums } from './contenu/musique.ts'
 import { dessins } from './contenu/dessins.ts'
@@ -172,7 +172,7 @@ function ecranCine(mesh, film = filmsTries[0])
         ctx.fillRect(0, 0, w, h)
         ctx.fillStyle = OR
         ctx.font = `700 34px ${POLICE}`
-        ctx.fillText('À L\'AFFICHE', 400, 110)
+        ctx.fillText(anglais ? 'NOW SHOWING' : 'À L\'AFFICHE', 400, 110)
         ctx.fillStyle = CREME
         ctx.font = `800 76px ${POLICE}`
         const y = lignes(ctx, film.titre, 400, 200, 760, 80)
@@ -222,9 +222,9 @@ function toileMusee(mesh, index)
         ctx.fillStyle = '#8c7f66'
         ctx.textAlign = 'center'
         ctx.font = `700 34px ${POLICE}`
-        ctx.fillText(dessin?.titre ?? 'Cadre libre', w / 2, h / 2 - 6)
+        ctx.fillText(dessin?.titre ?? (anglais ? 'Empty frame' : 'Cadre libre'), w / 2, h / 2 - 6)
         ctx.font = `500 24px ${POLICE}`
-        ctx.fillText(dessin ? 'image à venir' : 'un prochain dessin', w / 2, h / 2 + 34)
+        ctx.fillText(dessin ? (anglais ? 'picture coming' : 'image à venir') : (anglais ? 'a future drawing' : 'un prochain dessin'), w / 2, h / 2 + 34)
     }))
 }
 
@@ -244,7 +244,7 @@ function tableauRecords(mesh)
         for(const m of machines.filter((m) => m.pr).slice(0, 6))
         {
             ctx.fillStyle = CREME
-            ctx.fillText(m.nom, 40, y)
+            ctx.fillText(mot(m.nom), 40, y)
             ctx.fillStyle = m.favori ? OR : '#8fd8c0'
             ctx.textAlign = 'right'
             ctx.fillText(`${m.pr.kg} kg × ${m.pr.reps}`, w - 40, y)
@@ -286,11 +286,11 @@ function tierList(mesh)
 // ------------------------------------------------------------------ bureau
 
 const STATUTS = {
-    code: { titre: 'En train de coder', couleur: '#8fd8c0', icone: '</>' },
-    revise: { titre: 'En révision', couleur: '#f2c14e', icone: '✎' },
-    revision: { titre: 'En révision', couleur: '#f2c14e', icone: '✎' },
-    dehors: { titre: 'Dehors', couleur: '#8fb8ff', icone: '☀' },
-    dort: { titre: 'Je dors', couleur: '#b9a5f0', icone: '☾' },
+    code: { titre: anglais ? 'Coding' : 'En train de coder', couleur: '#8fd8c0', icone: '</>' },
+    revise: { titre: anglais ? 'Revising' : 'En révision', couleur: '#f2c14e', icone: '✎' },
+    revision: { titre: anglais ? 'Revising' : 'En révision', couleur: '#f2c14e', icone: '✎' },
+    dehors: { titre: anglais ? 'Outside' : 'Dehors', couleur: '#8fb8ff', icone: '☀' },
+    dort: { titre: anglais ? 'Asleep' : 'Je dors', couleur: '#b9a5f0', icone: '☾' },
 }
 
 let statut = null
@@ -299,7 +299,7 @@ function ecranStatut(mesh)
 {
     const texture = toile(1024, 576, (ctx, w, h) =>
     {
-        const s = STATUTS[statut?.statut] ?? { titre: 'Hors ligne', couleur: '#6f7688', icone: '…' }
+        const s = STATUTS[statut?.statut] ?? { titre: anglais ? 'Offline' : 'Hors ligne', couleur: '#6f7688', icone: '…' }
         ctx.fillStyle = '#0b1020'
         ctx.fillRect(0, 0, w, h)
         ctx.fillStyle = s.couleur
@@ -307,7 +307,7 @@ function ecranStatut(mesh)
         ctx.arc(110, 120, 26, 0, Math.PI * 2)
         ctx.fill()
         ctx.font = `800 40px ${POLICE}`
-        ctx.fillText('EN DIRECT', 160, 134)
+        ctx.fillText(anglais ? 'LIVE' : 'EN DIRECT', 160, 134)
         ctx.font = `900 150px ${POLICE}`
         ctx.fillText(s.icone, 80, 340)
         ctx.fillStyle = CREME
@@ -339,11 +339,11 @@ function tableauBureau(mesh)
         ctx.fillRect(0, 0, w, h)
         ctx.fillStyle = '#2a3f7a'
         ctx.font = `800 46px ${POLICE}`
-        ctx.fillText('Cette semaine', 40, 72)
+        ctx.fillText(anglais ? 'This week' : 'Cette semaine', 40, 72)
         ctx.font = `600 32px ${POLICE}`
         const m = statut?.maintenant ?? {}
         const lignesTexte = [
-            [ 'apprend', 'J\'apprends' ], [ 'lit', 'Je lis' ], [ 'ecoute', 'J\'écoute' ], [ 'regarde', 'Je regarde' ],
+            [ 'apprend', t({ fr: 'J\'apprends', en: 'Learning' }) ], [ 'lit', t({ fr: 'Je lis', en: 'Reading' }) ], [ 'ecoute', t({ fr: 'J\'écoute', en: 'Listening to' }) ], [ 'regarde', t({ fr: 'Je regarde', en: 'Watching' }) ],
         ]
         let y = 150
         for(const [ cle, label ] of lignesTexte)
@@ -351,7 +351,7 @@ function tableauBureau(mesh)
             ctx.fillStyle = '#e0483f'
             ctx.fillText('•', 40, y)
             ctx.fillStyle = '#1f2536'
-            ctx.fillText(`${label} : ${m[cle] || '…'}`, 76, y)
+            ctx.fillText(anglais ? `${label}: ${m[cle] || '…'}` : `${label} : ${m[cle] || '…'}`, 76, y)
             y += 70
         }
     }))
@@ -374,15 +374,15 @@ function dessinerChrono(ctx, w, h)
     ctx.textAlign = 'left'
     ctx.fillStyle = '#8fb8ff'
     ctx.font = `800 38px ${POLICE}`
-    ctx.fillText('MEILLEUR TOUR', 50, 80)
+    ctx.fillText(anglais ? 'BEST LAP' : 'MEILLEUR TOUR', 50, 80)
     ctx.fillStyle = OR
     ctx.font = `900 150px ${POLICE}`
     ctx.fillText(f(chrono.meilleur), 44, 228)
     ctx.fillStyle = '#c9cfe8'
     ctx.font = `700 40px ${POLICE}`
-    ctx.fillText(`Dernier : ${f(chrono.dernier)}`, 50, 320)
+    ctx.fillText(anglais ? `Last: ${f(chrono.dernier)}` : `Dernier : ${f(chrono.dernier)}`, 50, 320)
     ctx.textAlign = 'right'
-    ctx.fillText(`À battre : ${chrono.cible} s`, w - 50, 320)
+    ctx.fillText(anglais ? `To beat: ${chrono.cible} s` : `À battre : ${chrono.cible} s`, w - 50, 320)
 }
 
 /** met à jour le tableau d'affichage de la piste (appelé par Piste.js) */

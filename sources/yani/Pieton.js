@@ -1,6 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
+import { t } from './langue.js'
 
 /**
  * Yani à pied, en patins ou à la nage.
@@ -190,7 +191,7 @@ export class Pieton
             this.ecrasementVitesse -= 3
             if(this.patins)
                 this.game.achievements.setProgress('patins', 1)
-            this.montrerIndice(this.patins ? 'En patins : Maj pour pousser, P pour les enlever' : 'À pied : Maj pour courir', 2.5)
+            this.montrerIndice(this.patins ? t({ fr: 'En patins : Maj pour pousser, P pour les enlever', en: 'On skates: Shift to push, P to take them off' }) : t({ fr: 'À pied : Maj pour courir', en: 'On foot: Shift to run' }), 2.5)
         })
 
         this.game.inputs.events.on('suspensions', (action) =>
@@ -245,7 +246,7 @@ export class Pieton
         const voiture = this.game.physicalVehicle
         if(!force && voiture.xzSpeed > 3)
         {
-            this.montrerIndice('Ralentis pour descendre', 1.5)
+            this.montrerIndice(t({ fr: 'Ralentis pour descendre', en: 'Slow down to get out' }), 1.5)
             return
         }
         const f = voiture.forward
@@ -262,7 +263,9 @@ export class Pieton
         this.model.visible = true
         this.zoomVoiture = this.game.view.zoom.baseRatio
         this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, 0.82)
-        this.montrerIndice('F pour remonter dans la voiture, P pour les patins', 3)
+        this.montrerIndice(this.tactile()
+            ? t({ fr: '« Monter » pour reprendre la voiture', en: '"Get in" takes you back to the car' })
+            : t({ fr: 'F pour remonter dans la voiture, P pour les patins', en: 'F to get back in the car, P for skates' }), 3)
         this.game.achievements.setProgress('pieton', 1)
     }
 
@@ -271,7 +274,7 @@ export class Pieton
         const voiture = this.game.physicalVehicle
         if(this.position.distanceTo(voiture.position) > 3.4)
         {
-            this.montrerIndice('Rapproche-toi de la voiture', 1.5)
+            this.montrerIndice(t({ fr: 'Rapproche-toi de la voiture', en: 'Get closer to the car' }), 1.5)
             return
         }
         this.actif = false
@@ -695,8 +698,8 @@ export class Pieton
             if(bouton)
             {
                 const libre = this.game.player.state === Player.STATE_DEFAULT && this.game.inputs.filters.has('wandering')
-                const texte = !this.actif && voiture.xzSpeed < 3 ? 'Descendre'
-                    : this.actif && this.position.distanceTo(voiture.position) < 3.4 ? 'Monter'
+                const texte = !this.actif && voiture.xzSpeed < 3 ? t({ fr: 'Descendre', en: 'Get out' })
+                    : this.actif && this.position.distanceTo(voiture.position) < 3.4 ? t({ fr: 'Monter', en: 'Get in' })
                     : null
                 if(libre && texte)
                 {
@@ -712,10 +715,10 @@ export class Pieton
             if(this.actif)
             {
                 const proche = this.position.distanceTo(voiture.position) < 3.4
-                if(proche && !this.indiceVoiture)
+                if(proche && !this.indiceVoiture && !this.tactile())
                 {
                     this.indiceVoiture = true
-                    this.montrerIndice('F pour monter dans la voiture', 0)
+                    this.montrerIndice(t({ fr: 'F pour monter dans la voiture', en: 'F to get in the car' }), 0)
                 }
                 else if(!proche && this.indiceVoiture)
                 {
@@ -724,6 +727,12 @@ export class Pieton
                 }
             }
         }, 8)
+    }
+
+    /** sur écran tactile, les indications au clavier n'ont pas de sens : les boutons sont à l'écran */
+    tactile()
+    {
+        return document.documentElement.classList.contains('is-mode-touch')
     }
 
     montrerIndice(texte, duree = 2)

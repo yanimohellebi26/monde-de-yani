@@ -4,6 +4,7 @@ import { Game } from './Game.js'
 import { remap, remapClamp, clamp } from './utilities/maths.js'
 import gsap from 'gsap'
 import { Events } from './Events.js'
+import { t } from '../yani/langue.js'
 
 export class Audio
 {
@@ -226,7 +227,7 @@ export class Audio
                 // Notification
                 const html = /* html */`
                     <div class="top">
-                        <div class="title">En écoute<br /><span class="song-name">${this.playlist.current.name}</span></div>
+                        <div class="title">${t({ fr: 'En écoute', en: 'Now playing' })}<br /><span class="song-name">${this.playlist.current.name}</span></div>
                         <div class="music-note-icon"></div>
                     </div>
                 `

@@ -399,6 +399,26 @@ def glow(name, size, loc, mat="emissiveOrangeRadialGradient", rot=(0, 0, 0)):
     return place(ob, loc, rot)
 
 
+def texte2(name, fr, en, size, loc, **kw):
+    """texte en deux langues au même endroit : chaque objet porte « langue » (Fr ou En) et sort de la
+    fusion ; le jeu retire celui de l'autre langue au chargement (sources/yani/Batiments.js)"""
+    if fr == en:
+        return [texte(name, fr, size, loc, **kw)]
+    a, b = texte(name, fr, size, loc, **kw), texte(name, en, size, loc, **kw)
+    a["langue"], b["langue"] = "Fr", "En"
+    return [a, b]
+
+
+def langues(listes):
+    """retire des listes les objets bilingues et les renvoie"""
+    sortis = []
+    for liste in listes:
+        garde = [o for o in liste if o is None or not o.get("langue")]
+        sortis += [o for o in liste if o is not None and o.get("langue")]
+        liste[:] = garde
+    return sortis
+
+
 def image_plane(name, w, h, loc, rot=(0, 0, 0), mat="image"):
     """plan vertical (normale -y) avec des UV 0..1, pour une image posée par le code"""
     bm = bmesh.new()

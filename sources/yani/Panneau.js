@@ -13,7 +13,7 @@ import { cover } from './contenu/covers.ts'
 import { loadStatus, ago } from './contenu/statut.ts'
 import { afficherFilm } from './Affiches.js'
 import { projets } from './contenu/projets.ts'
-import { langue, t } from './langue.js'
+import { langue, t, mot } from './langue.js'
 
 /**
  * Le panneau de contenu. Les points d'interaction des bâtiments envoient
@@ -83,7 +83,7 @@ function h(tag, props = {}, ...enfants)
 
 function etoiles(n, max = 5)
 {
-    const s = h('span', { class: 'etoiles', 'aria-label': `${n} sur ${max}` })
+    const s = h('span', { class: 'etoiles', 'aria-label': t({ fr: `${n} sur ${max}`, en: `${n} out of ${max}` }) })
     for(let i = 1; i <= max; i++)
     {
         const plein = n >= i
@@ -159,14 +159,15 @@ function catalogue(o)
 {
     const racine = h('div')
     const fiche = h('div')
-    const recherche = h('input', { class: 'recherche', type: 'search', name: 'recherche', placeholder: 'Chercher un titre…', 'aria-label': 'Chercher un titre' })
-    const filtres = h('div', { class: 'filtres', role: 'group', 'aria-label': o.libelleGroupe })
+    const recherche = h('input', { class: 'recherche', type: 'search', name: 'recherche', placeholder: t({ fr: 'Chercher un titre…', en: 'Search a title…' }), 'aria-label': t({ fr: 'Chercher un titre', en: 'Search a title' }) })
+    const filtres = h('div', { class: 'filtres', role: 'group', 'aria-label': t(o.libelleGroupe) })
     const liste = h('ol', { class: `liste ${o.carre ? 'carre' : ''}` })
-    let groupe = o.groupe ?? 'Tout'
+    const TOUT = t({ fr: 'Tout', en: 'All' })
+    let groupe = o.groupe ?? TOUT
     let tri = o.tri ?? 'note'
-    const groupes = [ 'Tout', ...Array.from(new Set(o.items.map((i) => i.groupe))).sort() ]
+    const groupes = [ TOUT, ...Array.from(new Set(o.items.map((i) => i.groupe))).sort() ]
     for(const g of groupes)
-        filtres.append(h('button', { 'aria-pressed': String(g === groupe), onclick: () => { groupe = g; rendre() } }, g))
+        filtres.append(h('button', { 'aria-pressed': String(g === groupe), onclick: () => { groupe = g; rendre() } }, mot(g)))
     const boutonTri = h('button', { class: 'bouton discret', style: { marginBottom: '0.8rem' }, onclick: () => { tri = tri === 'note' ? 'titre' : 'note'; rendre() } })
 
     const montrer = (it) =>
@@ -174,8 +175,8 @@ function catalogue(o)
         fiche.replaceChildren(h('div', { class: `fiche ${o.carre ? 'carre' : ''}` },
             image(it.img, it.titre),
             h('div', { class: 'pile' },
-                h('div', {}, h('h3', {}, it.titre), h('div', { class: 'discret' }, it.sous)),
-                h('div', { class: 'ligne' }, etoiles(it.note), it.coeur ? h('span', { title: 'Coup de cœur' }, '♥') : ''),
+                h('div', {}, h('h3', {}, it.titre), h('div', { class: 'discret' }, mot(it.sous))),
+                h('div', { class: 'ligne' }, etoiles(it.note), it.coeur ? h('span', { title: t({ fr: 'Coup de cœur', en: 'A favourite' }) }, '♥') : ''),
                 it.extra ? h('div', { class: 'discret' }, it.extra) : '',
                 it.texte ? h('p', {}, it.texte) : '',
                 it.liens?.length ? h('div', { class: 'liens' }, ...it.liens.map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label))) : '',
@@ -187,26 +188,26 @@ function catalogue(o)
 
     const rendre = () =>
     {
-        filtres.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === groupe)))
-        boutonTri.textContent = tri === 'note' ? 'Trié par note' : 'Trié par titre'
+        filtres.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(groupes[k] === groupe)))
+        boutonTri.textContent = tri === 'note' ? t({ fr: 'Trié par note', en: 'Sorted by rating' }) : t({ fr: 'Trié par titre', en: 'Sorted by title' })
         const q = recherche.value.trim().toLowerCase()
         const items = o.items
-            .filter((i) => groupe === 'Tout' || i.groupe === groupe)
+            .filter((i) => groupe === TOUT || i.groupe === groupe)
             .filter((i) => !q || (i.titre + ' ' + i.sous).toLowerCase().includes(q))
             .sort((a, b) => tri === 'note' ? b.note - a.note || a.titre.localeCompare(b.titre) : a.titre.localeCompare(b.titre))
         liste.replaceChildren(...items.map((it, i) => h('li',
             { 'data-cle': it.cle, tabindex: 0, onclick: () => montrer(it), onkeydown: (e) => e.key === 'Enter' && montrer(it) },
             h('span', { class: 'rang' }, tri === 'note' ? i + 1 : ''),
             image(it.img, it.titre),
-            h('div', {}, h('div', { class: 't' }, it.titre), h('div', { class: 's' }, it.sous)),
+            h('div', {}, h('div', { class: 't' }, it.titre), h('div', { class: 's' }, mot(it.sous))),
             etoiles(it.note),
         )))
         if(!items.length)
-            liste.append(h('li', { style: { display: 'block' } }, h('span', { class: 'discret' }, 'Rien ne correspond à cette recherche.')))
+            liste.append(h('li', { style: { display: 'block' } }, h('span', { class: 'discret' }, t({ fr: 'Rien ne correspond à cette recherche.', en: 'Nothing matches this search.' }))))
     }
     recherche.addEventListener('input', rendre)
     rendre()
-    const premier = o.items.find((i) => i.cle === o.focus) ?? [ ...o.items ].filter((i) => groupe === 'Tout' || i.groupe === groupe).sort((a, b) => b.note - a.note)[0]
+    const premier = o.items.find((i) => i.cle === o.focus) ?? [ ...o.items ].filter((i) => groupe === TOUT || i.groupe === groupe).sort((a, b) => b.note - a.note)[0]
     if(premier)
         montrer(premier)
     racine.append(fiche, o.intro ? h('p', { class: 'discret', style: { marginTop: 0 } }, o.intro) : '', recherche, filtres, boutonTri, liste)
@@ -217,13 +218,13 @@ function catalogue(o)
 
 const itemsLivres = livres.map((l, i) => ({
     cle: `l${i}`, titre: l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
-    img: l.couverture ?? cover('livre', l.titre, l.auteur)?.img, coeur: l.coupDeCoeur, texte: l.avis, extra: l.lu ? `Lu ${l.lu}` : '',
-    liens: l.lien ? [ { label: 'Voir le livre', href: l.lien } ] : undefined,
+    img: l.couverture ?? cover('livre', l.titre, l.auteur)?.img, coeur: l.coupDeCoeur, texte: l.avis, extra: l.lu ? t({ fr: `Lu ${l.lu}`, en: `Read ${l.lu}` }) : '',
+    liens: l.lien ? [ { label: t({ fr: 'Voir le livre', en: 'See the book' }), href: l.lien } ] : undefined,
 }))
 
 const itemsFilms = films.map((f, i) => ({
     cle: `f${i}`, titre: f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
-    img: f.affiche ?? cover('film', f.titre, String(f.annee))?.img, coeur: f.coupDeCoeur, texte: f.avis, extra: f.vu ? `Vu ${f.vu}` : '', film: f,
+    img: f.affiche ?? cover('film', f.titre, String(f.annee))?.img, coeur: f.coupDeCoeur, texte: f.avis, extra: f.vu ? t({ fr: `Vu ${f.vu}`, en: `Seen ${f.vu}` }) : '', film: f,
 }))
 
 const itemsAlbums = albums.map((a, i) =>
@@ -232,12 +233,12 @@ const itemsAlbums = albums.map((a, i) =>
     return {
         cle: `a${i}`, titre: a.titre, sous: `${a.artiste}${a.annee ? ', ' + a.annee : ''}`, note: a.note, groupe: a.genre,
         img: a.pochette ?? c?.img, coeur: a.coupDeCoeur, texte: a.avis, extrait: a.extrait ?? c?.preview,
-        liens: (a.lien ?? c?.link) ? [ { label: 'Écouter', href: a.lien ?? c.link } ] : undefined,
+        liens: (a.lien ?? c?.link) ? [ { label: t({ fr: 'Écouter', en: 'Listen' }), href: a.lien ?? c.link } ] : undefined,
     }
 })
 
 const itemsOeuvres = oeuvres.map((o, i) => ({
-    cle: `o${i}`, titre: o.titre, sous: `${o.type === 'anime' ? 'Anime' : 'Manga'}${o.annee ? ', ' + o.annee : ''} · ${o.statut}`,
+    cle: `o${i}`, titre: o.titre, sous: `${o.type === 'anime' ? 'Anime' : 'Manga'}${o.annee ? ', ' + o.annee : ''} · ${mot(o.statut)}`,
     note: o.note, groupe: o.type === 'anime' ? 'Anime' : 'Manga', tier: o.tier,
     img: o.image ?? cover(o.type, o.recherche ?? o.titre)?.img, texte: o.avis, extra: `Tier ${o.tier}`,
 }))
@@ -290,12 +291,12 @@ export class Panneau
         this.el.style.setProperty('--accent', theme.accent)
         this.el.style.setProperty('--police-titre', theme.police)
         this.el.classList.toggle('large', !!large)
-        const fermer = h('button', { class: 'fermer', 'aria-label': 'Fermer', onclick: () => this.fermer() }, '✕')
+        const fermer = h('button', { class: 'fermer', 'aria-label': t({ fr: 'Fermer', en: 'Close' }), onclick: () => this.fermer() }, '✕')
         this.el.replaceChildren(
             h('div', { class: 'tete' },
                 h('h2', {}, titre),
                 sous ? h('p', {}, sous) : '',
-                exemple ? h('span', { class: 'exemple', title: 'Liste à remplacer dans sources/yani/contenu' }, 'Contenu d\'exemple') : '',
+                exemple ? h('span', { class: 'exemple', title: 'sources/yani/contenu' }, t({ fr: 'Contenu d\'exemple', en: 'Sample content' })) : '',
                 fermer,
             ),
             h('div', { class: 'corps' }, corps),
@@ -351,8 +352,8 @@ export class Panneau
     {
         return {
             'biblio/classement': () => this.afficher({
-                piece: 'biblio', titre: 'Bibliothèque', sous: 'Tout ce que j\'ai lu, du mieux noté au moins bien.', exemple: EX_LIVRES, large: true,
-                corps: catalogue({ items: itemsLivres, libelleGroupe: 'Genre', intro: `${livres.length} livres. Clique un titre pour voir ma note et ce que j'en ai pensé.` }),
+                piece: 'biblio', titre: t({ fr: 'Bibliothèque', en: 'Library' }), sous: t({ fr: 'Tout ce que j\'ai lu, du mieux noté au moins bien.', en: 'Everything I have read, from best rated to worst.' }), exemple: EX_LIVRES, large: true,
+                corps: catalogue({ items: itemsLivres, libelleGroupe: 'Genre', intro: t({ fr: `${livres.length} livres. Clique un titre pour voir ma note et ce que j'en ai pensé.`, en: `${livres.length} books. Click a title to see my rating and what I thought of it.` }) }),
             }),
             'biblio/etageres': () => this.etageres(),
             'cine/films': () => this.programmation(),
@@ -364,7 +365,7 @@ export class Panneau
             'ecrits/textes': () => this.textes(),
             'anime/tierlist': () => this.tierList(),
             'anime/mangas': () => this.afficher({
-                piece: 'anime', titre: 'Mangas', sous: 'Classés par note.', exemple: EX_ANIME, large: true,
+                piece: 'anime', titre: 'Manga', sous: t({ fr: 'Classés par note.', en: 'Sorted by rating.' }), exemple: EX_ANIME, large: true,
                 corps: catalogue({ items: itemsOeuvres, libelleGroupe: 'Type', groupe: 'Manga' }),
             }),
             'bureau/statut': () => this.statut(),
@@ -471,14 +472,14 @@ export class Panneau
         }
         for(const [ genre, items ] of [ ...parGenre ].sort((a, b) => b[1].length - a[1].length))
         {
-            corps.append(h('div', { class: 'sous-titre' }, `${genre} (${items.length})`))
+            corps.append(h('div', { class: 'sous-titre' }, `${mot(genre)} (${items.length})`))
             corps.append(h('div', { class: 'grille' }, ...items.sort((a, b) => b.note - a.note).map((it) =>
                 h('button', { title: `${it.titre}, ${it.sous}`, onclick: () => this.afficher({
-                    piece: 'biblio', titre: 'Bibliothèque', exemple: EX_LIVRES, large: true,
+                    piece: 'biblio', titre: t({ fr: 'Bibliothèque', en: 'Library' }), exemple: EX_LIVRES, large: true,
                     corps: catalogue({ items: itemsLivres, libelleGroupe: 'Genre', focus: it.cle, groupe: genre }),
                 }) }, image(it.img, it.titre), h('span', {}, it.titre)))))
         }
-        this.afficher({ piece: 'biblio', titre: 'Les étagères', sous: 'Rangées par genre.', exemple: EX_LIVRES, large: true, corps })
+        this.afficher({ piece: 'biblio', titre: t({ fr: 'Les étagères', en: 'The shelves' }), sous: t({ fr: 'Rangées par genre.', en: 'Sorted by genre.' }), exemple: EX_LIVRES, large: true, corps })
     }
 
     // -------------------------------------------------------------- cinéma
@@ -489,10 +490,10 @@ export class Panneau
         const auHasard = h('button', { class: 'bouton discret', style: { marginBottom: '1rem' }, onclick: () =>
         {
             const it = itemsFilms[Math.floor(Math.random() * itemsFilms.length)]
-            corps.replaceChildren(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', focus: it.cle, choisir: (x) => afficherFilm(x.film), intro: 'Choisir un film le met sur l\'écran.' }))
-        } }, 'Un film au hasard')
-        corps.append(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', choisir: (x) => afficherFilm(x.film), intro: 'Choisir un film le met sur l\'écran.' }))
-        this.afficher({ piece: 'cine', titre: 'Programmation', sous: `${films.length} films vus et notés.`, exemple: EX_FILMS, large: true, corps })
+            corps.replaceChildren(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', focus: it.cle, choisir: (x) => afficherFilm(x.film), intro: t({ fr: 'Choisir un film le met sur l\'écran.', en: 'Picking a film puts it on the screen.' }) }))
+        } }, t({ fr: 'Un film au hasard', en: 'A random film' }))
+        corps.append(auHasard, catalogue({ items: itemsFilms, libelleGroupe: 'Genre', choisir: (x) => afficherFilm(x.film), intro: t({ fr: 'Choisir un film le met sur l\'écran.', en: 'Picking a film puts it on the screen.' }) }))
+        this.afficher({ piece: 'cine', titre: t({ fr: 'Programmation', en: 'Now showing' }), sous: t({ fr: `${films.length} films vus et notés.`, en: `${films.length} films seen and rated.` }), exemple: EX_FILMS, large: true, corps })
     }
 
     // -------------------------------------------------------------- disquaire
@@ -505,7 +506,7 @@ export class Panneau
             playlist.lien ? h('a', { class: 'bouton', href: playlist.lien, target: '_blank', rel: 'noopener' }, playlist.nom) : '',
             grille,
         )
-        this.afficher({ piece: 'disques', titre: 'Le bac à disques', sous: 'Choisis un album : il part sur la platine. Les mieux notés sont devant.', exemple: EX_MUSIQUE, large: true, corps })
+        this.afficher({ piece: 'disques', titre: t({ fr: 'Le bac à disques', en: 'The record crate' }), sous: t({ fr: 'Choisis un album : il part sur la platine. Les mieux notés sont devant.', en: 'Pick an album and it goes on the turntable. The best rated are at the front.' }), exemple: EX_MUSIQUE, large: true, corps })
     }
 
     jouer(a)
@@ -525,12 +526,12 @@ export class Panneau
     album(a)
     {
         const corps = h('div', { class: 'pile' },
-            h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${a.groupe}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
-            h('div', { class: 'discret' }, a.extrait ? 'Extrait de 30 secondes en cours.' : 'Pas d\'extrait pour cet album.'),
+            h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${mot(a.groupe)}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
+            h('div', { class: 'discret' }, a.extrait ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })),
             h('div', { class: 'liens' },
-                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.audio?.pause(); this.enLecture = null } }, 'Arrêter') : '',
+                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.audio?.pause(); this.enLecture = null } }, t({ fr: 'Arrêter', en: 'Stop' })) : '',
                 ...(a.liens ?? []).map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label)),
-                h('button', { class: 'bouton discret', onclick: () => this.bac() }, 'Retour au bac'),
+                h('button', { class: 'bouton discret', onclick: () => this.bac() }, t({ fr: 'Retour au bac', en: 'Back to the crate' })),
             ),
         )
         this.afficher({ piece: 'disques', titre: a.titre, sous: a.sous, exemple: EX_MUSIQUE, corps })
@@ -542,21 +543,21 @@ export class Panneau
     {
         const grille = h('div', { class: 'grille' }, ...dessins.map((d, i) =>
             h('button', { title: d.titre, onclick: () => this.dessin(i) }, image(d.image, d.titre), h('span', {}, d.titre))))
-        this.afficher({ piece: 'musee', titre: 'Le musée', sous: 'Mes dessins, du plus récent au plus ancien.', large: true, corps: grille })
+        this.afficher({ piece: 'musee', titre: t({ fr: 'Le musée', en: 'The museum' }), sous: t({ fr: 'Mes dessins, du plus récent au plus ancien.', en: 'My drawings, newest first.' }), large: true, corps: grille })
     }
 
     dessin(i)
     {
         const d = dessins[i]
         const corps = h('div', { class: 'pile' },
-            d.image ? h('img', { class: 'toile', src: d.image, alt: d.titre }) : h('div', { class: 'vide toile', style: { aspectRatio: d.format === 'paysage' ? '4 / 3' : d.format === 'carre' ? '1' : '3 / 4' } }, 'image à venir'),
+            d.image ? h('img', { class: 'toile', src: d.image, alt: d.titre }) : h('div', { class: 'vide toile', style: { aspectRatio: d.format === 'paysage' ? '4 / 3' : d.format === 'carre' ? '1' : '3 / 4' } }, t({ fr: 'image à venir', en: 'picture coming' })),
             h('div', { class: 'discret' }, [ d.technique, d.date ].filter(Boolean).join(', ')),
             d.texte ? h('p', {}, d.texte) : '',
-            !d.image ? h('p', { class: 'discret' }, 'Ce cadre attend encore son dessin.') : '',
+            !d.image ? h('p', { class: 'discret' }, t({ fr: 'Ce cadre attend encore son dessin.', en: 'This frame is still waiting for its drawing.' })) : '',
             h('div', { class: 'liens' },
-                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + dessins.length - 1) % dessins.length) }, 'Précédent'),
-                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + 1) % dessins.length) }, 'Suivant'),
-                h('button', { class: 'bouton discret', onclick: () => this.galerie() }, 'Toute la salle'),
+                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + dessins.length - 1) % dessins.length) }, t({ fr: 'Précédent', en: 'Previous' })),
+                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + 1) % dessins.length) }, t({ fr: 'Suivant', en: 'Next' })),
+                h('button', { class: 'bouton discret', onclick: () => this.galerie() }, t({ fr: 'Toute la salle', en: 'The whole room' })),
             ),
         )
         this.afficher({ piece: 'musee', titre: d.titre, large: true, corps })
@@ -569,45 +570,45 @@ export class Panneau
         const liste = h('ol', { class: 'liste carre' }, ...machines.map((m) => h('li',
             { tabindex: 0, onclick: () => this.machine(m), onkeydown: (e) => e.key === 'Enter' && this.machine(m) },
             h('span', { class: 'rang' }, m.favori ? '★' : ''),
-            h('div', { class: 'vide' }, m.type),
-            h('div', {}, h('div', { class: 't' }, m.nom), h('div', { class: 's' }, m.note ?? '')),
+            h('div', { class: 'vide' }, mot(m.type)),
+            h('div', {}, h('div', { class: 't' }, mot(m.nom)), h('div', { class: 's' }, mot(m.note) ?? '')),
             h('b', {}, m.pr ? `${m.pr.kg} kg × ${m.pr.reps}` : ''),
         )))
         const corps = h('div', { class: 'pile' },
             h('div', { class: 'colonnes' },
-                h('div', { class: 'case' }, h('small', {}, 'Programme'), h('b', {}, salle.programme)),
-                h('div', { class: 'case' }, h('small', {}, 'Séances par semaine'), h('b', {}, salle.seancesParSemaine)),
+                h('div', { class: 'case' }, h('small', {}, t({ fr: 'Programme', en: 'Programme' })), h('b', {}, salle.programme)),
+                h('div', { class: 'case' }, h('small', {}, t({ fr: 'Séances par semaine', en: 'Sessions per week' })), h('b', {}, salle.seancesParSemaine)),
             ),
             liste,
         )
-        this.afficher({ piece: 'gym', titre: 'Les machines', sous: `${salle.nom}, depuis ${salle.depuis}.`, exemple: EX_GYM, corps })
+        this.afficher({ piece: 'gym', titre: t({ fr: 'Les machines', en: 'The machines' }), sous: t({ fr: `${salle.nom}, depuis ${salle.depuis}.`, en: `${mot(salle.nom)}, since ${salle.depuis}.` }), exemple: EX_GYM, corps })
     }
 
     machine(m)
     {
         const corps = h('div', { class: 'pile' },
-            m.pr ? h('div', { class: 'ligne', style: { alignItems: 'baseline' } }, h('span', { class: 'gros-chiffre' }, `${m.pr.kg} kg`), h('span', { class: 'discret' }, `× ${m.pr.reps} rép.${m.pr.date ? `, ${m.pr.date}` : ''}`)) : '',
-            m.historique?.length ? h('div', { class: 'discret' }, 'Progression') : '',
+            m.pr ? h('div', { class: 'ligne', style: { alignItems: 'baseline' } }, h('span', { class: 'gros-chiffre' }, `${m.pr.kg} kg`), h('span', { class: 'discret' }, `× ${m.pr.reps} ${t({ fr: 'rép.', en: 'reps' })}${m.pr.date ? `, ${m.pr.date}` : ''}`)) : '',
+            m.historique?.length ? h('div', { class: 'discret' }, t({ fr: 'Progression', en: 'Progress' })) : '',
             m.historique?.length ? courbe(m.historique, THEMES.gym.accent) : '',
-            m.note ? h('p', {}, m.note) : '',
-            h('button', { class: 'bouton discret', onclick: () => this.machines() }, 'Toutes les machines'),
+            m.note ? h('p', {}, mot(m.note)) : '',
+            h('button', { class: 'bouton discret', onclick: () => this.machines() }, t({ fr: 'Toutes les machines', en: 'All the machines' })),
         )
-        this.afficher({ piece: 'gym', titre: m.nom, sous: salle.nom, exemple: EX_GYM, corps })
+        this.afficher({ piece: 'gym', titre: mot(m.nom), sous: mot(salle.nom), exemple: EX_GYM, corps })
     }
 
     records()
     {
-        const tableau = (records) => h('table', {}, ...records.map((r) => h('tr', {}, h('td', {}, r.epreuve), h('td', {}, r.temps))))
+        const tableau = (records) => h('table', {}, ...records.map((r) => h('tr', {}, h('td', {}, mot(r.epreuve)), h('td', {}, r.temps))))
         const corps = h('div', { class: 'pile' },
-            h('table', {}, ...machines.filter((m) => m.pr).map((m) => h('tr', {}, h('td', {}, m.nom), h('td', {}, `${m.pr.kg} kg × ${m.pr.reps}`)))),
-            h('div', { class: 'sous-titre' }, `Course, ${course.parSemaine} par semaine`), tableau(course.records), h('p', { class: 'discret' }, course.note),
-            h('div', { class: 'sous-titre' }, `Vélo, ${velo.parSemaine}`), tableau(velo.records), h('p', { class: 'discret' }, velo.note),
-            h('div', { class: 'sous-titre' }, `Natation, ${natation.parSemaine}`), tableau(natation.records), h('p', { class: 'discret' }, natation.note),
-            h('div', { class: 'sous-titre' }, 'Mes habitudes'),
-            h('ul', {}, ...salle.preferences.map((p) => h('li', {}, p))),
-            salle.appli?.lien ? h('a', { class: 'bouton', href: salle.appli.lien, target: '_blank', rel: 'noopener' }, `Mon appli de suivi : ${salle.appli.nom}`) : '',
+            h('table', {}, ...machines.filter((m) => m.pr).map((m) => h('tr', {}, h('td', {}, mot(m.nom)), h('td', {}, `${m.pr.kg} kg × ${m.pr.reps}`)))),
+            h('div', { class: 'sous-titre' }, t({ fr: `Course, ${course.parSemaine} par semaine`, en: `Running, ${mot(course.parSemaine)} a week` })), tableau(course.records), h('p', { class: 'discret' }, mot(course.note)),
+            h('div', { class: 'sous-titre' }, t({ fr: `Vélo, ${velo.parSemaine}`, en: `Cycling, ${mot(velo.parSemaine)} a week` })), tableau(velo.records), h('p', { class: 'discret' }, mot(velo.note)),
+            h('div', { class: 'sous-titre' }, t({ fr: `Natation, ${natation.parSemaine}`, en: `Swimming, ${mot(natation.parSemaine)} a week` })), tableau(natation.records), h('p', { class: 'discret' }, mot(natation.note)),
+            h('div', { class: 'sous-titre' }, t({ fr: 'Mes habitudes', en: 'My habits' })),
+            h('ul', {}, ...salle.preferences.map((p) => h('li', {}, mot(p)))),
+            salle.appli?.lien ? h('a', { class: 'bouton', href: salle.appli.lien, target: '_blank', rel: 'noopener' }, t({ fr: `Mon appli de suivi : ${salle.appli.nom}`, en: `My tracking app: ${salle.appli.nom}` })) : '',
         )
-        this.afficher({ piece: 'gym', titre: 'Tableau des records', sous: salle.nom, exemple: EX_GYM || EX_SPORT, corps })
+        this.afficher({ piece: 'gym', titre: t({ fr: 'Tableau des records', en: 'Records board' }), sous: mot(salle.nom), exemple: EX_GYM || EX_SPORT, corps })
     }
 
     // -------------------------------------------------------------- piste, vélo, piscine
@@ -615,23 +616,23 @@ export class Panneau
     sport(quoi)
     {
         const donnees = { course, velo, natation }[quoi]
-        const titres = { course: 'La course', velo: 'Le vélo', natation: 'La natation' }
+        const titres = { course: t({ fr: 'La course', en: 'Running' }), velo: t({ fr: 'Le vélo', en: 'Cycling' }), natation: t({ fr: 'La natation', en: 'Swimming' }) }
         const corps = h('div', { class: 'pile' },
-            h('div', { class: 'case' }, h('small', {}, 'Rythme'), h('b', {}, `${donnees.parSemaine} par semaine`)),
-            h('table', {}, ...donnees.records.map((r) => h('tr', {}, h('td', {}, r.epreuve), h('td', {}, r.temps)))),
-            donnees.note ? h('p', { class: 'discret' }, donnees.note) : '',
+            h('div', { class: 'case' }, h('small', {}, t({ fr: 'Rythme', en: 'How often' })), h('b', {}, t({ fr: `${donnees.parSemaine} par semaine`, en: `${mot(donnees.parSemaine)} a week` }))),
+            h('table', {}, ...donnees.records.map((r) => h('tr', {}, h('td', {}, mot(r.epreuve)), h('td', {}, r.temps)))),
+            donnees.note ? h('p', { class: 'discret' }, mot(donnees.note)) : '',
         )
         if(quoi === 'course')
         {
             const meilleur = Number(localStorage.getItem('yaniMeilleurTour'))
             corps.append(
-                h('div', { class: 'sous-titre' }, 'Le tour de piste'),
-                h('p', {}, `Passe la ligne d'arrivée, fais le tour dans le sens inverse des aiguilles d'une montre et repasse-la : le chrono part tout seul. En voiture, mon temps à battre est de ${course.tourDePiste} secondes.`),
-                meilleur ? h('div', { class: 'case' }, h('small', {}, 'Ton meilleur tour'), h('b', {}, `${meilleur.toFixed(2)} s`)) : '',
+                h('div', { class: 'sous-titre' }, t({ fr: 'Le tour de piste', en: 'The track lap' })),
+                h('p', {}, t({ fr: `Passe la ligne d'arrivée, fais le tour dans le sens inverse des aiguilles d'une montre et repasse-la : le chrono part tout seul. En voiture, mon temps à battre est de ${course.tourDePiste} secondes.`, en: `Cross the finish line, go round anticlockwise and cross it again: the timer starts on its own. By car, my time to beat is ${course.tourDePiste} seconds.` })),
+                meilleur ? h('div', { class: 'case' }, h('small', {}, t({ fr: 'Ton meilleur tour', en: 'Your best lap' })), h('b', {}, `${meilleur.toFixed(2)} s`)) : '',
             )
         }
         if(profil.liens.strava)
-            corps.append(h('a', { class: 'bouton', href: profil.liens.strava, target: '_blank', rel: 'noopener' }, 'Mon Strava'))
+            corps.append(h('a', { class: 'bouton', href: profil.liens.strava, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon Strava', en: 'My Strava' })))
         this.afficher({ piece: 'sport', titre: titres[quoi], exemple: EX_SPORT, corps })
     }
 
@@ -644,9 +645,9 @@ export class Panneau
             h('span', { class: 'rang' }, ''),
             h('div', { class: 'vide' }, '✎'),
             h('div', {}, h('div', { class: 't' }, e.titre), h('div', { class: 's' }, [ e.type, e.date ].filter(Boolean).join(', '))),
-            h('span', { class: 'discret' }, 'Lire'),
+            h('span', { class: 'discret' }, t({ fr: 'Lire', en: 'Read' })),
         )))
-        this.afficher({ piece: 'ecrits', titre: 'Mes textes', sous: `${ECRITS.length} texte${ECRITS.length > 1 ? 's' : ''}.`, corps: liste })
+        this.afficher({ piece: 'ecrits', titre: t({ fr: 'Mes textes', en: 'My writing' }), sous: t({ fr: `${ECRITS.length} texte${ECRITS.length > 1 ? 's' : ''}.`, en: `${ECRITS.length} piece${ECRITS.length > 1 ? 's' : ''}, in French.` }), corps: liste })
     }
 
     texte(e)
@@ -654,7 +655,7 @@ export class Panneau
         const corps = h('div', { class: 'pile' },
             h('div', { class: 'discret' }, [ e.type, e.date ].filter(Boolean).join(', ')),
             h('div', { class: 'lecture', html: md(e.corps) }),
-            h('button', { class: 'bouton discret', onclick: () => this.textes() }, 'Tous les textes'),
+            h('button', { class: 'bouton discret', onclick: () => this.textes() }, t({ fr: 'Tous les textes', en: 'All the writing' })),
         )
         this.afficher({ piece: 'ecrits', titre: e.titre, large: true, corps })
     }
@@ -665,18 +666,18 @@ export class Panneau
     {
         const couleurs = { S: '#ff6f91', A: '#ffb547', B: '#8fd8c0', C: '#8fb8ff' }
         const corps = h('div')
-        for(const t of [ 'S', 'A', 'B', 'C' ])
+        for(const rang of [ 'S', 'A', 'B', 'C' ])
         {
             const cases = h('div', { class: 'cases' })
-            for(const it of itemsOeuvres.filter((o) => o.tier === t).sort((a, b) => b.note - a.note))
+            for(const it of itemsOeuvres.filter((o) => o.tier === rang).sort((a, b) => b.note - a.note))
                 cases.append(h('button', { title: it.titre, onclick: () => this.afficher({
-                    piece: 'anime', titre: 'Anime & manga', sous: 'Classés par note.', exemple: EX_ANIME, large: true,
+                    piece: 'anime', titre: 'Anime & manga', sous: t({ fr: 'Classés par note.', en: 'Sorted by rating.' }), exemple: EX_ANIME, large: true,
                     corps: catalogue({ items: itemsOeuvres, libelleGroupe: 'Type', focus: it.cle }),
                 }) }, it.img ? image(it.img, it.titre) : it.titre))
-            corps.append(h('div', { class: 'tier' }, h('div', { class: 'lettre', style: { background: couleurs[t] } }, t), cases))
+            corps.append(h('div', { class: 'tier' }, h('div', { class: 'lettre', style: { background: couleurs[rang] } }, rang), cases))
         }
-        corps.append(h('p', { class: 'discret' }, 'Clique une case pour la fiche complète.'))
-        this.afficher({ piece: 'anime', titre: 'Tier list', sous: 'Anime et manga mélangés.', exemple: EX_ANIME, large: true, corps })
+        corps.append(h('p', { class: 'discret' }, t({ fr: 'Clique une case pour la fiche complète.', en: 'Click a tile for the full entry.' })))
+        this.afficher({ piece: 'anime', titre: 'Tier list', sous: t({ fr: 'Anime et manga mélangés.', en: 'Anime and manga together.' }), exemple: EX_ANIME, large: true, corps })
     }
 
     // -------------------------------------------------------------- bureau
@@ -688,18 +689,18 @@ export class Panneau
         {
             const m = l.s.maintenant ?? {}
             corps.replaceChildren(
-                h('div', { class: 'case' }, h('b', { style: { color: l.view.couleur } }, `${l.view.icone} ${l.view.titre}`), h('small', {}, l.s.detail || ' '), l.s.depuis ? h('div', { class: 'discret', style: { marginTop: '0.3rem', fontSize: '0.85rem' } }, `Mis à jour ${ago(new Date(l.s.depuis))}`) : ''),
-                l.github ? h('div', { class: 'case' }, h('b', {}, l.github.repo), h('small', {}, `Dernier commit public ${ago(l.github.when)}`), l.github.msg ? h('div', { class: 'discret', style: { marginTop: '0.3rem' } }, `« ${l.github.msg} »`) : '') : '',
-                h('div', { class: 'colonnes' }, ...[ [ 'J\'apprends', m.apprend ], [ 'Je lis', m.lit ], [ 'J\'écoute', m.ecoute ], [ 'Je regarde', m.regarde ] ]
+                h('div', { class: 'case' }, h('b', { style: { color: l.view.couleur } }, `${l.view.icone} ${l.view.titre}`), h('small', {}, l.s.detail || ' '), l.s.depuis ? h('div', { class: 'discret', style: { marginTop: '0.3rem', fontSize: '0.85rem' } }, t({ fr: `Mis à jour ${ago(new Date(l.s.depuis))}`, en: `Updated ${ago(new Date(l.s.depuis))}` })) : ''),
+                l.github ? h('div', { class: 'case' }, h('b', {}, l.github.repo), h('small', {}, t({ fr: `Dernier commit public ${ago(l.github.when)}`, en: `Last public commit ${ago(l.github.when)}` })), l.github.msg ? h('div', { class: 'discret', style: { marginTop: '0.3rem' } }, `« ${l.github.msg} »`) : '') : '',
+                h('div', { class: 'colonnes' }, ...[ [ t({ fr: 'J\'apprends', en: 'Learning' }), m.apprend ], [ t({ fr: 'Je lis', en: 'Reading' }), m.lit ], [ t({ fr: 'J\'écoute', en: 'Listening to' }), m.ecoute ], [ t({ fr: 'Je regarde', en: 'Watching' }), m.regarde ] ]
                     .map(([ k, v ]) => h('div', { class: 'case' }, h('small', {}, k), h('div', { style: { fontWeight: 700, marginTop: '0.2rem' } }, v || '…')))),
                 h('div', { class: 'liens' },
-                    profil.liens.github ? h('a', { class: 'bouton', href: profil.liens.github, target: '_blank', rel: 'noopener' }, 'Mon GitHub') : '',
-                    profil.liens.portfolioPro ? h('a', { class: 'bouton discret', href: profil.liens.portfolioPro, target: '_blank', rel: 'noopener' }, 'Mon portfolio pro') : '',
+                    profil.liens.github ? h('a', { class: 'bouton', href: profil.liens.github, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon GitHub', en: 'My GitHub' })) : '',
+                    profil.liens.portfolioPro ? h('a', { class: 'bouton discret', href: profil.liens.portfolioPro, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon portfolio pro', en: 'My professional portfolio' })) : '',
                 ),
-                h('p', { class: 'discret', style: { fontSize: '0.85rem' } }, 'Quand je pousse du code sur GitHub, l\'écran passe tout seul à « en train de coder » pendant 45 minutes.'),
+                h('p', { class: 'discret', style: { fontSize: '0.85rem' } }, t({ fr: 'Quand je pousse du code sur GitHub, l\'écran passe tout seul à « en train de coder » pendant 45 minutes.', en: 'When I push code to GitHub, the screen switches to "coding" on its own for 45 minutes.' })),
             )
         })
-        this.afficher({ piece: 'bureau', titre: 'Bureau', sous: 'Ce que je fais en ce moment.', corps })
+        this.afficher({ piece: 'bureau', titre: t({ fr: 'Bureau', en: 'Office' }), sous: t({ fr: 'Ce que je fais en ce moment.', en: 'What I am doing right now.' }), corps })
     }
 
     // -------------------------------------------------------------- arcade
@@ -714,13 +715,13 @@ export class Panneau
                 h('p', { style: { margin: '0.4rem 0' } }, j.pitch),
                 h('small', {}, j.tech),
                 h('div', { class: 'liens', style: { marginTop: '0.6rem' } },
-                    j.jouer ? h('a', { class: 'bouton', href: j.jouer, target: '_blank', rel: 'noopener', style: { background: j.couleur } }, 'Jouer') : '',
-                    j.code ? h('a', { class: 'bouton discret', href: j.code, target: '_blank', rel: 'noopener' }, 'Le code') : '',
+                    j.jouer ? h('a', { class: 'bouton', href: j.jouer, target: '_blank', rel: 'noopener', style: { background: j.couleur } }, t({ fr: 'Jouer', en: 'Play' })) : '',
+                    j.code ? h('a', { class: 'bouton discret', href: j.code, target: '_blank', rel: 'noopener' }, t({ fr: 'Le code', en: 'The code' })) : '',
                 ),
             ))
         }
-        corps.append(h('div', { class: 'sous-titre' }, 'Je joue à'))
+        corps.append(h('div', { class: 'sous-titre' }, t({ fr: 'Je joue à', en: 'I play' })))
         corps.append(h('table', {}, ...[ ...jeuxJoues ].sort((a, b) => b.note - a.note).map((j) => h('tr', {}, h('td', {}, j.titre, h('span', { class: 'discret' }, ` · ${j.plateforme}`)), h('td', {}, etoiles(j.note))))))
-        this.afficher({ piece: 'arcade', titre: 'Les jeux', sous: 'Ceux que j\'ai codés, puis ceux auxquels je joue.', exemple: EX_JEUX, corps })
+        this.afficher({ piece: 'arcade', titre: t({ fr: 'Les jeux', en: 'The games' }), sous: t({ fr: 'Ceux que j\'ai codés, puis ceux auxquels je joue.', en: 'The ones I coded, then the ones I play.' }), exemple: EX_JEUX, corps })
     }
 }

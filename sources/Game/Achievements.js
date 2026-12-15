@@ -4,6 +4,7 @@ import { Game } from './Game.js'
 import { timeToReadableString } from './utilities/time.js'
 import { uniform } from 'three/tsl'
 import { Events } from './Events.js'
+import { t } from '../yani/langue.js'
 
 export class Achievements
 {
@@ -521,7 +522,7 @@ export class Achievements
 
             if(clickCount === 1)
             {
-                button.textContent = 'Tu es sûr ?'
+                button.textContent = t({ fr: 'Tu es sûr ?', en: 'Are you sure?' })
             }
 
             else if(clickCount === 2)
@@ -542,7 +543,7 @@ export class Achievements
             event.preventDefault()
             clickCount = 0
 
-            button.textContent = 'Remettre à zéro'
+            button.textContent = t({ fr: 'Remettre à zéro', en: 'Reset' })
         })
     }
 

@@ -2,6 +2,7 @@ import { Game } from '../Game/Game.js'
 import layout from '../../blender/layout.json'
 import { course } from './contenu/sport.ts'
 import { majChrono } from './Affiches.js'
+import { t } from './langue.js'
 
 /**
  * Chrono du tour de piste. La ligne d'arrivée est sur la droite nord (x = +4) ;
@@ -120,9 +121,9 @@ export class Piste
             this.el.classList.remove('visible')
             return
         }
-        const balises = `${this.balise}/${BALISES.length} balises`
+        const balises = t({ fr: `${this.balise}/${BALISES.length} balises`, en: `${this.balise}/${BALISES.length} checkpoints` })
         this.el.classList.remove('record')
-        this.el.innerHTML = `<small>Tour de piste</small><b>${format(temps)}</b><small>${this.meilleur ? `Meilleur : ${format(this.meilleur)}` : balises}</small>`
+        this.el.innerHTML = `<small>${t({ fr: 'Tour de piste', en: 'Track lap' })}</small><b>${format(temps)}</b><small>${this.meilleur ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` }) : balises}</small>`
         this.el.classList.add('visible')
     }
 
@@ -139,7 +140,7 @@ export class Piste
         majChrono(this.meilleur, temps, course.tourDePiste)
 
         const battu = temps < course.tourDePiste
-        this.el.innerHTML = `<small>${record ? 'Nouveau record' : 'Tour bouclé'}</small><b>${format(temps)}</b><small>${battu ? 'Tu bats mon temps' : `Mon temps : ${course.tourDePiste} s`}</small>`
+        this.el.innerHTML = `<small>${record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: 'Tour bouclé', en: 'Lap done' })}</small><b>${format(temps)}</b><small>${battu ? t({ fr: 'Tu bats mon temps', en: 'You beat my time' }) : t({ fr: `Mon temps : ${course.tourDePiste} s`, en: `My time: ${course.tourDePiste} s` })}</small>`
         this.el.classList.toggle('record', record)
         this.el.classList.add('visible')
         this.resultatJusqua = this.game.ticker.elapsed + 3

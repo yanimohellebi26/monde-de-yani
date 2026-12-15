@@ -1,4 +1,5 @@
 import { Game } from './Game.js'
+import { t } from '../yani/langue.js'
 
 export class Options
 {
@@ -26,7 +27,7 @@ export class Options
     {
         const element = this.element.querySelector('.js-quality-toggle')
         const text = element.querySelector('span')
-        text.textContent = this.game.quality.level === 0 ? 'Haute' : 'Basse'
+        text.textContent = this.game.quality.level === 0 ? t({ fr: 'Haute', en: 'High' }) : t({ fr: 'Basse', en: 'Low' })
 
         element.addEventListener('click', () =>
         {
@@ -35,7 +36,7 @@ export class Options
 
         this.game.quality.events.on('change', () =>
         {
-            text.textContent = this.game.quality.level === 0 ? 'Haute' : 'Basse'
+            text.textContent = this.game.quality.level === 0 ? t({ fr: 'Haute', en: 'High' }) : t({ fr: 'Basse', en: 'Low' })
         })
     }
 
@@ -73,7 +74,7 @@ export class Options
             text.textContent = 'WebGL'
 
             const tooltip = element.querySelector('.js-tooltip')
-            tooltip.innerHTML = /* html */`Ton navigateur <strong>ne gère pas</strong> WebGPU : le jeu tourne un peu moins vite`
+            tooltip.innerHTML = t({ fr: 'Ton navigateur <strong>ne gère pas</strong> WebGPU : le jeu tourne un peu moins vite', en: 'Your browser <strong>does not support</strong> WebGPU: the game runs a little slower' })
         }
     }
 
@@ -90,17 +91,17 @@ export class Options
                 element.classList.add('is-success')
                 element.classList.remove('is-danger')
                 
-                text.textContent = 'En ligne'
+                text.textContent = t({ fr: 'En ligne', en: 'Online' })
 
-                tooltip.innerHTML = /* html */`Connecté`
+                tooltip.innerHTML = t({ fr: 'Connecté', en: 'Connected' })
             }
             else
             {
                 element.classList.remove('is-success')
                 element.classList.add('is-danger')
-                text.textContent = 'Hors ligne'
+                text.textContent = t({ fr: 'Hors ligne', en: 'Offline' })
 
-                tooltip.innerHTML = /* html */`Pas de serveur`
+                tooltip.innerHTML = t({ fr: 'Pas de serveur', en: 'No server' })
             }
         }
 

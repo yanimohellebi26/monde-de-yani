@@ -2,7 +2,9 @@
 // Les clés gardées du moteur (honk, flips, météo…) sont déclenchées par son code ;
 // les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike) par sources/yani.
 
-export default
+import { anglais } from '../yani/langue.js'
+
+const donnees =
 [
     [
         'pieton',
@@ -171,3 +173,39 @@ export default
         1
     ],
 ]
+
+// en anglais : mêmes clés, dans le même ordre
+const EN =
+[
+    [ 'pieton', 'Feet on the ground', 'Get out of the car (<strong>F</strong> key).' ],
+    [ 'areas', 'The grand tour', 'Walk into all <strong>nine</strong> buildings.' ],
+    [ 'contenu', 'Curious', 'Open <strong>ten</strong> different displays in the buildings.' ],
+    [ 'patins', 'Eight wheels', 'Put on the skates (<strong>P</strong> key).' ],
+    [ 'nage', 'Pool length', 'Swim in the pool or in the sea.' ],
+    [ 'tourDePiste', 'Track lap', 'Run a full lap of the athletics track.' ],
+    [ 'peche', 'Project angler', 'Fish <strong>five</strong> different projects from the end of the pier.' ],
+    [ 'strike', 'Strike', 'Knock down all ten bowling pins in one go.' ],
+    [ 'tourDeCircuit', 'Racer', 'Drive a full lap of the circuit, through every checkpoint.' ],
+    [ 'sea', 'Diving', 'Go and see the fish, by car.' ],
+    [ 'upsideDown', 'Turtle', 'End up on your roof.' ],
+    [ 'frontFlip', 'Front flip', 'Do a front flip and land on all four wheels.' ],
+    [ 'backFlip', 'Back flip', 'Do a back flip and land on all four wheels.' ],
+    [ 'suspensions', 'Suspension', 'Make the car hop <strong>4</strong> times.' ],
+    [ 'honk', 'Beep beep', 'Honk <strong>10</strong> times.' ],
+    [ 'explosiveCrates', 'Demolition', 'Blow up all the explosive crates.' ],
+    [ 'goHigh', 'Altitude', 'Climb to <strong>15 metres</strong>.' ],
+    [ 'fullDay', 'A whole day', 'Stay for a full day.' ],
+    [ 'distanceDriven', 'First kilometre', 'Drive <strong>1 km</strong>.' ],
+    [ 'distanceDriven', 'Round the island', 'Drive <strong>10 km</strong>.' ],
+    [ 'cataclysm', 'Eye of the storm', 'Witness a tornado.' ],
+    [ 'weatherRain', 'In the rain', 'Witness a shower.' ],
+    [ 'weatherSnow', 'Snow', 'Witness a snowfall.' ],
+    [ 'lightning', 'Struck', 'Get hit by lightning.' ],
+    [ 'reset', 'Tidy up', 'Put everything back in place.' ],
+    [ 'konami', 'Up up down down…', 'You know the rest.' ],
+    [ 'debug', 'Under the hood', 'Open the debug panel.' ]
+]
+
+export default anglais
+    ? donnees.map((a, i) => (EN[i]?.[0] === a[0] ? [ a[0], EN[i][1], EN[i][2], ...a.slice(3) ] : a))
+    : donnees

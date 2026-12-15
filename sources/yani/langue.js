@@ -63,8 +63,15 @@ export function changerLangue(nouvelle)
  */
 export function traduirePage(racine = document)
 {
+    // boutons de langue (accueil du menu, carte d'aide) : <button data-langue="en">
+    for(const bouton of racine.querySelectorAll('[data-langue]'))
+    {
+        bouton.setAttribute('aria-pressed', String(bouton.dataset.langue === langue))
+        bouton.addEventListener('click', () => changerLangue(bouton.dataset.langue))
+    }
     if(!anglais)
         return
+    document.title = "Yani's World"
     for(const el of racine.querySelectorAll('[data-en]'))
         el.innerHTML = el.dataset.en
     for(const attribut of [ 'placeholder', 'aria-label', 'title' ])
@@ -73,4 +80,40 @@ export function traduirePage(racine = document)
         for(const el of racine.querySelectorAll(`[data-en-${attribut}]`))
             el.setAttribute(attribut, el.dataset[cle])
     }
+}
+
+/**
+ * Étiquettes courtes du contenu d'exemple (genres, statuts, machines, épreuves) : en anglais, on les
+ * traduit au vol. Les avis et les notes rédigés restent dans la langue où ils sont écrits.
+ */
+const MOTS = {
+    'Tout': 'All',
+    'Science-fiction': 'Science fiction', 'Roman': 'Novel', 'Drame': 'Drama', 'Rap FR': 'French rap', 'Classique': 'Classic',
+    'Électro': 'Electronic', 'Technique': 'Technical', 'Essai': 'Essay', 'Comédie': 'Comedy', 'Rap US': 'US rap',
+    'Psyché': 'Psychedelic', 'Musique du monde': 'World music', 'Musique de film': 'Film score',
+    'Développement perso': 'Self-help', 'Conte': 'Tale',
+    'fini': 'finished', 'en cours': 'ongoing', 'en pause': 'on hold', 'abandonné': 'dropped',
+    'Tractions lestées': 'Weighted pull-ups', 'Tirage vertical': 'Lat pulldown', 'Tapis de course': 'Treadmill',
+    'Soulevé de terre': 'Deadlift', 'Presse à cuisses': 'Leg press', 'Développé militaire haltères': 'Dumbbell shoulder press',
+    'Développé couché': 'Bench press', 'Ma salle': 'My gym',
+    'banc': 'bench', 'traction': 'pull-up', 'tapis': 'treadmill', 'souleve': 'deadlift', 'presse': 'press', 'poulie': 'cable', 'halteres': 'dumbbells',
+    'Plus longue sortie': 'Longest ride', '50 m nage libre': '50 m freestyle',
+    '2 sorties': '2 runs', '1 sortie': '1 ride', '1 séance': '1 session',
+    'Pieds bien ancrés, omoplates serrées.': 'Feet planted, shoulder blades squeezed.',
+    'Le kg affiché est le lest.': 'The weight shown is the added load.',
+    'Kg par haltère.': 'Kg per dumbbell.',
+    'Échauffement, 10 minutes.': 'Warm-up, 10 minutes.',
+    'Plutôt le soir, au bord de l\'eau.': 'Usually in the evening, by the water.',
+    'Vélo de route, le week-end.': 'Road bike, at weekends.',
+    'Crawl surtout.': 'Mostly front crawl.',
+    'Séance préférée : jambes, même si personne ne le croit': 'Favourite session: legs, even if nobody believes it',
+    'Repos entre les séries : 2 à 3 minutes sur les gros mouvements': 'Rest between sets: 2 to 3 minutes on the big lifts',
+    'Musique : voir le disquaire': 'Music: see the record shop',
+}
+
+export function mot(texte)
+{
+    if(!anglais || typeof texte !== 'string')
+        return texte
+    return MOTS[texte] ?? texte
 }

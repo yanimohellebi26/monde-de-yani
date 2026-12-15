@@ -25,7 +25,7 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 from lib import (LAYOUT, ROOT, box, ceinture, collider, colorize, cyl, empty, export, face_uv, frustum, gable, glow,  # noqa: E402
-                 image_plane, merge, polar, put, reset, sphere, texte, torus, tris, tube, write_palette)
+                 image_plane, langues, merge, polar, put, reset, sphere, texte, texte2, torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
 
 PI = math.pi
@@ -186,13 +186,15 @@ class Bat:
         return H + h
 
     def sign(self, txt, size, z, plaque="bleuNuit", lettres="or", pw=None, ph=None, y=None, mat=None, face="front", u=0.0):
+        """enseigne ; txt peut être (français, anglais)"""
         hd = self.d / 2
-        pw = pw or len(txt) * size * 0.72 + 0.6
+        fr, en = txt if isinstance(txt, tuple) else (txt, txt)
+        pw = pw or max(len(fr), len(en)) * size * 0.72 + 0.6
         ph = ph or size * 1.7
         parts = []
         if plaque:
             parts.append(box("enseigne", (pw, 0.14, ph), (0, -0.07, 0), plaque, bevel=0.03))
-        parts.append(texte("lettres", txt, size, (0, -0.16, 0), col=None if mat else lettres, mat=mat, depth=0.07))
+        parts += texte2("lettres", fr, en, size, (0, -0.16, 0), col=None if mat else lettres, mat=mat, depth=0.07)
         P, rz = self.face(face, u, z)
         P = (P[0], P[1] if y is None else y, P[2])
         put(parts, P, rz)
@@ -206,6 +208,7 @@ class Bat:
         root["largeur"], root["profondeur"], root["hauteur"] = self.w, self.d, self.H
         root["sol"], root["mur"] = F, T
         rot = Matrix.Rotation(-math.radians(self.angle), 4, "Z")
+        textes = langues([self.haut, self.bas])
         bas = merge(f"basPhysicalFixed__{self.id}", self.bas)
         for size, loc, rz in self.cols:
             collider(bas, size, loc, (0, 0, rz))
@@ -224,6 +227,11 @@ class Bat:
         root["plafond"] = round(plafond, 3)
         print(f"{self.id:8s} plafond {plafond:.2f} (H {self.H})")
         haut = merge(f"refHaut__{self.id}", self.haut)
+        # enseignes en deux langues : enfants du haut (elles disparaissent avec lui), le jeu garde la bonne
+        for k, o in enumerate(textes):
+            o.name = f"langue{o['langue']}{k}__{self.id}"
+            o.parent = haut
+            o.matrix_parent_inverse.identity()
         stats = (tris(bas), tris(haut))
         tops = [bas, haut] + self.images + self.dyn
         rb = min(self.w, self.d) / 2 - 0.5
@@ -290,7 +298,7 @@ def biblio():
         B.window("back", u, 2.6, 1.1, 1.5, cadre="pierre", arc=True)
     top = B.roof_flat("bleuPierre", "pierre", parapet=0.5)
     B.haut.extend(ceinture("corniche", w + 0.7, d + 0.7, 0.22, (0, 0, H - 0.05), "pierre", ep=0.75, bevel=0.04))
-    B.sign("BIBLIOTHÈQUE", 0.3, F + DH + 0.62, plaque="bleuNuit", lettres="or")
+    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.3, F + DH + 0.62, plaque="bleuNuit", lettres="or")
     wall_lamp(B, "front", -1.45, 2.65)
     wall_lamp(B, "front", 1.45, 2.65)
     # le livre géant ouvert sur le toit
@@ -375,7 +383,7 @@ def cine():
     mz = F + DH + 0.5
     B.haut.append(box("marquise", (4.6, 1.8, 0.5), (0, -hd - 0.75, mz), "saumon", bevel=0.05))
     B.haut.append(box("panneau", (4.2, 0.1, 0.42), (0, -hd - 1.68, mz + 0.05), "creme"))
-    B.haut.append(texte("programme", "CE SOIR", 0.26, (0, -hd - 1.76, mz + 0.05), col="nuit", depth=0.04))
+    B.haut += texte2("programme", "CE SOIR", "TONIGHT", 0.26, (0, -hd - 1.76, mz + 0.05), col="nuit", depth=0.04)
     for k in range(13):
         B.haut.append(sphere("ampoule", 0.06, (-2.2 + k * 0.366, -hd - 1.7, mz - 0.3), mat="emissiveWhiteRadialGradient", subdiv=1))
     # vitrines d'affiches dehors
@@ -428,7 +436,7 @@ def disques():
     for f in ("left", "right"):
         B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair", croisillon=False)
     top = B.roof_flat("saumon", "boisClair", parapet=0.3)
-    B.sign("DISQUES", 0.42, H - 0.35, plaque=None, lettres="nuit", y=-hd - 0.06)
+    B.sign(("DISQUES", "RECORDS"), 0.42, H - 0.35, plaque=None, lettres="nuit", y=-hd - 0.06)
     # platine géante sur le toit
     s = 6.0
     tt = M.platine(s, "boisClair")[0]
@@ -507,7 +515,7 @@ def musee():
                sphere("soleil", 0.25, (0.7, fy - 0.0, fz + 0.4), "jaune", subdiv=1, scale=(1, 0.2, 1)),
                sphere("colline", 1.0, (-0.6, fy - 0.0, fz - 0.95), "vert", subdiv=2, scale=(1.2, 0.08, 0.6)),
                sphere("colline", 0.9, (0.8, fy + 0.01, fz - 1.0), "vertFonce", subdiv=2, scale=(1.1, 0.08, 0.55))]
-    B.sign("MUSÉE", 0.4, H + 0.27, plaque=None, lettres="ardoise", y=-hd - 2.67)
+    B.sign(("MUSÉE", "MUSEUM"), 0.4, H + 0.27, plaque=None, lettres="ardoise", y=-hd - 2.67)
     # statues dehors
     for sx in (-1, 1):
         B.bas += [box("piedestal", (0.7, 0.7, 1.1), (sx * 5.9, -hd - 3.1, 0.55), "pierre", bevel=0.03),
@@ -753,7 +761,7 @@ def bureau():
         o = box("solaire", (1.4, 0.9, 0.06), (-hw * 0.32 - 1.6 + k * 1.6, 0.6, top + 2.45), "bleuNuit", rot=(0.4, 0, 0))
         B.haut.append(o)
         B.haut.append(box("pied", (0.08, 0.08, 0.35), (-hw * 0.32 - 1.6 + k * 1.6, 0.8, top + 2.3), "metal"))
-    B.sign("BUREAU", 0.36, H - 0.3, plaque="ardoise", lettres="menthe", y=-hd - 0.05, u=2.8)
+    B.sign(("BUREAU", "OFFICE"), 0.36, H - 0.3, plaque="ardoise", lettres="menthe", y=-hd - 0.05, u=2.8)
     # écran de statut géant dehors
     sx_, sy_ = -hw + 0.4, -hd - 2.0
     B.bas += [box("pied", (0.3, 0.3, 2.5), (sx_, sy_ + 0.3, 1.25), "ardoise"),

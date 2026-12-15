@@ -1,5 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game/Game.js'
+import { t } from './langue.js'
 
 /**
  * Le bowling en plein air, dans l'herbe du circuit (blender/decor.py, zone « bowling »).
@@ -108,8 +109,8 @@ export class Bowling
     {
         const n = this.quilles.filter((o) => this.tombee(o)).length
         this.etat = 'fini'
-        const titre = n === 10 ? 'Strike' : n === 0 ? 'Raté' : `${n} quille${n > 1 ? 's' : ''}`
-        const bas = n === 10 ? 'Les dix d\'un coup' : 'E au panneau pour relever'
+        const titre = n === 10 ? 'Strike' : n === 0 ? t({ fr: 'Raté', en: 'Missed' }) : t({ fr: `${n} quille${n > 1 ? 's' : ''}`, en: `${n} pin${n > 1 ? 's' : ''}` })
+        const bas = n === 10 ? t({ fr: 'Les dix d\'un coup', en: 'All ten in one go' }) : t({ fr: 'E au panneau pour relever', en: 'E at the sign to reset' })
         this.el.innerHTML = `<small>Bowling</small><b>${titre}</b><small>${bas}</small>`
         this.el.classList.toggle('record', n === 10)
         this.el.classList.add('visible')

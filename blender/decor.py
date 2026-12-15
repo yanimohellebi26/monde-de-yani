@@ -21,8 +21,8 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (ROOT, box, collider, colorize, cyl, empty, export, glow, image_plane, merge,  # noqa: E402
-                 new_object, place, polar, put, reset, sphere, texte, torus, tris, tube)
+from lib import (ROOT, box, collider, colorize, cyl, empty, export, glow, image_plane, langues, merge,  # noqa: E402
+                 new_object, place, polar, put, reset, sphere, texte, texte2, torus, tris, tube)
 
 import json  # noqa: E402
 
@@ -50,6 +50,9 @@ class Zone:
     def build(self, rayon_vue, rayon_zone=None):
         root = empty(self.nom, (self.gx, -self.gz, 0))
         tops = []
+        for k, o in enumerate(langues([self.dur, self.deco, self.plat])):
+            o.name = f"langue{o['langue']}{k}__{self.nom}"
+            tops.append(o)
         if self.dur:
             dur = merge(f"{self.nom}PhysicalFixed__{self.nom}", self.dur)
             for size, loc, rz in self.cols:
@@ -238,10 +241,9 @@ def portail():
     # bandeau sombre et lettres lumineuses : lisibles de jour comme de nuit
     Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.46), (0, -0.37, h + 0.55), "ardoise", bevel=0.03))
     # texte des deux côtés (la caméra regarde vers le nord, mais on passe dans les deux sens)
-    Z.dur.append(texte("nom", "LE MONDE DE YANI", 0.34, (0, -0.44, h + 0.41), mat="emissiveWhiteRadialGradient", depth=0.05))
+    Z.dur += texte2("nom", "LE MONDE DE YANI", "YANI'S WORLD", 0.34, (0, -0.44, h + 0.41), mat="emissiveWhiteRadialGradient", depth=0.05)
     Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.46), (0, 0.37, h + 0.55), "ardoise", bevel=0.03))
-    t = texte("nomNord", "LE MONDE DE YANI", 0.34, (0, 0.44, h + 0.41), rot=(math.pi / 2, 0, math.pi), mat="emissiveWhiteRadialGradient", depth=0.05)
-    Z.dur.append(t)
+    Z.dur += texte2("nomNord", "LE MONDE DE YANI", "YANI'S WORLD", 0.34, (0, 0.44, h + 0.41), rot=(math.pi / 2, 0, math.pi), mat="emissiveWhiteRadialGradient", depth=0.05)
     # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
     Z.dur.append(etoile("etoile", 0.55, 0.23, 0.16, (0, 0, h + 1.25), "emissiveOrangeRadialGradient"))
     Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
@@ -300,15 +302,15 @@ def sport():
                   box("pied", (0.5, 0.5, 0.2), (xa, y, 0.1), "gris")]
         Z.solide((0.32, 0.32, ha), (xa, y, ha / 2))
     Z.dur.append(box("traverse", (0.32, R1 - R0 + 1.3, 0.75), (xa, t["r"], ha + 0.2), "bleuNuit", bevel=0.04))
-    Z.dur.append(texte("ARRIVEE", "ARRIVÉE", 0.42, (xa + 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, math.pi / 2), col="jaune", depth=0.03))
-    Z.dur.append(texte("ARRIVEE2", "ARRIVÉE", 0.42, (xa - 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, -math.pi / 2), col="jaune", depth=0.03))
+    Z.dur += texte2("ARRIVEE", "ARRIVÉE", "FINISH", 0.42, (xa + 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, math.pi / 2), col="jaune", depth=0.03)
+    Z.dur += texte2("ARRIVEE2", "ARRIVÉE", "FINISH", 0.42, (xa - 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, -math.pi / 2), col="jaune", depth=0.03)
     # tableau d'affichage derrière la tribune est, tourné vers le sud (vers la caméra)
     sx, sy = 6.7, R1 + 3.9
     for dx in (-1.5, 1.5):
         Z.dur.append(box("mat", (0.22, 0.22, 3.2), (sx + dx, sy + 0.1, 1.6), "gris"))
         Z.solide((0.26, 0.26, 3.2), (sx + dx, sy + 0.1, 1.6))
     Z.dur.append(box("cadre", (3.4, 0.25, 1.55), (sx, sy + 0.1, 3.6), "bleuNuit", bevel=0.05))
-    Z.dur.append(texte("CHRONO", "CHRONO", 0.28, (sx, sy - 0.04, 4.55), col="jaune", depth=0.04))
+    Z.dur += texte2("CHRONO", "CHRONO", "TIMER", 0.28, (sx, sy - 0.04, 4.55), col="jaune", depth=0.04)
     Z.dur.append(box("fronton", (1.9, 0.2, 0.45), (sx, sy + 0.1, 4.6), "bleuNuit", bevel=0.04))
     Z.images.append(put_image("imageChrono__sport", 3.1, 1.25, (sx, sy - 0.04, 3.6), 0.0))
     # tribunes au nord, de part et d'autre du chemin d'accès
@@ -376,7 +378,7 @@ def sport():
     Z.dur += [box("panneau", (0.1, 1.6, 1.0), (-hw - 1.6, 0, 1.4), "bleuNuit", bevel=0.03),
               cyl("poteauP", 0.05, 1.0, (-hw - 1.6, -0.6, 0.5), "metal", verts=6),
               cyl("poteauP", 0.05, 1.0, (-hw - 1.6, 0.6, 0.5), "metal", verts=6),
-              texte("PISCINE", "PISCINE", 0.3, (-hw - 1.54, 0, 1.55), rot=(math.pi / 2, 0, math.pi / 2), col="blanc", depth=0.02),
+              *texte2("PISCINE", "PISCINE", "POOL", 0.3, (-hw - 1.54, 0, 1.55), rot=(math.pi / 2, 0, math.pi / 2), col="blanc", depth=0.02),
               texte("bassin", f"{int(pw)} m", 0.2, (-hw - 1.54, 0, 1.15), rot=(math.pi / 2, 0, math.pi / 2), col="ciel", depth=0.02)]
     Z.solide((0.2, 1.6, 1.9), (-hw - 1.6, 0, 0.95))
     # range-vélos près de l'entrée nord

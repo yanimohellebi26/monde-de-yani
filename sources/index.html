@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Le monde de Yani</title>
+    <title data-en="Yani&#x27;s World">Le monde de Yani</title>
 
     <meta name="description" content="Une île à explorer en voiture, à pied ou en patins : mes livres, mes films, ma musique, mes dessins et mes records.">
     <meta property="og:type" content="website">
@@ -41,18 +41,18 @@
         <div class="js-touch-buttons touch-buttons">
             <div class="js-overlay overlay"></div>
             <div class="list">
-                <button data-name="interact" class="js-button interact">Interagir</button>
-                <button data-name="unstuck" class="js-button unstuck">Débloquer</button>
-                <button data-name="voiture" class="js-button voiture">Descendre</button>
-                <button data-name="previous" class="js-button previous" aria-label="Précédent"></button>
-                <button data-name="next" class="js-button next" aria-label="Suivant"></button>
-                <button data-name="open" class="js-button open" aria-label="Ouvrir"></button>
-                <button data-name="close" class="js-button close" aria-label="Fermer"></button>
+                <button data-name="interact" class="js-button interact" data-en="Interact">Interagir</button>
+                <button data-name="unstuck" class="js-button unstuck" data-en="Unstuck">Débloquer</button>
+                <button data-name="voiture" class="js-button voiture" data-en="Get out">Descendre</button>
+                <button data-name="previous" class="js-button previous" aria-label="Précédent" data-en-aria-label="Previous"></button>
+                <button data-name="next" class="js-button next" aria-label="Suivant" data-en-aria-label="Next"></button>
+                <button data-name="open" class="js-button open" aria-label="Ouvrir" data-en-aria-label="Open"></button>
+                <button data-name="close" class="js-button close" aria-label="Fermer" data-en-aria-label="Close"></button>
             </div>
         </div>
 
         <!-- Menu trigger -->
-        <button class="js-menu-trigger menu-trigger" aria-label="Menu">
+        <button class="js-menu-trigger menu-trigger" aria-label="Menu" data-en-aria-label="Menu">
             <div class="button-inner">
                 <div class="icon-container">
                     <div class="icon">
@@ -65,7 +65,7 @@
         </button>
 
         <!-- Map trigger -->
-        <button class="js-map-trigger map-trigger" aria-label="Carte de l'île">
+        <button class="js-map-trigger map-trigger" aria-label="Carte de l'île" data-en-aria-label="Island map">
             <div class="button-inner">
                 <div class="icon-container">
                     <img class="map-icon" src="ui/map.svg" loading="lazy">
@@ -78,7 +78,7 @@
 
             <div class="inner">
 
-                <button class="js-close close" aria-label="Fermer">
+                <button class="js-close close" aria-label="Fermer" data-en-aria-label="Close">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
@@ -172,18 +172,20 @@
                         <!-- Intro -->
                         <div class="js-content content home-content">
                             <div class="content-inner">
-                                <div class="title">Le monde de Yani</div>
-                                <p class="text">Une île, neuf bâtiments : mes livres, mes films, ma musique, mes dessins, mes records à la salle et le reste.</p>
-                                <p class="text yani-clavier">Prends la voiture et fais le tour. Devant un bâtiment, descends avec <strong>F</strong> et entre à pied ; <strong>P</strong> te met en patins. Dedans, approche-toi d'un présentoir et appuie sur <strong>E</strong>.</p>
-                                <p class="text yani-tactile">Prends la voiture et fais le tour en glissant un doigt. Devant un bâtiment, touche <strong>Descendre</strong> et entre à pied. Dedans, approche-toi d'un présentoir et touche <strong>Interagir</strong>.</p>
-                                <p class="text">Mon portfolio pro est sur <a href="https://www.yanimohellebi.tech" target="_blank" rel="noopener">yanimohellebi.tech</a>.</p>
+                                <div class="title" data-en="Yani&#x27;s World">Le monde de Yani</div>
+                                <p class="text" data-en="One island, nine buildings: my books, films, music, drawings, gym records and the rest.">Une île, neuf bâtiments : mes livres, mes films, ma musique, mes dessins, mes records à la salle et le reste.</p>
+                                <p class="text yani-clavier" data-en="Take the car and drive around. In front of a building, get out with &lt;strong&gt;F&lt;/strong&gt; and walk in; &lt;strong&gt;P&lt;/strong&gt; puts you on skates. Inside, walk up to a display and press &lt;strong&gt;E&lt;/strong&gt;.">Prends la voiture et fais le tour. Devant un bâtiment, descends avec <strong>F</strong> et entre à pied ; <strong>P</strong> te met en patins. Dedans, approche-toi d'un présentoir et appuie sur <strong>E</strong>.</p>
+                                <p class="text yani-tactile" data-en="Take the car and drive around by sliding a finger. In front of a building, tap &lt;strong&gt;Get out&lt;/strong&gt; and walk in. Inside, walk up to a display and tap &lt;strong&gt;Interact&lt;/strong&gt;.">Prends la voiture et fais le tour en glissant un doigt. Devant un bâtiment, touche <strong>Descendre</strong> et entre à pied. Dedans, approche-toi d'un présentoir et touche <strong>Interagir</strong>.</p>
+                                <p class="text" data-en="My CV is on the big billboard by the fountain. My projects are in the pond: you fish them from the end of the pier.">Mon CV est sur le grand panneau près de la fontaine. Mes projets, eux, sont dans l'étang : on les pêche au bout du ponton.</p>
+                                <p class="text" data-en="My professional portfolio is at &lt;a href=&quot;https://www.yanimohellebi.tech&quot; target=&quot;_blank&quot; rel=&quot;noopener&quot;&gt;yanimohellebi.tech&lt;/a&gt;.">Mon portfolio pro est sur <a href="https://www.yanimohellebi.tech" target="_blank" rel="noopener">yanimohellebi.tech</a>.</p>
+                                <p class="text yani-langues"><button type="button" data-langue="fr" lang="fr">Français</button><button type="button" data-langue="en" lang="en">English</button></p>
                             </div>
                         </div>
 
                         <!-- Options -->
                         <div class="js-content content options-content">
                             <div class="content-inner">
-                                <div class="title">Réglages</div>
+                                <div class="title" data-en="Settings">Réglages</div>
                                 <table class="options">
                                     <tbody>
                                         <tr>
@@ -192,7 +194,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-audio-toggle audio-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Coupe ou remet le son</div>
+                                                    <div class="tooltip" data-en="Mute or unmute the sound">Coupe ou remet le son</div>
                                                     <img class="icon icon-audio audio-on" src="ui/audio/audioOn.svg" loading="lazy">
                                                     <img class="icon icon-audio audio-off" src="ui/audio/audioOff.svg" loading="lazy">
                                                 </button>
@@ -204,7 +206,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Active ou coupe certains effets</div>
+                                                    <div class="tooltip" data-en="Turn some effects on or off">Active ou coupe certains effets</div>
                                                     <span>Low</span>
                                                 </button>
                                             </td>
@@ -215,7 +217,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-respawn button is-small has-tooltip">
-                                                    <div class="tooltip">Te ramène au point de départ le plus proche</div>
+                                                    <div class="tooltip" data-en="Takes you back to the nearest starting point">Te ramène au point de départ le plus proche</div>
                                                     Revenir
                                                 </button>
                                             </td>
@@ -226,7 +228,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-reset button is-small has-tooltip">
-                                                    <div class="tooltip">Remet chaque objet à sa place</div>
+                                                    <div class="tooltip" data-en="Puts every object back where it was">Remet chaque objet à sa place</div>
                                                     Remettre
                                                 </button>
                                             </td>
@@ -237,7 +239,7 @@
                                             </td>
                                             <td>
                                                 <button class="js-renderer button is-small is-disabled is-success has-tooltip">
-                                                    <div class="js-tooltip tooltip">Le plus rapide</div>
+                                                    <div class="js-tooltip tooltip" data-en="The fastest">Le plus rapide</div>
                                                     <span>WebGPU</span>
                                                 </button>
                                             </td>
@@ -268,21 +270,21 @@
                                             <span class="icon-container">
                                                 <span class="icon icon-mouse-keyboard"></span>
                                             </span>
-                                            <span class="label">Clavier souris</span>
+                                            <span class="label" data-en="Keyboard and mouse">Clavier souris</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="touch">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-touch"></span>
                                             </span>
-                                            <span class="label">Mobile tablette</span>
+                                            <span class="label" data-en="Phone and tablet">Mobile tablette</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="gamepad">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-gamepad"></span>
                                             </span>
-                                            <span class="label">Manette</span>
+                                            <span class="label" data-en="Gamepad">Manette</span>
                                         </button>
                                     </div>
                                     <div class="js-tabs-content text text-small tabs-content">
@@ -293,56 +295,56 @@
                                                 <table>
                                                     <tbody>
                 <tr>
-                    <td><span class="key">ZQSD</span> ou <span class="key">FLÈCHES</span></td>
-                    <td>Avancer, tourner</td>
+                    <td data-en="&lt;span class=&quot;key&quot;&gt;WASD&lt;/span&gt; or &lt;span class=&quot;key&quot;&gt;ARROWS&lt;/span&gt;"><span class="key">ZQSD</span> ou <span class="key">FLÈCHES</span></td>
+                    <td data-en="Drive, steer">Avancer, tourner</td>
                 </tr>
                 <tr>
                     <td><span class="key">MAJ</span></td>
-                    <td>Turbo, courir</td>
+                    <td data-en="Boost, run">Turbo, courir</td>
                 </tr>
                 <tr>
-                    <td><span class="key">CTRL GAUCHE</span> ou <span class="key">B</span></td>
-                    <td>Freiner</td>
+                    <td data-en="&lt;span class=&quot;key&quot;&gt;LEFT CTRL&lt;/span&gt; or &lt;span class=&quot;key&quot;&gt;B&lt;/span&gt;"><span class="key">CTRL GAUCHE</span> ou <span class="key">B</span></td>
+                    <td data-en="Brake">Freiner</td>
                 </tr>
                 <tr>
-                    <td><span class="key">ESPACE</span></td>
-                    <td>Sauter</td>
+                    <td><span class="key" data-en="SPACE">ESPACE</span></td>
+                    <td data-en="Jump">Sauter</td>
                 </tr>
                 <tr>
                     <td><span class="key">F</span></td>
-                    <td>Descendre de la voiture, y remonter</td>
+                    <td data-en="Get out of the car, get back in">Descendre de la voiture, y remonter</td>
                 </tr>
                 <tr>
                     <td><span class="key">P</span></td>
-                    <td>Mettre ou enlever les patins</td>
+                    <td data-en="Put the skates on or off">Mettre ou enlever les patins</td>
                 </tr>
                 <tr>
-                    <td><span class="key">E</span> ou <span class="key">ENTRÉE</span></td>
-                    <td>Interagir</td>
+                    <td data-en="&lt;span class=&quot;key&quot;&gt;E&lt;/span&gt; or &lt;span class=&quot;key&quot;&gt;ENTER&lt;/span&gt;"><span class="key">E</span> ou <span class="key">ENTRÉE</span></td>
+                    <td data-en="Interact">Interagir</td>
                 </tr>
                 <tr>
                     <td><span class="key">M</span></td>
-                    <td>Carte</td>
+                    <td data-en="Map">Carte</td>
                 </tr>
                 <tr>
                     <td><span class="key">L</span></td>
-                    <td>Couper le son</td>
+                    <td data-en="Mute">Couper le son</td>
                 </tr>
                 <tr>
                     <td><span class="key">R</span></td>
-                    <td>Revenir au point de départ</td>
+                    <td data-en="Back to the starting point">Revenir au point de départ</td>
                 </tr>
                 <tr>
-                    <td><span class="key">PAVÉ NUM.</span></td>
-                    <td>Vérins de la voiture</td>
+                    <td><span class="key" data-en="NUMPAD">PAVÉ NUM.</span></td>
+                    <td data-en="Car suspension">Vérins de la voiture</td>
                 </tr>
                 <tr>
-                    <td><span class="key">CLIC GAUCHE (GLISSER)</span></td>
-                    <td>Tourner la caméra</td>
+                    <td><span class="key" data-en="LEFT CLICK (DRAG)">CLIC GAUCHE (GLISSER)</span></td>
+                    <td data-en="Rotate the camera">Tourner la caméra</td>
                 </tr>
                 <tr>
                     <td><span class="key">H</span></td>
-                    <td>Klaxon</td>
+                    <td data-en="Horn">Klaxon</td>
                 </tr>
             </tbody>
                                                 </table>
@@ -355,16 +357,16 @@
                                                 <table>
                                                     <tbody>
                 <tr>
-                    <td><span class="key">Un doigt</span></td>
-                    <td>Conduire</td>
+                    <td><span class="key" data-en="One finger">Un doigt</span></td>
+                    <td data-en="Drive">Conduire</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Deux doigts</span></td>
-                    <td>Caméra, zoom</td>
+                    <td><span class="key" data-en="Two fingers">Deux doigts</span></td>
+                    <td data-en="Camera, zoom">Caméra, zoom</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Toucher la voiture</span></td>
-                    <td>Sauter</td>
+                    <td><span class="key" data-en="Tap the car">Toucher la voiture</span></td>
+                    <td data-en="Jump">Sauter</td>
                 </tr>
             </tbody>
                                                 </table>
@@ -382,69 +384,69 @@
                         <span class="is-gamepad-button is-xbox key">B</span>
                         <span class="is-gamepad-button is-playstation is-icon circle"></span>
                     </td>
-                    <td>Turbo, courir</td>
+                    <td data-en="Boost, run">Turbo, courir</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">Y</span>
                         <span class="is-gamepad-button is-playstation is-icon triangle"></span>
                     </td>
-                    <td>Sauter</td>
+                    <td data-en="Jump">Sauter</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">X</span>
                         <span class="is-gamepad-button is-playstation is-icon square"></span>
                     </td>
-                    <td>Freiner</td>
+                    <td data-en="Brake">Freiner</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">A</span>
                         <span class="is-gamepad-button is-playstation is-icon cross"></span>
                     </td>
-                    <td>Interagir, fermer</td>
+                    <td data-en="Interact, close">Interagir, fermer</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">RT</span>
                         <span class="is-gamepad-button is-playstation key">R2</span>
                     </td>
-                    <td>Accélérer</td>
+                    <td data-en="Accelerate">Accélérer</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">LT</span>
                         <span class="is-gamepad-button is-playstation key">L2</span>
                     </td>
-                    <td>Reculer</td>
+                    <td data-en="Reverse">Reculer</td>
                 </tr>
                 <tr>
                     <td>
                         <span class="is-gamepad-button is-xbox key">LB / RB</span>
                         <span class="is-gamepad-button is-playstation key">L1 / R1</span>
                     </td>
-                    <td>Vérins</td>
+                    <td data-en="Suspension">Vérins</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Stick gauche</span></td>
-                    <td>Diriger</td>
+                    <td><span class="key" data-en="Left stick">Stick gauche</span></td>
+                    <td data-en="Steer">Diriger</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Stick gauche (clic)</span></td>
-                    <td>Klaxon ; à pied, les patins</td>
+                    <td><span class="key" data-en="Left stick (click)">Stick gauche (clic)</span></td>
+                    <td data-en="Horn; on foot, skates">Klaxon ; à pied, les patins</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Stick droit</span></td>
-                    <td>Tourner la caméra</td>
+                    <td><span class="key" data-en="Right stick">Stick droit</span></td>
+                    <td data-en="Rotate the camera">Tourner la caméra</td>
                 </tr>
                 <tr>
-                    <td><span class="key">Stick droit (clic)</span></td>
-                    <td>Descendre de la voiture, y remonter</td>
+                    <td><span class="key" data-en="Right stick (click)">Stick droit (clic)</span></td>
+                    <td data-en="Get out of the car, get back in">Descendre de la voiture, y remonter</td>
                 </tr>
                 <tr>
                     <td><span class="key">Select</span></td>
-                    <td>Revenir au point de départ</td>
+                    <td data-en="Back to the starting point">Revenir au point de départ</td>
                 </tr>
                 <tr>
                     <td><span class="key">Start</span></td>
@@ -462,58 +464,58 @@
                         <!-- Achievements -->
                         <div class="js-content content achievements-content">
                             <div class="content-inner">
-                                <div class="title">Succès</div>
+                                <div class="title" data-en="Achievements">Succès</div>
                                 <div class="js-global-progress global-progress">
                                     <span class="ratio"><span class="js-current current"></span> / <span class="js-total total"></span></span>
                                     <span class="js-time time">2h 30min 15s</span>
                                 </div>
                                 <div class="rewards-container">
-                                    <div class="title">Peintures</div>
+                                    <div class="title" data-en="Paint jobs">Peintures</div>
                                     <div class="rewards">
                                         <button class="js-reward reward has-tooltip" data-name="bleu" data-default>
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/bleu.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="red">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/red.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="orange">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/orange.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="white">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/white.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="black">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/black.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="flames">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/flames.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="abyssal">
-                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <div class="js-tooltip tooltip" data-en="Unlocked at &lt;strong&gt;&lt;/strong&gt;">Débloquée à <strong></strong></div>
                                             <img class="picture" src="yani/peintures/abyssal.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
@@ -525,7 +527,7 @@
 
                                 <div class="horizontal-group">
                                 
-                                    <button class="js-button-reset button button-reset">
+                                    <button class="js-button-reset button button-reset" data-en="Reset">
                                         Remettre à zéro
                                     </button>
                                     
@@ -640,25 +642,25 @@
                         <!-- Behind the scene -->
                         <div class="js-content content behindTheScene-content">
                             <div class="content-inner">
-                                <div class="title">Coulisses</div>
-                                <p class="text">
+                                <div class="title" data-en="Behind the scenes">Coulisses</div>
+                                <p class="text" data-en="The game engine comes from &lt;strong&gt;Bruno Simon&lt;/strong&gt;&#x27;s portfolio, released under the &lt;a href=&quot;https://choosealicense.com/licenses/mit/&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;MIT licence&lt;/a&gt;: &lt;a href=&quot;https://github.com/brunosimon/folio-2025&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;folio-2025&lt;/a&gt;. I kept its physics, water, weather, grass, trees and a few objects (benches, street lamps, bricks, crates).">
                                     Le moteur du jeu vient du portfolio de <strong>Bruno Simon</strong>, publié sous <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer">licence MIT</a> : <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>. J'en ai gardé la physique, l'eau, la météo, l'herbe, les arbres et quelques objets (bancs, lampadaires, briques, caisses).
                                 </p>
-                                <h2 class="title">Ce que j'ai fait</h2>
-                                <p class="text">
-                                    L'île, les neuf bâtiments et leurs intérieurs, la fontaine, la piste et la piscine, la voiture et le personnage sont modélisés dans Blender par script. La marche, le saut, les patins, la nage, le chrono du tour de piste et les panneaux de contenu sont ajoutés au moteur.
+                                <h2 class="title" data-en="What I made">Ce que j'ai fait</h2>
+                                <p class="text" data-en="The island, the nine buildings and their interiors, the fountain, the track and the pool, the pier, the car and the character are modelled in Blender with scripts. Walking, jumping, skating, swimming, fishing, the lap timer and the content panels are my additions to the engine.">
+                                    L'île, les neuf bâtiments et leurs intérieurs, la fontaine, la piste et la piscine, le ponton, la voiture et le personnage sont modélisés dans Blender par script. La marche, le saut, les patins, la nage, la pêche, le chrono du tour de piste et les panneaux de contenu sont ajoutés au moteur.
                                 </p>
-                                <h2 class="title">Musique</h2>
-                                <p class="text">
+                                <h2 class="title" data-en="Music">Musique</h2>
+                                <p class="text" data-en="The three tracks are by &lt;a href=&quot;https://linktr.ee/Kounine&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;Kounine&lt;/a&gt;, written for folio-2025 and released under a &lt;a href=&quot;https://choosealicense.com/licenses/cc0-1.0/&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;CC0 licence&lt;/a&gt;.">
                                     Les trois morceaux sont de <a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Kounine</a>, composés pour folio-2025 et publiés sous <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">licence CC0</a>.
                                 </p>
-                                <h2 class="title">Outils</h2>
+                                <h2 class="title" data-en="Tools">Outils</h2>
                                 <ul class="text">
-                                    <li>Rendu : <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a></li>
-                                    <li>Physique : <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
-                                    <li>Son : <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
-                                    <li>Modèles : <a href="https://www.blender.org" target="_blank" rel="noreferrer">Blender</a></li>
-                                    <li>Polices : Bricolage Grotesque, Fraunces, Bebas Neue, Caveat, Press Start 2P, Special Elite, Nunito, Amatic SC (Google Fonts)</li>
+                                    <li data-en="Rendering: &lt;a href=&quot;https://threejs.org&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;Three.js&lt;/a&gt;">Rendu : <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a></li>
+                                    <li data-en="Physics: &lt;a href=&quot;https://rapier.rs&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;Rapier&lt;/a&gt;">Physique : <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
+                                    <li data-en="Sound: &lt;a href=&quot;https://howlerjs.com&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;Howler.js&lt;/a&gt;">Son : <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
+                                    <li data-en="Models: &lt;a href=&quot;https://www.blender.org&quot; target=&quot;_blank&quot; rel=&quot;noreferrer&quot;&gt;Blender&lt;/a&gt;">Modèles : <a href="https://www.blender.org" target="_blank" rel="noreferrer">Blender</a></li>
+                                    <li data-en="Fonts: Bricolage Grotesque, Fraunces, Bebas Neue, Caveat, Press Start 2P, Special Elite, Nunito, Amatic SC (Google Fonts)">Polices : Bricolage Grotesque, Fraunces, Bebas Neue, Caveat, Press Start 2P, Special Elite, Nunito, Amatic SC (Google Fonts)</li>
                                 </ul>
                                 <p class="text text-faded text-align-right">
                                     Yani
@@ -681,7 +683,7 @@
             <div class="js-modal modal circuit-end" data-name="circuit-end">
                 <div class="container">
                     <div class="content">
-                        <button class="js-close close" aria-label="Fermer">
+                        <button class="js-close close" aria-label="Fermer" data-en-aria-label="Close">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
                             <span class="icon is-xbox">A</span>
                         </button>
@@ -754,7 +756,7 @@
             <!-- Map -->
             <div class="js-modal modal map" data-name="map">
 
-                <button class="js-close close" aria-label="Fermer">
+                <button class="js-close close" aria-label="Fermer" data-en-aria-label="Close">
                     <div class="button-inner">
                         <div class="icon-container">
                             <img class="icon is-default" src="ui/close.svg" loading="lazy">
