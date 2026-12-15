@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (LAYOUT, ROOT, box, collider, colorize, cyl, empty, export, face_uv, frustum, gable, glow,  # noqa: E402
+from lib import (LAYOUT, ROOT, box, ceinture, collider, colorize, cyl, empty, export, face_uv, frustum, gable, glow,  # noqa: E402
                  image_plane, merge, polar, put, reset, sphere, texte, torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
 
@@ -40,7 +40,7 @@ class Bat:
     def __init__(self, bid, H):
         spec = next(b for b in LAYOUT["buildings"] if b["id"] == bid)
         self.id, self.w, self.d, self.H = bid, spec["w"], spec["d"], H
-        self.angle, self.r = spec["angle"], spec["r"]
+        self.angle, self.x, self.z = spec["angle"], spec["x"], spec["z"]
         self.bas, self.haut, self.cols = [], [], []
         self.dyn, self.images, self.points = [], [], []
         self.n = 0
@@ -195,12 +195,29 @@ class Bat:
 
     # ---------- export
     def build(self):
-        gx, gz = polar(self.angle, self.r)
+        gx, gz = self.x, self.z
         root = empty(self.id, (gx, -gz, 0))
+        # dimensions lues par le jeu (caméra d'intérieur) : extras glTF -> userData
+        root["largeur"], root["profondeur"], root["hauteur"] = self.w, self.d, self.H
+        root["sol"], root["mur"] = F, T
         rot = Matrix.Rotation(-math.radians(self.angle), 4, "Z")
         bas = merge(f"basPhysicalFixed__{self.id}", self.bas)
         for size, loc, rz in self.cols:
             collider(bas, size, loc, (0, 0, rz))
+        # plafond réel : le bas de la plus basse pièce du haut qui couvre le milieu de la salle
+        # (un rayon vertical tiré depuis quelques points de la salle)
+        plafond = self.H
+        bpy.context.view_layer.update()
+        for o in self.haut:
+            inv = o.matrix_world.inverted()
+            for sx, sy in ((0.3, 0.2), (-1.5, 1.1), (1.2, -1.4)):
+                depart = inv @ Vector((sx, sy, CUT))
+                haut_ = inv @ Vector((sx, sy, CUT + 1)) - depart
+                ok, loc, _, _ = o.ray_cast(depart, haut_.normalized())
+                if ok:
+                    plafond = min(plafond, (o.matrix_world @ loc).z)
+        root["plafond"] = round(plafond, 3)
+        print(f"{self.id:8s} plafond {plafond:.2f} (H {self.H})")
         haut = merge(f"refHaut__{self.id}", self.haut)
         stats = (tris(bas), tris(haut))
         tops = [bas, haut] + self.images + self.dyn
@@ -267,7 +284,7 @@ def biblio():
     for u in (-4, 0, 4):
         B.window("back", u, 2.6, 1.1, 1.5, cadre="pierre", arc=True)
     top = B.roof_flat("bleuPierre", "pierre", parapet=0.5)
-    B.haut.append(box("corniche", (w + 0.7, d + 0.7, 0.22), (0, 0, H - 0.05), "pierre", bevel=0.04))
+    B.haut.extend(ceinture("corniche", w + 0.7, d + 0.7, 0.22, (0, 0, H - 0.05), "pierre", ep=0.75, bevel=0.04))
     B.sign("BIBLIOTHÈQUE", 0.3, F + DH + 0.62, plaque="bleuNuit", lettres="or")
     wall_lamp(B, "front", -1.45, 2.65)
     wall_lamp(B, "front", 1.45, 2.65)
@@ -329,7 +346,7 @@ def cine():
     hw, hd = w / 2, d / 2
     B.shell("creme", "bleuNuit", socle="saumon", porte="rouge", plinthe="saumon", mur_haut="creme")
     for z in (H - 0.5, H - 0.9):
-        B.haut.append(box("bandeau", (w + 0.12, d + 0.12, 0.14), (0, 0, z), "saumon"))
+        B.haut.extend(ceinture("bandeau", w + 0.12, d + 0.12, 0.14, (0, 0, z), "saumon"))
     for sx in (-1, 1):
         B.split("pilastre", (0.5, 0.4, H - F), (sx * (hw - 0.2), -hd - 0.05, (F + H) / 2), "saumon")
         B.split("pilastre", (0.4, 0.4, H - F), (sx * 1.6, -hd - 0.05, (F + H) / 2), "brique")
@@ -392,7 +409,7 @@ def disques():
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
     B.shell("turquoise", "creme", socle="pierre", porte="boisClair", plinthe="boisClair")
-    B.haut.append(box("bandeau", (w + 0.14, d + 0.14, 0.7), (0, 0, H - 0.35), "saumon"))
+    B.haut.extend(ceinture("bandeau", w + 0.14, d + 0.14, 0.7, (0, 0, H - 0.35), "saumon"))
     for u in (-3.0, 3.0):
         B.window("front", u, 2.45, 2.6, 1.5, cadre="boisClair", croisillon=False)
         aw = []
@@ -654,13 +671,13 @@ def anime():
         B.split("poteau", (0.3, 0.42, H - F), (x, -hd - 0.02, (F + H) / 2), "boisFonce")
     for x in (-hw + 0.15, hw - 0.15):
         B.split("poteau", (0.3, 0.42, H - F), (x, hd + 0.02, (F + H) / 2), "boisFonce")
-    B.haut.append(box("poutre", (w + 0.1, d + 0.1, 0.25), (0, 0, 2.9), "boisFonce"))
+    B.haut.extend(ceinture("poutre", w + 0.1, d + 0.1, 0.25, (0, 0, 2.9), "boisFonce"))
     for u in (-3.6, 3.6):
         B.window("front", u, 2.2, 1.8, 0.9, cadre="boisFonce", croisillon=True)
     for f in ("left", "right"):
         B.window(f, 0, 2.2, 1.6, 0.9, cadre="boisFonce")
     # toit à deux étages, coins relevés
-    B.haut.append(frustum("auvent", w + 2.4, d + 2.4, w + 0.1, d + 0.1, 0.75, (0, 0, 2.95), "ardoise"))
+    B.haut.append(frustum("auvent", w + 2.4, d + 2.4, w + 0.1, d + 0.1, 0.75, (0, 0, 2.95), "ardoise", ouvert=True))
     B.haut.append(box("etage", (w - 1.2, d - 1.2, 0.7), (0, 0, H + 0.1), "creme"))
     B.haut.append(frustum("toit", w + 1.8, d + 1.8, w * 0.35, 0.5, 2.0, (0, 0, H + 0.4), "ardoise"))
     B.haut.append(box("faitage", (w * 0.35 + 0.6, 0.6, 0.3), (0, 0, H + 2.5), "nuit", bevel=0.05))
@@ -765,7 +782,7 @@ def arcade():
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
     B.shell("violet", "nuit", socle="ardoise", porte="nuit", plinthe="nuit", mur_haut="lavande")
-    B.haut.append(box("bandeau", (w + 0.16, d + 0.16, 0.5), (0, 0, H - 0.25), "turquoise"))
+    B.haut.extend(ceinture("bandeau", w + 0.16, d + 0.16, 0.5, (0, 0, H - 0.25), "turquoise"))
     for sx in (-1, 1):
         for sy in (-1, 1):
             B.haut.append(glow("neonCoin", (0.12, 0.12, H - CUT), (sx * (hw + 0.04), sy * (hd + 0.04), (CUT + H) / 2), "emissiveBlueRadialGradient"))

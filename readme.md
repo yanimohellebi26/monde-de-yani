@@ -41,6 +41,7 @@ Dans le `.env`, laisser `VITE_COMPRESSED` vide : les textures de l'île sont en 
 | Action | Clavier | Manette |
 | --- | --- | --- |
 | Avancer, tourner | flèches ou ZQSD | croix directionnelle, R2 |
+| Tourner la caméra | clic maintenu et glisser | stick droit |
 | Turbo, courir | Maj | rond |
 | Sauter | Espace | triangle |
 | Descendre de la voiture, y remonter | F | R3 |
@@ -48,6 +49,9 @@ Dans le `.env`, laisser `VITE_COMPRESSED` vide : les textures de l'île sont en 
 | Interagir | E ou Entrée | croix |
 | Carte | M | |
 | Revenir au départ | R | select |
+
+Sur écran tactile, un doigt pour se déplacer, deux pour tourner la caméra ou zoomer. La caméra se
+replace seule derrière la voiture ou le personnage quand on avance. Le bouton « ? » rouvre l'aide.
 
 ## Modifier le contenu
 
@@ -70,7 +74,9 @@ blender -b --factory-startup --python blender/voiture.py
 ./scripts/compresser-yani.sh      # static/yani/*.glb -> *-draco.glb, chargés par le jeu
 ```
 
-`blender/layout.json` fixe la position des bâtiments, de la place, de la piste et de la piscine.
+`blender/layout.json` fixe la position et l'orientation des bâtiments, le tracé des routes, la place,
+la piste et la piscine. `scripts/reseau.py` lit ce fichier pour le terrain, le décor et la carte : il
+lisse les routes et trace une allée de chaque porte à la route la plus proche.
 Les images de référence générées avant la modélisation sont dans `concepts/`
 (`scripts/concept.py`).
 

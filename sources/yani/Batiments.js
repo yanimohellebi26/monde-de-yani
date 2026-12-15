@@ -46,53 +46,90 @@ class Batiment extends Area
 
         // centre du bâtiment (l'empty racine), avant qu'Area ne range ses enfants
         const centre = model.position.clone()
+        const dimensions = { ...model.userData }
 
         super(model)
 
         this.id = id
         this.centre = centre
+        this.dimensions = dimensions
         this.images = images
         if(!options.decor)
             this.events.on('boundingIn', () => this.game.achievements.setProgress('areas', id))
 
-        this.setHaut()
         this.setPorte()
+        this.setHaut()
         this.setPoints()
         this.setImages()
     }
 
+    /**
+     * Dedans, on est vraiment dedans : murs hauts et toit restent en place, la caméra passe à
+     * l'intérieur (View.updateInterieur) et le toit cesse de faire de l'ombre pour que la pièce
+     * reste éclairée. Pendant le passage de la caméra à travers le toit, le haut est masqué.
+     */
     setHaut()
     {
         const haut = this.references.items.get('haut')?.[0]
-        if(!haut)
+        const d = this.dimensions
+        if(!haut || !this.axeZ || !d.largeur)
             return
 
         this.haut = haut
-        const y = haut.position.y
-        let levee = 0
-        let vitesse = 0
+        const view = this.game.view
+        const info = {
+            centre: this.centre.clone().setY(0),
+            axeX: this.axeX,
+            axeZ: this.axeZ,
+            demiL: d.largeur / 2 - d.mur,
+            demiP: d.profondeur / 2 - d.mur,
+            sol: d.sol,
+            plafond: d.plafond ?? d.hauteur
+        }
+        this.interieur = info
+        let dedans = false
+        const ombres = (actif) => haut.traverse((o) => { if(o.isMesh) o.castShadow = actif })
 
-        // on entre : le toit et les murs hauts s'envolent ; on sort : ils retombent avec un rebond
         this.game.ticker.events.on('tick', () =>
         {
-            const cible = this.isIn ? 1 : 0
-            const dt = Math.min(this.game.ticker.delta, 1 / 20)
-            if(cible === 1)
+            const pieton = this.game.pieton
+            let maintenant = false
+            if(pieton?.actif)
             {
-                vitesse += dt * 3.2
-                levee = Math.min(1, levee + vitesse * dt)
-                if(levee >= 1) vitesse = 0
+                const rel = pieton.position.clone().sub(info.centre)
+                const marge = dedans ? 0.05 : 0.35
+                maintenant = Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur - marge
+                    && Math.abs(rel.dot(info.axeZ)) < info.demiP + d.mur - marge
+                    && pieton.position.y < info.plafond
+            }
+            if(maintenant !== dedans)
+            {
+                dedans = maintenant
+                if(dedans)
+                {
+                    view.interieur = info
+                    ombres(false)
+                }
+                else
+                {
+                    if(view.interieur === info)
+                        view.interieur = null
+                    ombres(true)
+                }
+            }
+
+            // toit et murs hauts masqués tant que la caméra, en route vers l'intérieur, est encore dehors
+            if(view.interieurDernier === info && view.interieurMix > 0.02)
+            {
+                const c = view.camera.position.clone().sub(info.centre)
+                const dansLaPiece = Math.abs(c.dot(info.axeX)) < info.demiL + 0.05
+                    && Math.abs(c.dot(info.axeZ)) < info.demiP + 0.05
+                    && view.camera.position.y < info.plafond
+                haut.visible = dansLaPiece
             }
             else
-            {
-                // ressort amorti
-                vitesse += (-levee * 90 - vitesse * 9) * dt
-                levee = Math.max(-0.02, levee + vitesse * dt)
-                if(Math.abs(levee) < 0.0005 && Math.abs(vitesse) < 0.01) { levee = 0; vitesse = 0 }
-            }
-            haut.position.y = y + levee * 24
-            haut.visible = levee < 0.98
-        })
+                haut.visible = true
+        }, 9)
     }
 
     /**
@@ -107,6 +144,8 @@ class Batiment extends Area
 
         const dehors = porte.position.clone()
         const axe = this.centre.clone().sub(dehors).setY(0).normalize()
+        this.axeZ = axe
+        this.axeX = new THREE.Vector3(axe.z, 0, - axe.x)
         const sol = dehors.y
         const le = (d, y) => dehors.clone().addScaledVector(axe, d).setY(y)
         const arriveeDedans = le(3.6, sol + 0.3)

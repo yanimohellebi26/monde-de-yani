@@ -34,7 +34,7 @@ PALETTE = [
     ("rose", "#f29ab8"), ("violet", "#7d55c7"), ("lavande", "#b9a5f0"), ("menthe", "#8fd8c0"),
     ("piste", "#c8553d"), ("ligne", "#f6efe4"), ("vitre", "#2b3a63"), ("metal", "#9aa3b5"),
     ("chrome", "#dfe4ee"), ("noir", "#1b1d26"), ("peau", "#c98e64"), ("cheveux", "#2a1d17"),
-    ("hoodie", "#2c3e6b"), ("jogging", "#c5c8cf"), ("baskets", "#f4f4f4"), ("sac", "#b8a684"),
+    ("hoodie", "#3b5aa8"), ("jogging", "#c5c8cf"), ("baskets", "#f4f4f4"), ("sac", "#b8a684"),
     ("eau", "#4fc3e0"), ("chaume", "#d1a55a"), ("papier", "#fff3dc"), ("saumon", "#f0a48a"),
     ("bleuPierre", "#7f93b5"), ("cuir", "#8a4b32"), ("feuille", "#4f8f3f"), ("sombre", "#2a2f3d"),
 ]
@@ -440,19 +440,34 @@ def texte(name, body, size, loc, rot=(math.pi / 2, 0, 0), col=None, mat=None, de
     return place(ob, loc, rot)
 
 
-def frustum(name, w0, d0, w1, d1, h, loc, col=None, mat=None):
-    """tronc de pyramide : base w0×d0, dessus w1×d1"""
+def frustum(name, w0, d0, w1, d1, h, loc, col=None, mat=None, ouvert=False):
+    """tronc de pyramide : base w0×d0, dessus w1×d1 ; ouvert = sans dessus ni dessous (une jupe de toit
+    qu'on ne voit pas depuis l'intérieur du bâtiment)"""
     bm = bmesh.new()
     b = [bm.verts.new(p) for p in [(-w0 / 2, -d0 / 2, 0), (w0 / 2, -d0 / 2, 0), (w0 / 2, d0 / 2, 0), (-w0 / 2, d0 / 2, 0)]]
     t = [bm.verts.new(p) for p in [(-w1 / 2, -d1 / 2, h), (w1 / 2, -d1 / 2, h), (w1 / 2, d1 / 2, h), (-w1 / 2, d1 / 2, h)]]
-    bm.faces.new(b[::-1])
-    bm.faces.new(t)
+    if not ouvert:
+        bm.faces.new(b[::-1])
+        bm.faces.new(t)
     for i in range(4):
         bm.faces.new((b[i], b[(i + 1) % 4], t[(i + 1) % 4], t[i]))
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if not ouvert:
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     ob = new_object(name, bm)
     colorize(ob, col, mat)
     return place(ob, loc)
+
+
+def ceinture(name, w, d, h, loc, col=None, ep=0.45, bevel=0.0):
+    """cadre creux qui fait le tour d'un bâtiment (bandeau, corniche, poutre) : vu de dehors comme une
+    boîte pleine, mais l'intérieur de la pièce reste dégagé"""
+    x, y, z = loc
+    return [
+        box(name, (w, ep, h), (x, y - d / 2 + ep / 2, z), col, bevel=bevel),
+        box(name, (w, ep, h), (x, y + d / 2 - ep / 2, z), col, bevel=bevel),
+        box(name, (ep, d - 2 * ep, h), (x - w / 2 + ep / 2, y, z), col, bevel=bevel),
+        box(name, (ep, d - 2 * ep, h), (x + w / 2 - ep / 2, y, z), col, bevel=bevel),
+    ]
 
 
 def tris(ob):

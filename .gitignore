@@ -38,3 +38,4 @@ static/yani/*.glb
 
 # copie construite envoyée à Vercel (scripts/deployer.sh)
 deploiement/
+__pycache__/

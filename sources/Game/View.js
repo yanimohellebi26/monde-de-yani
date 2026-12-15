@@ -62,6 +62,7 @@ export class View
         this.setCinematic()
         this.setSpeedLines()
         this.setMapControls()
+        this.setOrbite()
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -333,7 +334,8 @@ export class View
     {
         this.spherical = {}
         this.spherical.phi = Math.PI * (this.game.quality.level === 0 ? 0.31 : 0.27)
-        this.spherical.theta = Math.PI * 0.25
+        // Yani : au départ, la voiture regarde le portail (sud) ; la caméra est derrière, un peu de biais
+        this.spherical.theta = Math.PI * 0.82
 
         this.spherical.radius = {}
         this.spherical.radius.edges = { min: 15, max: 30 }
@@ -594,19 +596,11 @@ export class View
                 // Focus point
                 if(action.active)
                 {
-                    // Map
+                    // Yani : glisser fait tourner la caméra autour du joueur (souris, ou deux doigts)
                     if(this.game.inputs.pointer.mode === Pointer.MODE_MOUSE || this.game.inputs.pointer.touches.length >= 2)
                     {
-                        this.focusPoint.isTracking = false
-                        
-                        const mapMovement = new THREE.Vector2(this.game.inputs.pointer.delta.x, this.game.inputs.pointer.delta.y)                    
-                        mapMovement.rotateAround(new THREE.Vector2(), -this.spherical.theta)
-
                         const smallestSide = Math.min(this.game.viewport.width, this.game.viewport.height)
-                        mapMovement.multiplyScalar(10 / smallestSide)
-                        
-                        this.focusPoint.position.x -= mapMovement.x * 2
-                        this.focusPoint.position.z -= mapMovement.y * 2
+                        this.tourner(- this.game.inputs.pointer.delta.x / smallestSide * 4.2)
                     }
 
                     // Pinch
@@ -617,20 +611,158 @@ export class View
         })
     }
 
+    /**
+     * Yani : la caméra tourne autour du joueur. On garde l'inclinaison et la distance de folio-2025
+     * (l'herbe, l'eau, les ombres et le brouillard sont dimensionnés pour elles) ; seul l'angle change.
+     */
+    setOrbite()
+    {
+        this.orbite = {
+            dernierGeste: -Infinity,
+            vitesse: 0
+        }
+        this.interieur = null
+        this.interieurDernier = null
+        this.interieurMix = 0
+        this.interieurPosition = new THREE.Vector3()
+        this.interieurCible = new THREE.Vector3()
+        this.interieurPret = false
+        this.interieurFactice = new THREE.PerspectiveCamera()
+        this.fovDehors = this.camera.fov
+    }
+
+    tourner(angle)
+    {
+        if(!this.orbite)
+            this.setOrbite()
+        this.spherical.theta += angle
+        this.orbite.dernierGeste = this.game.ticker.elapsed
+        this.optimalArea.needsUpdate = true
+    }
+
+    /** derrière la voiture ou le personnage quand on avance, sauf juste après un geste de l'utilisateur */
+    suivre()
+    {
+        if(!this.orbite)
+            this.setOrbite()
+        const game = this.game
+        if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || this.interieurMix > 0.01 || !game.player)
+            return
+        if(game.ticker.elapsed - this.orbite.dernierGeste < 2)
+            return
+
+        let cap = null
+        let force = 0
+        const pieton = game.pieton
+        if(pieton?.actif)
+        {
+            const v = Math.hypot(pieton.vitesse.x, pieton.vitesse.z)
+            if(v > 0.8)
+            {
+                // on ne se retourne pas quand on marche vers la caméra
+                const avant = new THREE.Vector3(- Math.sin(this.spherical.theta), 0, - Math.cos(this.spherical.theta))
+                const aligne = (pieton.vitesse.x * avant.x + pieton.vitesse.z * avant.z) / v
+                if(aligne > -0.3)
+                {
+                    cap = Math.atan2(pieton.vitesse.x, pieton.vitesse.z)
+                    force = 0.9 * Math.min(1, v / 4)
+                }
+            }
+        }
+        else if(game.physicalVehicle)
+        {
+            const voiture = game.physicalVehicle
+            if(voiture.goingForward && voiture.xzSpeed > 2)
+            {
+                cap = Math.atan2(voiture.forward.x, voiture.forward.z)
+                force = 1.1 * Math.min(1, voiture.xzSpeed / 12)
+            }
+        }
+        if(cap === null)
+            return
+
+        // la caméra se place à l'opposé du cap
+        const cible = cap + Math.PI
+        let delta = cible - this.spherical.theta
+        delta = Math.atan2(Math.sin(delta), Math.cos(delta))
+        const pas = delta * (1 - Math.exp(- force * game.ticker.delta))
+        if(Math.abs(pas) > 1e-5)
+        {
+            this.spherical.theta += pas
+            this.optimalArea.needsUpdate = true
+        }
+    }
+
+    /**
+     * Dans un bâtiment : caméra proche et large, gardée entre les murs et sous le plafond.
+     * Batiments.js renseigne this.interieur = { centre, axeX, axeZ, demiL, demiP, sol, plafond }.
+     */
+    updateInterieur()
+    {
+        if(!this.orbite)
+            this.setOrbite()
+        const dt = Math.min(this.game.ticker.delta, 1 / 20)
+        if(this.interieur)
+            this.interieurDernier = this.interieur
+        const cibleMix = this.interieur && this.mode === View.MODE_DEFAULT ? 1 : 0
+        this.interieurMix += (cibleMix - this.interieurMix) * (1 - Math.exp(- 5 * dt))
+        if(Math.abs(cibleMix - this.interieurMix) < 0.002)
+            this.interieurMix = cibleMix
+
+        const b = this.interieurDernier
+        if(!b || this.interieurMix <= 0)
+        {
+            this.interieurPret = false
+            if(this.camera.fov !== this.fovDehors)
+            {
+                this.camera.fov = this.fovDehors
+                this.camera.updateProjectionMatrix()
+            }
+            return
+        }
+
+        // regard : la poitrine du personnage
+        const joueur = this.game.player.position
+        const cible = new THREE.Vector3(joueur.x, joueur.y + 1.05, joueur.z)
+        const voulu = new THREE.Vector3().setFromSphericalCoords(5.4, Math.PI * 0.3, this.spherical.theta).add(cible)
+        const rel = voulu.clone().sub(b.centre)
+        const marge = 0.55
+        const lx = clamp(rel.dot(b.axeX), - b.demiL + marge, b.demiL - marge)
+        const lz = clamp(rel.dot(b.axeZ), - b.demiP + marge, b.demiP - marge)
+        const y = clamp(voulu.y, b.sol + 1.2, b.plafond - 0.4)
+        voulu.copy(b.centre).addScaledVector(b.axeX, lx).addScaledVector(b.axeZ, lz).setY(y)
+
+        if(!this.interieurPret)
+        {
+            this.interieurPosition.copy(voulu)
+            this.interieurCible.copy(cible)
+            this.interieurPret = true
+        }
+        const k = 1 - Math.exp(- 9 * dt)
+        this.interieurPosition.lerp(voulu, k)
+        this.interieurCible.lerp(cible, k)
+
+        const m = this.interieurMix * this.interieurMix * (3 - 2 * this.interieurMix)
+        this.interieurFactice.position.copy(this.interieurPosition)
+        this.interieurFactice.lookAt(this.interieurCible)
+        this.camera.position.lerp(this.interieurPosition, m)
+        this.camera.quaternion.slerp(this.interieurFactice.quaternion, m)
+
+        const fov = lerp(this.fovDehors, 62, m)
+        if(Math.abs(this.camera.fov - fov) > 0.01)
+        {
+            this.camera.fov = fov
+            this.camera.updateProjectionMatrix()
+        }
+    }
+
     update()
     {
         // Gamepad Joystick map controls
         if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
-        {
-            this.focusPoint.isTracking = false
+            this.tourner(- this.game.inputs.gamepad.joysticks.right.x * 2.4 * this.game.ticker.delta)
 
-            const mapMovement = new THREE.Vector2(this.game.inputs.gamepad.joysticks.right.x, this.game.inputs.gamepad.joysticks.right.y)
-            mapMovement.rotateAround(new THREE.Vector2(), -this.spherical.theta)
-            mapMovement.multiplyScalar(20 * this.game.ticker.delta)
-
-            this.focusPoint.position.x += mapMovement.x
-            this.focusPoint.position.z += mapMovement.y
-        }
+        this.suivre()
         
         // Focus point
         if(this.focusPoint.isTracking)
@@ -745,6 +877,8 @@ export class View
             this.camera.position.copy(this.freeCamera.position)
             this.camera.quaternion.copy(this.freeCamera.quaternion)
         }
+
+        this.updateInterieur()
 
         // Cameras matrices
         this.camera.updateMatrixWorld()

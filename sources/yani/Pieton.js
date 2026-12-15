@@ -16,13 +16,13 @@ import { Player } from '../Game/Player.js'
  */
 
 const REGLAGES = {
-    marche: 3.4,
-    course: 6.4,
+    marche: 2.9,
+    course: 6.0,
     patins: 11,
     patinsPoussee: 14,
     nage: 2.6,
-    accelSol: 30,
-    freinSol: 34,
+    accelSol: 15,
+    freinSol: 20,
     accelAir: 10,
     accelPatins: 7,
     frottementPatins: 1.6,
@@ -75,6 +75,8 @@ export class Pieton
         this.ecrasement = 0
         this.ecrasementVitesse = 0
         this.inclinaison = 0
+        this.elan = 0
+        this.vhPrecedente = 0
         this.capPrecedent = 0
         this.vitesseChute = 0
 
@@ -478,7 +480,10 @@ export class Pieton
 
         // orientation : on regarde là où on va
         if(vh > 0.4)
-            this.cap = angleVers(this.cap, Math.atan2(this.vitesse.x, this.vitesse.z), this.patins ? 6 : 12, dt)
+            this.cap = angleVers(this.cap, Math.atan2(this.vitesse.x, this.vitesse.z), this.patins ? 6 : 10, dt)
+        const acceleration = dt > 0 ? (vh - this.vhPrecedente) / dt : 0
+        this.vhPrecedente = vh
+        this.elan = amortir(this.elan, THREE.MathUtils.clamp(acceleration * 0.03, -0.3, 0.3), 6, dt)
         const vitesseCap = Math.atan2(Math.sin(this.cap - this.capPrecedent), Math.cos(this.cap - this.capPrecedent)) / Math.max(dt, 1e-4)
         this.capPrecedent = this.cap
         this.inclinaison = amortir(this.inclinaison, THREE.MathUtils.clamp(- vitesseCap * vh * 0.025, -0.45, 0.45), 8, dt)
@@ -495,7 +500,7 @@ export class Pieton
 
         // pose cible
         const c = {
-            bassinY: 0, bassinX: 0, bassinZ: this.inclinaison, torseX: 0, torseY: 0, teteX: 0, teteY: 0, sacX: 0,
+            bassinY: 0, bassinX: 0, bassinZ: this.inclinaison, bassinRY: 0, torseX: 0, torseY: 0, teteX: 0, teteY: 0, sacX: 0,
             hancheGX: 0, hancheDX: 0, hancheGZ: 0, hancheDZ: 0, genouGX: 0, genouDX: 0, chevilleGX: 0, chevilleDX: 0,
             epauleGX: 0, epauleDX: 0, epauleGZ: 0.1, epauleDZ: -0.1, epauleGY: 0, epauleDY: 0, coudeGX: -0.15, coudeDX: -0.15,
         }
@@ -567,35 +572,58 @@ export class Pieton
         else
         {
             // marche / course / repos
-            const course = vh > REGLAGES.marche + 0.4
-            const foulee = course ? 1.9 : 1.15
-            this.phase += vh * dt / foulee * Math.PI
+            // Le rythme suit la distance parcourue : un cycle (deux pas) = la longueur que les jambes
+            // couvrent vraiment, donc les pieds ne glissent pas. La course se mélange à la marche.
+            const course = THREE.MathUtils.smoothstep(vh, REGLAGES.marche + 0.3, REGLAGES.course - 0.8)
+            const cycle = THREE.MathUtils.lerp(1.3, 2.3, course)
+            this.phase += vh * dt / cycle * Math.PI * 2
             const a = this.phase
-            const amp = Math.min(1, vh / REGLAGES.marche) * (course ? 1.25 : 0.85)
-            const repos = Math.max(0, 1 - vh / 0.6)
+            const amp = Math.min(1, vh / 1.2)
+            const repos = Math.max(0, 1 - vh / 0.5)
+            const avantG = Math.sin(a)          // 1 : jambe gauche devant (pose), -1 : derrière (poussée)
+            const passeG = Math.max(0, Math.cos(a))   // jambe gauche qui passe en l'air
+            const passeD = Math.max(0, - Math.cos(a))
+            const hanche = THREE.MathUtils.lerp(0.5, 0.85, course) * amp
+            const bras = THREE.MathUtils.lerp(0.6, 0.95, course) * amp
+            const genou = THREE.MathUtils.lerp(0.95, 1.7, course) * amp
 
-            c.hancheGX = - Math.sin(a) * 0.62 * amp
-            c.hancheDX = Math.sin(a) * 0.62 * amp
-            c.genouGX = Math.max(0, Math.sin(a + 1.3)) * 1.1 * amp + 0.05
-            c.genouDX = Math.max(0, - Math.sin(a + 1.3)) * 1.1 * amp + 0.05
-            c.chevilleGX = - Math.max(0, - Math.sin(a)) * 0.35 * amp
-            c.chevilleDX = - Math.max(0, Math.sin(a)) * 0.35 * amp
-            c.epauleGX = Math.sin(a) * 0.65 * amp
-            c.epauleDX = - Math.sin(a) * 0.65 * amp
-            c.coudeGX = -0.15 - amp * (course ? 0.95 : 0.35)
-            c.coudeDX = -0.15 - amp * (course ? 0.95 : 0.35)
-            c.bassinY = Math.abs(Math.cos(a)) * 0.035 * amp - (course ? 0.03 : 0)
-            c.torseX = (course ? 0.22 : 0.06) * Math.min(1, vh / 2)
-            c.torseY = Math.sin(a) * 0.14 * amp
-            c.teteY = - Math.sin(a) * 0.1 * amp
-            c.sacX = Math.cos(a * 2) * 0.05 * amp
+            c.hancheGX = - avantG * hanche
+            c.hancheDX = avantG * hanche
+            c.genouGX = Math.pow(passeG, 1.2) * genou + 0.06 + course * 0.15 * amp
+            c.genouDX = Math.pow(passeD, 1.2) * genou + 0.06 + course * 0.15 * amp
+            // talon qui attaque devant, pointe qui pousse derrière
+            c.chevilleGX = (Math.max(0, avantG) * 0.18 - Math.max(0, - avantG) * 0.45) * amp
+            c.chevilleDX = (Math.max(0, - avantG) * 0.18 - Math.max(0, avantG) * 0.45) * amp
+            // bras opposés aux jambes, avec un léger retard ; en course, coudes à angle droit
+            const ab = Math.sin(a - 0.25)
+            c.epauleGX = ab * bras
+            c.epauleDX = - ab * bras
+            c.epauleGZ = 0.12 + course * 0.1
+            c.epauleDZ = - 0.12 - course * 0.1
+            c.coudeGX = - (0.25 + Math.max(0, ab) * 0.45 * (1 - course) + course * 1.25) * Math.max(amp, 0.4)
+            c.coudeDX = - (0.25 + Math.max(0, - ab) * 0.45 * (1 - course) + course * 1.25) * Math.max(amp, 0.4)
+            // deux rebonds par cycle : bas quand le pied se pose, haut quand l'autre jambe passe
+            c.bassinY = Math.cos(a * 2) * THREE.MathUtils.lerp(0.022, 0.045, course) * amp - course * 0.035
+            c.bassinZ += - avantG * 0.05 * amp
+            c.bassinRY = - avantG * 0.12 * amp
+            c.torseY = avantG * 0.16 * amp
+            c.torseX = THREE.MathUtils.lerp(0.05, 0.3, course) * amp + this.elan
+            c.teteX = - c.torseX * 0.6
+            c.teteY = - avantG * 0.08 * amp
+            c.sacX = Math.cos(a * 2) * 0.06 * amp
 
-            // respiration au repos
+            // au repos : respiration, poids qui passe d'une jambe à l'autre, coup d'œil de temps en temps
+            const poids = Math.sin(t * 0.6)
             c.bassinY += Math.sin(t * 2.1) * 0.006 * repos
+            c.bassinZ += poids * 0.035 * repos
+            c.hancheGZ = Math.max(0, poids) * 0.06 * repos
+            c.hancheDZ = - Math.max(0, - poids) * 0.06 * repos
+            c.genouGX += Math.max(0, - poids) * 0.12 * repos
+            c.genouDX += Math.max(0, poids) * 0.12 * repos
             c.torseX += Math.sin(t * 2.1) * 0.02 * repos
             c.epauleGZ += Math.sin(t * 2.1) * 0.03 * repos
             c.epauleDZ -= Math.sin(t * 2.1) * 0.03 * repos
-            c.teteY += Math.sin(t * 0.37) * 0.25 * repos
+            c.teteY += Math.sin(t * 0.37) * 0.3 * repos
         }
 
         // on lisse vers la pose cible
@@ -606,6 +634,7 @@ export class Pieton
         }
         p.bassin.position.y = amortir(p.bassin.position.y, this.repos.bassin.y + c.bassinY, k, dt)
         r('bassin', 'x', c.bassinX)
+        r('bassin', 'y', c.bassinRY)
         r('bassin', 'z', c.bassinZ)
         r('torse', 'x', c.torseX)
         r('torse', 'y', c.torseY)

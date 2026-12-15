@@ -14,6 +14,8 @@ import os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import reseau
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 P = json.load(open(os.path.join(ROOT, "sources", "yani", "placements.json")))
@@ -105,8 +107,8 @@ def dessiner(nom):
     d.ellipse((fx - fr * 0.72, fz - fr * 0.72, fx + fr * 0.72, fz + fr * 0.72), fill=pal["mer"])
 
     # bâtiments : ombre portée, toit, liseré
-    for b in L["buildings"]:
-        cx, cz = polar(b["angle"], b["r"])
+    for b in reseau.batiments():
+        cx, cz = b["cx"], b["cz"]
         pts = rectangle(cx, cz, b["w"], b["d"], b["angle"])
         d.polygon([(x + 10, z + 14) for x, z in pts], fill=pal["ombre"])
         toit = teinte(TOITS[b["id"]], pal["lumiere"])

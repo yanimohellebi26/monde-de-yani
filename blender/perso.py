@@ -158,10 +158,13 @@ def main():
         segment(f"bras{c}Mesh", f"epaule{c}", [
             sphere("epaule", 0.075, (x * X_EPAULE, 0, Z_EPAULE), "hoodie", subdiv=1, smooth=False),
             cyl("manche", 0.066, 0.21, (x * (X_EPAULE + 0.01), 0, Z_EPAULE - 0.1), "hoodie", r2=0.062, verts=8),
+            # bande blanche sur l'extérieur de la manche : le balancement des bras se lit de loin
+            box("bande", (0.012, 0.03, 0.2), (x * (X_EPAULE + 0.075), 0, Z_EPAULE - 0.1), "blanc"),
         ])
         segment(f"avantBras{c}Mesh", f"coude{c}", [
             sphere("coude", 0.062, (x * (X_EPAULE + 0.02), 0, Z_EPAULE - 0.2), "hoodie", subdiv=1, smooth=False),
             cyl("manche", 0.06, 0.15, (x * (X_EPAULE + 0.025), 0, Z_EPAULE - 0.27), "hoodie", r2=0.058, verts=8),
+            box("bande", (0.012, 0.03, 0.15), (x * (X_EPAULE + 0.083), 0, Z_EPAULE - 0.27), "blanc"),
             cyl("poignet", 0.06, 0.04, (x * (X_EPAULE + 0.03), 0, Z_EPAULE - 0.35), "bleuNuit", verts=8),
         ])
         segment(f"main{c}Mesh", f"main{c}", [

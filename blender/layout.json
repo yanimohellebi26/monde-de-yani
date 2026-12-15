@@ -1,23 +1,401 @@
 {
-  "_doc": "Disposition de l'île, partagée par scripts/terrain.py, les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord).",
+  "_doc": "Disposition de l'île, partagée par scripts/reseau.py (terrain, décor, carte), les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord). Bâtiment : x, z = centre ; angle = direction de son fond, la porte regarde à l'opposé. Route : polyligne lissée (Catmull-Rom) ; « cote » = route qui suit la côte à « ecart » mètres, de l'angle « de » à « a ».",
   "worldSize": 192,
-  "coast": { "r": 74, "waves": [[3.0, 3, 1.0], [2.0, 5, 2.0], [1.2, 9, 0.0]], "beach": 5 },
-  "plaza": { "r": 12, "fountainR": 2.6 },
-  "ring": { "r": 26, "w": 6 },
-  "bikePath": { "r": 64, "w": 3 },
+  "coast": {
+    "r": 74,
+    "waves": [
+      [
+        3.0,
+        3,
+        1.0
+      ],
+      [
+        2.0,
+        5,
+        2.0
+      ],
+      [
+        1.2,
+        9,
+        0.0
+      ]
+    ],
+    "beach": 5
+  },
+  "plaza": {
+    "r": 12,
+    "fountainR": 2.6
+  },
   "buildings": [
-    { "id": "biblio",  "angle": 0,    "r": 44, "w": 14, "d": 10 },
-    { "id": "cine",    "angle": 35,   "r": 44, "w": 13, "d": 11 },
-    { "id": "disques", "angle": 70,   "r": 44, "w": 11, "d": 9 },
-    { "id": "musee",   "angle": 105,  "r": 44, "w": 13, "d": 10 },
-    { "id": "gym",     "angle": 140,  "r": 44, "w": 13, "d": 10 },
-    { "id": "bureau",  "angle": -35,  "r": 44, "w": 10, "d": 9 },
-    { "id": "ecrits",  "angle": -70,  "r": 44, "w": 10, "d": 9 },
-    { "id": "anime",   "angle": -105, "r": 44, "w": 12, "d": 9 },
-    { "id": "arcade",  "angle": -140, "r": 44, "w": 11, "d": 9 }
+    {
+      "id": "biblio",
+      "x": -13,
+      "z": -52,
+      "angle": -15,
+      "w": 14,
+      "d": 10
+    },
+    {
+      "id": "cine",
+      "x": 29,
+      "z": -43,
+      "angle": 40,
+      "w": 13,
+      "d": 11
+    },
+    {
+      "id": "disques",
+      "x": 52.0,
+      "z": -13.0,
+      "angle": 80,
+      "w": 11,
+      "d": 9
+    },
+    {
+      "id": "musee",
+      "x": 27,
+      "z": 15,
+      "angle": 180,
+      "w": 13,
+      "d": 10
+    },
+    {
+      "id": "gym",
+      "x": 35,
+      "z": 42,
+      "angle": 90,
+      "w": 13,
+      "d": 10
+    },
+    {
+      "id": "bureau",
+      "x": -26,
+      "z": -27,
+      "angle": 170,
+      "w": 10,
+      "d": 9
+    },
+    {
+      "id": "ecrits",
+      "x": -25,
+      "z": -12,
+      "angle": 0,
+      "w": 10,
+      "d": 9
+    },
+    {
+      "id": "anime",
+      "x": -56,
+      "z": 9,
+      "angle": 265,
+      "w": 12,
+      "d": 9
+    },
+    {
+      "id": "arcade",
+      "x": -33,
+      "z": 42,
+      "angle": 270,
+      "w": 11,
+      "d": 9
+    }
   ],
-  "track": { "x": 0, "z": 52, "straight": 16, "r": 9, "w": 3 },
-  "pool": { "x": 0, "z": 52, "w": 14, "d": 6 },
-  "portal": { "angle": 180, "r": 18 },
-  "spawn": { "x": 0, "z": 7, "angle": 0 }
+  "track": {
+    "x": 0,
+    "z": 52,
+    "straight": 16,
+    "r": 9,
+    "w": 3
+  },
+  "pool": {
+    "x": 0,
+    "z": 52,
+    "w": 14,
+    "d": 6
+  },
+  "portal": {
+    "angle": 180,
+    "r": 18
+  },
+  "spawn": {
+    "x": 0,
+    "z": 6,
+    "angle": 180
+  },
+  "roads": [
+    {
+      "id": "grande-boucle",
+      "w": 6,
+      "closed": true,
+      "pts": [
+        [
+          0,
+          -40
+        ],
+        [
+          -16,
+          -41
+        ],
+        [
+          -34,
+          -36
+        ],
+        [
+          -44,
+          -18
+        ],
+        [
+          -46,
+          2
+        ],
+        [
+          -44,
+          20
+        ],
+        [
+          -30,
+          29
+        ],
+        [
+          -14,
+          30
+        ],
+        [
+          0,
+          30
+        ],
+        [
+          14,
+          30
+        ],
+        [
+          28,
+          28
+        ],
+        [
+          44,
+          22
+        ],
+        [
+          50,
+          6
+        ],
+        [
+          42,
+          -6
+        ],
+        [
+          38,
+          -22
+        ],
+        [
+          26,
+          -31
+        ],
+        [
+          12,
+          -38
+        ]
+      ]
+    },
+    {
+      "id": "allee-nord",
+      "w": 5,
+      "pts": [
+        [
+          0,
+          -11
+        ],
+        [
+          -3,
+          -22
+        ],
+        [
+          2,
+          -31
+        ],
+        [
+          0,
+          -40
+        ]
+      ]
+    },
+    {
+      "id": "allee-est",
+      "w": 5,
+      "pts": [
+        [
+          11,
+          0
+        ],
+        [
+          22,
+          4
+        ],
+        [
+          34,
+          0
+        ],
+        [
+          44,
+          -6
+        ]
+      ]
+    },
+    {
+      "id": "allee-sud",
+      "w": 5,
+      "pts": [
+        [
+          0,
+          11
+        ],
+        [
+          0,
+          18
+        ],
+        [
+          0,
+          30
+        ]
+      ]
+    },
+    {
+      "id": "allee-ouest",
+      "w": 5,
+      "pts": [
+        [
+          -11,
+          0
+        ],
+        [
+          -22,
+          -3
+        ],
+        [
+          -34,
+          2
+        ],
+        [
+          -46,
+          2
+        ]
+      ]
+    },
+    {
+      "id": "littoral",
+      "w": 4,
+      "cote": {
+        "ecart": 9,
+        "de": 218,
+        "a": 502,
+        "pas": 7
+      }
+    },
+    {
+      "id": "vers-cote-nord",
+      "w": 4.5,
+      "pts": [
+        [
+          0,
+          -40
+        ],
+        [
+          2,
+          -54
+        ],
+        [
+          0,
+          -70
+        ]
+      ]
+    },
+    {
+      "id": "vers-cote-est",
+      "w": 4.5,
+      "pts": [
+        [
+          50,
+          6
+        ],
+        [
+          58,
+          4
+        ],
+        [
+          68,
+          8
+        ]
+      ]
+    },
+    {
+      "id": "vers-cote-ouest",
+      "w": 4.5,
+      "pts": [
+        [
+          -46,
+          2
+        ],
+        [
+          -54,
+          -6
+        ],
+        [
+          -66,
+          -10
+        ]
+      ]
+    },
+    {
+      "id": "vers-cote-se",
+      "w": 4.5,
+      "pts": [
+        [
+          44,
+          22
+        ],
+        [
+          52,
+          34
+        ],
+        [
+          42.5,
+          54.4
+        ]
+      ]
+    },
+    {
+      "id": "vers-cote-so",
+      "w": 4.5,
+      "pts": [
+        [
+          -44,
+          20
+        ],
+        [
+          -50,
+          34
+        ],
+        [
+          -41.0,
+          52.5
+        ]
+      ]
+    },
+    {
+      "id": "vers-sport",
+      "w": 4,
+      "pts": [
+        [
+          0,
+          30
+        ],
+        [
+          0,
+          36
+        ]
+      ],
+      "type": "chemin"
+    }
+  ]
 }

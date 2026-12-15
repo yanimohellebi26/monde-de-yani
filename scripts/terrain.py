@@ -15,7 +15,9 @@ import os
 import struct
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
+
+import reseau
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
@@ -84,40 +86,28 @@ B = np.where(d_coast >= 0, 0.2 + 0.8 * smooth(d_coast, 0, 22), B)
 edge = np.maximum(np.abs(X), np.abs(Z))
 B = np.maximum(B, smooth(edge, HALF - 6, HALF - 1))
 
-# ---------- chemins (terre) ----------
-paths = np.zeros_like(R)
-ring = L["ring"]
-paths = np.maximum(paths, (np.abs(R - ring["r"]) < ring["w"] / 2).astype(float))
-bike = L["bikePath"]
-paths = np.maximum(paths, (np.abs(R - bike["r"]) < bike["w"] / 2).astype(float))
+# ---------- routes (terre battue) ----------
+# tracées au double de la résolution puis réduites : des bords nets sans crénelage
+SUR = 2
+toile = Image.new("L", (PX * SUR, PX * SUR), 0)
+crayon = ImageDraw.Draw(toile)
+k = PX * SUR / SIZE
+
+
+def vers_px(x, z):
+    return ((x + HALF) * k, (z + HALF) * k)
+
+
+for route in reseau.routes():
+    pts = [vers_px(x, z) for x, z in route["pts"]]
+    largeur = route["w"] * k
+    crayon.line(pts, fill=255, width=max(1, int(round(largeur))))
+    for px_, pz_ in pts:  # jointures arrondies
+        crayon.ellipse((px_ - largeur / 2, pz_ - largeur / 2, px_ + largeur / 2, pz_ + largeur / 2), fill=255)
+paths = np.asarray(toile.resize((PX, PX), Image.LANCZOS)).astype(float) / 255
+doors = [(b, b["cx"], b["cz"]) for b in reseau.batiments()]
 plaza_r = L["plaza"]["r"]
-for ang in (0, 90, 180, 270):
-    ax, az = polar(ang, plaza_r - 1)
-    bx, bz = polar(ang, ring["r"])
-    paths = np.maximum(paths, (seg_dist(ax, az, bx, bz) < 2.4).astype(float))
-doors = []
-for b in L["buildings"]:
-    cx, cz = polar(b["angle"], b["r"])
-    door_r = b["r"] - b["d"] / 2 - 2.5
-    dx, dz = polar(b["angle"], door_r)
-    sx, sz = polar(b["angle"], ring["r"] + ring["w"] / 2 - 0.5)
-    paths = np.maximum(paths, (seg_dist(sx, sz, dx, dz) < 1.9).astype(float))
-    doors.append((b, cx, cz))
-# chemin vers le sport et vers la piste cyclable au sud
 t = L["track"]
-ax, az = polar(180, ring["r"])
-paths = np.maximum(paths, (seg_dist(ax, az, t["x"], t["z"] - t["r"] - t["w"]) < 2.2).astype(float))
-# petits sentiers qui serpentent entre l'anneau et la côte
-for i in range(6):
-    a0 = math.radians(i * 60 + 17)
-    pts = []
-    for k in range(25):
-        f = k / 24
-        r = ring["r"] + ring["w"] / 2 + f * (bike["r"] - ring["r"] - ring["w"] / 2)
-        a = a0 + math.sin(f * 5 + i) * 0.07
-        pts.append((r * math.sin(a), -r * math.cos(a)))
-    for (px, pz), (qx, qz) in zip(pts, pts[1:]):
-        paths = np.maximum(paths, (seg_dist(px, pz, qx, qz) < 0.9).astype(float))
 
 # ---------- dalles ----------
 slabs = np.zeros_like(R)
