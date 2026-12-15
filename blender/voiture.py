@@ -61,6 +61,20 @@ def uv_vertical(ob):
     return ob
 
 
+def uv_flammes(ob):
+    """deuxième jeu d'UV (TEXCOORD_1) pour la peinture « flammes » : u le long de la voiture, v en hauteur"""
+    me = ob.data
+    lay = me.uv_layers.new(name="UVFlammes")
+    xs = [v.co.x for v in me.vertices]
+    zs = [v.co.z for v in me.vertices]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    for p in me.polygons:
+        for li in p.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            lay.data[li].uv = ((co.x - x0) / (x1 - x0), (co.z - z0) / (z1 - z0))
+    me.uv_layers.active = me.uv_layers[0]
+
+
 def apply_mods(ob):
     bpy.context.view_layer.objects.active = ob
     for o in bpy.context.selected_objects:
@@ -93,6 +107,7 @@ def carrosserie():
     for p in ob.data.polygons:
         p.use_smooth = True
     uv_vertical(ob)
+    uv_flammes(ob)
     ob.data.materials.clear()
     ob.data.materials.append(bpy.data.materials.get("carrosserie") or bpy.data.materials.new("carrosserie"))
     return ob

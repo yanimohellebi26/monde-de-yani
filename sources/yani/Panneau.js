@@ -327,7 +327,10 @@ export class Panneau
     {
         const vue = this.vues()[`${piece}/${cle}`]
         if(vue)
+        {
             vue()
+            this.game.achievements.setProgress('contenu', `${piece}/${cle}`)
+        }
     }
 
     vues()

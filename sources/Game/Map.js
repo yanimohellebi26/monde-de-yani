@@ -41,19 +41,18 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: 'Achievements', respawnName: 'achievements', offset: { x: 0, y: -0.01 } },
-            { name: 'Altar', respawnName: 'altar', offset: { x: 0, y: -0.05 } },
-            { name: 'Behind<br /> the scene', respawnName: 'behindTheScene', offset: { x: 0.01, y: 0 } },
-            { name: 'Bowling', respawnName: 'bowling', offset: { x: -0.08, y: 0.03 } },
-            { name: 'Career', respawnName: 'career', offset: { x: 0, y: -0.06 } },
-            { name: 'Circuit', respawnName: 'circuit', offset: { x: -0.08, y: -0.05 } },
-            { name: 'Cookie', respawnName: 'cookie', offset: { x: -0.02, y: -0.01 } },
-            { name: 'Lab', respawnName: 'lab', offset: { x: -0.03, y: 0 } },
-            { name: 'Landing', respawnName: 'landing', offset: { x: 0.02, y: 0 } },
-            { name: 'Projects', respawnName: 'projects', offset: { x: 0, y: -0.02 } },
-            { name: 'Social', respawnName: 'social', offset: { x: -0.01, y: -0.04 } },
-            { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
-        ]
+            { name: 'Place', respawnName: 'landing', offset: { x: 0, y: -0.02 } },
+            { name: 'Bibliothèque', respawnName: 'biblio', offset: { x: 0, y: -0.03 } },
+            { name: 'Cinéma', respawnName: 'cine', offset: { x: 0, y: -0.03 } },
+            { name: 'Disquaire', respawnName: 'disques', offset: { x: 0, y: -0.03 } },
+            { name: 'Musée', respawnName: 'musee', offset: { x: 0, y: -0.03 } },
+            { name: 'Salle de sport', respawnName: 'gym', offset: { x: 0, y: -0.03 } },
+            { name: 'Bureau', respawnName: 'bureau', offset: { x: 0, y: -0.03 } },
+            { name: 'Écrits', respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
+            { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
+            { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
+            { name: 'Piste et piscine', respawnName: 'sport', offset: { x: 0, y: -0.03 } },
+        ].filter((item) => this.game.respawns.getByName(item.respawnName))
 
         for(const item of this.locations.items)
         {
@@ -108,7 +107,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'yani/carte/carte-nuit.webp' : 'yani/carte/carte-jour.webp'
 
             if(url !== this.texture.previousUrl)
             {

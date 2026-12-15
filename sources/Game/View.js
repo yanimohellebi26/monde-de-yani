@@ -295,7 +295,7 @@ export class View
 
         this.game.inputs.addActions([
             { name: 'zoom',    categories: [ 'wandering', 'racing' ], keys: [ 'Wheel.roll' ] },
-            { name: 'zoomToggle',  categories: [ 'wandering', 'racing' ], keys: [ 'Gamepad.r3' ] },
+            { name: 'zoomToggle',  categories: [ 'wandering', 'racing' ], keys: [] }, // R3 sert à monter / descendre de la voiture
         ])
 
         this.game.inputs.events.on('zoom', (action) =>

@@ -45,6 +45,7 @@ class Batiment extends Area
 
         this.id = id
         this.images = images
+        this.events.on('boundingIn', () => this.game.achievements.setProgress('areas', id))
 
         this.setHaut()
         this.setPoints()

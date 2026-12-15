@@ -177,6 +177,8 @@ export class Pieton
             this.p.patinG.visible = this.patins
             this.p.patinD.visible = this.patins
             this.ecrasementVitesse -= 3
+            if(this.patins)
+                this.game.achievements.setProgress('patins', 1)
             this.montrerIndice(this.patins ? 'En patins : Maj pour pousser, P pour les enlever' : 'À pied : Maj pour courir', 2.5)
         })
 
@@ -250,6 +252,7 @@ export class Pieton
         this.zoomVoiture = this.game.view.zoom.baseRatio
         this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, 0.82)
         this.montrerIndice('F pour remonter dans la voiture, P pour les patins', 3)
+        this.game.achievements.setProgress('pieton', 1)
     }
 
     monter()
@@ -299,6 +302,7 @@ export class Pieton
             this.nage = true
             this.patins = false
             this.p.patinG.visible = this.p.patinD.visible = false
+            this.game.achievements.setProgress('nage', 1)
         }
         else if(this.nage && profondeur < 0.75 && this.auSol)
             this.nage = false

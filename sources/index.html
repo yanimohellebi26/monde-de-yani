@@ -46,8 +46,8 @@
         <div class="js-touch-buttons touch-buttons">
             <div class="js-overlay overlay"></div>
             <div class="list">
-                <button data-name="interact" class="js-button interact">Interact</button>
-                <button data-name="unstuck" class="js-button unstuck">Unstuck</button>
+                <button data-name="interact" class="js-button interact">Interagir</button>
+                <button data-name="unstuck" class="js-button unstuck">Débloquer</button>
                 <button data-name="previous" class="js-button previous"></button>
                 <button data-name="next" class="js-button next"></button>
                 <button data-name="open" class="js-button open"></button>
@@ -129,23 +129,7 @@
                         </div>
                     </button>
 
-                    <!-- Circuit -->
-                    <button class="js-navigation-item item" data-name="circuit">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/wheel.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
 
-                    <!-- Whispers -->
-                    <button class="js-navigation-item item" data-name="whispers">
-                        <div class="button-inner">
-                            <div class="icon-container">
-                                <img src="ui/whispers/whisper-fill.svg" loading="lazy">
-                            </div>
-                        </div>
-                    </button>
 
                     <!-- Behind the scene -->
                     <button class="js-navigation-item item" data-name="behindTheScene">
@@ -163,38 +147,27 @@
 
                         <!-- Intro -->
                         <div class="js-preview preview home-preview">
-                            <img class="background" src="ui/previews/home.webp" loading="lazy" draggable="false">
+                            <img class="background" src="yani/apercus/home.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Options -->
                         <div class="js-preview preview options-preview">
-                            <img class="background" src="ui/previews/options.webp" loading="lazy" draggable="false">
+                            <img class="background" src="yani/apercus/options.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Controls -->
                         <div class="js-preview preview controls-preview">
-                            <img class="background" src="ui/previews/controls.webp" loading="lazy" draggable="false">
+                            <img class="background" src="yani/apercus/controls.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Achievements -->
                         <div class="js-preview preview achievements-preview">
-                            <img class="background" src="ui/previews/achievements.webp" loading="lazy" draggable="false">
-                        </div>
-
-                        <!-- Circuit -->
-                        <div class="js-preview preview circuit-preview">
-                            <img class="background" src="ui/previews/circuit.webp" loading="lazy" draggable="false">
-                        </div>
-
-                        <!-- Whispers -->
-                        <div class="js-preview preview whispers-preview">
-                            <img class="background" src="ui/previews/whispers.webp" loading="lazy" draggable="false">
-                            <div class="js-preview-message message title"> <span class="js-text text" contenteditable="">Your message here</span><div class="js-flag flag"></div> </div>
+                            <img class="background" src="yani/apercus/achievements.webp" loading="lazy" draggable="false">
                         </div>
 
                         <!-- Behind the scene -->
                         <div class="js-preview preview behindTheScene-preview">
-                            <img class="background" src="ui/previews/behindTheScene.webp" loading="lazy" draggable="false">
+                            <img class="background" src="yani/apercus/behindTheScene.webp" loading="lazy" draggable="false">
                         </div>
 
                     </div>
@@ -203,27 +176,26 @@
                         <!-- Intro -->
                         <div class="js-content content home-content">
                             <div class="content-inner">
-                                <div class="title">Bruno's Home</div>
-                                <p class="text">Welcome!</p>
-                                <p class="text">My name is <strong>Bruno Simon</strong>, and I'm a <strong>creative developer</strong> (mostly for the web).</p>
-                                <p class="text">This is my portfolio. Please drive around to learn more about me and discover the many secrets of this world.</p>
-                                <p class="text">And don't break anything!</p>
+                                <div class="title">Le monde de Yani</div>
+                                <p class="text">Une île, neuf bâtiments : mes livres, mes films, ma musique, mes dessins, mes records à la salle et le reste.</p>
+                                <p class="text">Prends la voiture et fais le tour. Devant un bâtiment, descends avec <strong>F</strong> et entre à pied ; <strong>P</strong> te met en patins. Dedans, approche-toi d'un présentoir et appuie sur <strong>E</strong>.</p>
+                                <p class="text">Mon portfolio pro est sur <a href="https://www.yanimohellebi.tech" target="_blank" rel="noopener">yanimohellebi.tech</a>.</p>
                             </div>
                         </div>
 
                         <!-- Options -->
                         <div class="js-content content options-content">
                             <div class="content-inner">
-                                <div class="title">Options</div>
+                                <div class="title">Réglages</div>
                                 <table class="options">
                                     <tbody>
                                         <tr>
                                             <td>
-                                                Audio 
+                                                Son
                                             </td>
                                             <td>
                                                 <button class="js-audio-toggle audio-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Toggles sound</div>
+                                                    <div class="tooltip">Coupe ou remet le son</div>
                                                     <img class="icon icon-audio audio-on" src="ui/audio/audioOn.svg" loading="lazy">
                                                     <img class="icon icon-audio audio-off" src="ui/audio/audioOff.svg" loading="lazy">
                                                 </button>
@@ -231,49 +203,49 @@
                                         </tr>
                                         <tr>
                                             <td>
-                                                Quality 
+                                                Qualité
                                             </td>
                                             <td>
                                                 <button class="js-quality-toggle quality-toggle button is-small has-tooltip">
-                                                    <div class="tooltip">Toggles some effects</div>
+                                                    <div class="tooltip">Active ou coupe certains effets</div>
                                                     <span>Low</span>
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
                                             <td>
-                                                I'm stuck!
+                                                Je suis coincé
                                             </td>
                                             <td>
                                                 <button class="js-respawn button is-small has-tooltip">
-                                                    <div class="tooltip">Teleports you to the closest respawn</div>
-                                                    Respawn
+                                                    <div class="tooltip">Te ramène au point de départ le plus proche</div>
+                                                    Revenir
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
                                             <td>
-                                                Reset
+                                                Tout remettre
                                             </td>
                                             <td>
                                                 <button class="js-reset button is-small has-tooltip">
-                                                    <div class="tooltip">Resets every object</div>
-                                                    Reset
+                                                    <div class="tooltip">Remet chaque objet à sa place</div>
+                                                    Remettre
                                                 </button>
                                             </td>
                                         </tr>
                                         <tr>
                                             <td>
-                                                Renderer
+                                                Rendu
                                             </td>
                                             <td>
                                                 <button class="js-renderer button is-small is-disabled is-success has-tooltip">
-                                                    <div class="js-tooltip tooltip">Best for performance</div>
+                                                    <div class="js-tooltip tooltip">Le plus rapide</div>
                                                     <span>WebGPU</span>
                                                 </button>
                                             </td>
                                         </tr>
-                                        <tr>
+                                        <tr style="display: none">
                                             <td>
                                                 Server
                                             </td>
@@ -299,21 +271,21 @@
                                             <span class="icon-container">
                                                 <span class="icon icon-mouse-keyboard"></span>
                                             </span>
-                                            <span class="label">Mouse Keyboard</span>
+                                            <span class="label">Clavier souris</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="touch">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-touch"></span>
                                             </span>
-                                            <span class="label">Mobile Tablet</span>
+                                            <span class="label">Mobile tablette</span>
                                         </button>
                                         <button class="js-tabs-navigation-item tab" data-tabs-name="gamepad">
                                             <div class="active-background"></div>
                                             <span class="icon-container">
                                                 <span class="icon icon-gamepad"></span>
                                             </span>
-                                            <span class="label">Gamepad</span>
+                                            <span class="label">Manette</span>
                                         </button>
                                     </div>
                                     <div class="js-tabs-content text text-small tabs-content">
@@ -323,55 +295,59 @@
                                             <div class="js-tabs-content-inner list">
                                                 <table>
                                                     <tbody>
-                                                        <tr>
-                                                            <td><span class="key">WASD</span> or <span class="key">ARROWS</span></td>
-                                                            <td>Move around</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">SHIFT</span></td>
-                                                            <td>Boost</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">CTRL LEFT</span> or <span class="key">B</span></td>
-                                                            <td>Brake</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">SPACE</span></td>
-                                                            <td>Jump</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">ENTER</span></td>
-                                                            <td>Interact</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">M</span></td>
-                                                            <td>Map</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">L</span></td>
-                                                            <td>Mute</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">T</span></td>
-                                                            <td>Post a whisper</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">R</span></td>
-                                                            <td>Respawn</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">NUM KEYS</span>/<span class="key">NUM PAD</span></td>
-                                                            <td>Activate hydraulics</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">LEFT CLICK (DRAG)</span></td>
-                                                            <td>Move camera</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">H</span></td>
-                                                            <td>Honk</td>
-                                                        </tr>
-                                                    </tbody>
+                <tr>
+                    <td><span class="key">ZQSD</span> ou <span class="key">FLÈCHES</span></td>
+                    <td>Avancer, tourner</td>
+                </tr>
+                <tr>
+                    <td><span class="key">MAJ</span></td>
+                    <td>Turbo, courir</td>
+                </tr>
+                <tr>
+                    <td><span class="key">CTRL GAUCHE</span> ou <span class="key">B</span></td>
+                    <td>Freiner</td>
+                </tr>
+                <tr>
+                    <td><span class="key">ESPACE</span></td>
+                    <td>Sauter</td>
+                </tr>
+                <tr>
+                    <td><span class="key">F</span></td>
+                    <td>Descendre de la voiture, y remonter</td>
+                </tr>
+                <tr>
+                    <td><span class="key">P</span></td>
+                    <td>Mettre ou enlever les patins</td>
+                </tr>
+                <tr>
+                    <td><span class="key">E</span> ou <span class="key">ENTRÉE</span></td>
+                    <td>Interagir</td>
+                </tr>
+                <tr>
+                    <td><span class="key">M</span></td>
+                    <td>Carte</td>
+                </tr>
+                <tr>
+                    <td><span class="key">L</span></td>
+                    <td>Couper le son</td>
+                </tr>
+                <tr>
+                    <td><span class="key">R</span></td>
+                    <td>Revenir au point de départ</td>
+                </tr>
+                <tr>
+                    <td><span class="key">PAVÉ NUM.</span></td>
+                    <td>Vérins de la voiture</td>
+                </tr>
+                <tr>
+                    <td><span class="key">CLIC GAUCHE (GLISSER)</span></td>
+                    <td>Tourner la caméra</td>
+                </tr>
+                <tr>
+                    <td><span class="key">H</span></td>
+                    <td>Klaxon</td>
+                </tr>
+            </tbody>
                                                 </table>
                                             </div>
                                         </div>
@@ -381,19 +357,19 @@
                                             <div class="js-tabs-content-inner list">
                                                 <table>
                                                     <tbody>
-                                                        <tr>
-                                                            <td><span class="key">One finger</span></td>
-                                                            <td>Move the car</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Two fingers</span></td>
-                                                            <td>Move camera / zoom</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Tap (on the car)</span></td>
-                                                            <td>Jump</td>
-                                                        </tr>
-                                                    </tbody>
+                <tr>
+                    <td><span class="key">Un doigt</span></td>
+                    <td>Conduire</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Deux doigts</span></td>
+                    <td>Caméra, zoom</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Toucher la voiture</span></td>
+                    <td>Sauter</td>
+                </tr>
+            </tbody>
                                                 </table>
                                             </div>
                                         </div>
@@ -404,80 +380,80 @@
                                             
                                                 <table>
                                                     <tbody>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">B</span>
-                                                                <span class="is-gamepad-button is-playstation is-icon circle"></span>
-                                                            </td>
-                                                            <td>Boost</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">Y</span>
-                                                                <span class="is-gamepad-button is-playstation is-icon triangle"></span>
-                                                            </td>
-                                                            <td>Jump</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">X</span>
-                                                                <span class="is-gamepad-button is-playstation is-icon square"></span>
-                                                            </td>
-                                                            <td>Brake</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">A</span>
-                                                                <span class="is-gamepad-button is-playstation is-icon cross"></span>
-                                                            </td>
-                                                            <td>Interact / Exit</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">LT</span>
-                                                                <span class="is-gamepad-button is-playstation key">L2</span>
-                                                            </td>
-                                                            <td>Accelerate</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">RT</span>
-                                                                <span class="is-gamepad-button is-playstation key">R2</span>
-                                                            </td>
-                                                            <td>Backward accelerate</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td>
-                                                                <span class="is-gamepad-button is-xbox key">LB / RB</span>
-                                                                <span class="is-gamepad-button is-playstation key">L1 / R1</span>
-                                                            </td>
-                                                            <td>Hydraulics</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Joystick Left</span></td>
-                                                            <td>Turn wheels</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Joystick Left (press)</span></td>
-                                                            <td>Honk</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Joystick Right</span></td>
-                                                            <td>Move camera</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Joystick Right (press)</span></td>
-                                                            <td>Zoom in/out</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Select</span></td>
-                                                            <td>Reset</td>
-                                                        </tr>
-                                                        <tr>
-                                                            <td><span class="key">Start</span></td>
-                                                            <td>Pause</td>
-                                                        </tr>
-                                                    </tbody>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">B</span>
+                        <span class="is-gamepad-button is-playstation is-icon circle"></span>
+                    </td>
+                    <td>Turbo, courir</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">Y</span>
+                        <span class="is-gamepad-button is-playstation is-icon triangle"></span>
+                    </td>
+                    <td>Sauter</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">X</span>
+                        <span class="is-gamepad-button is-playstation is-icon square"></span>
+                    </td>
+                    <td>Freiner</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">A</span>
+                        <span class="is-gamepad-button is-playstation is-icon cross"></span>
+                    </td>
+                    <td>Interagir, fermer</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">RT</span>
+                        <span class="is-gamepad-button is-playstation key">R2</span>
+                    </td>
+                    <td>Accélérer</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">LT</span>
+                        <span class="is-gamepad-button is-playstation key">L2</span>
+                    </td>
+                    <td>Reculer</td>
+                </tr>
+                <tr>
+                    <td>
+                        <span class="is-gamepad-button is-xbox key">LB / RB</span>
+                        <span class="is-gamepad-button is-playstation key">L1 / R1</span>
+                    </td>
+                    <td>Vérins</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Stick gauche</span></td>
+                    <td>Diriger</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Stick gauche (clic)</span></td>
+                    <td>Klaxon ; à pied, les patins</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Stick droit</span></td>
+                    <td>Tourner la caméra</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Stick droit (clic)</span></td>
+                    <td>Descendre de la voiture, y remonter</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Select</span></td>
+                    <td>Revenir au point de départ</td>
+                </tr>
+                <tr>
+                    <td><span class="key">Start</span></td>
+                    <td>Pause</td>
+                </tr>
+            </tbody>
                                                 </table>
                                             </div>
                                         </div>
@@ -489,52 +465,59 @@
                         <!-- Achievements -->
                         <div class="js-content content achievements-content">
                             <div class="content-inner">
-                                <div class="title">Achievements</div>
+                                <div class="title">Succès</div>
                                 <div class="js-global-progress global-progress">
                                     <span class="ratio"><span class="js-current current"></span> / <span class="js-total total"></span></span>
                                     <span class="js-time time">2h 30min 15s</span>
                                 </div>
                                 <div class="rewards-container">
-                                    <div class="title">Rewards</div>
+                                    <div class="title">Peintures</div>
                                     <div class="rewards">
-                                        <button class="js-reward reward has-tooltip" data-name="red" data-default>
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/red.webp" loading="lazy">
+                                        <button class="js-reward reward has-tooltip" data-name="bleu" data-default>
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/bleu.webp" loading="lazy">
+                                            <div class="lock">
+                                                <img class="lock-icon" src="ui/lock.svg" loading="lazy">
+                                            </div>
+                                        </button>
+                                        <button class="js-reward reward has-tooltip is-locked" data-name="red">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/red.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="orange">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/orange.webp" loading="lazy">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/orange.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="white">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/white.webp" loading="lazy">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/white.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="black">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/black.webp" loading="lazy">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/black.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="flames">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/flames.webp" loading="lazy">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/flames.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
                                         </button>
                                         <button class="js-reward reward has-tooltip is-locked" data-name="abyssal">
-                                            <div class="js-tooltip tooltip">Unlock at <strong></strong></div>
-                                            <img class="picture" src="ui/achievements/rewards/abyssal.webp" loading="lazy">
+                                            <div class="js-tooltip tooltip">Débloquée à <strong></strong></div>
+                                            <img class="picture" src="yani/peintures/abyssal.webp" loading="lazy">
                                             <div class="lock">
                                                 <img class="lock-icon" src="ui/lock.svg" loading="lazy">
                                             </div>
@@ -546,7 +529,7 @@
                                 <div class="horizontal-group">
                                 
                                     <button class="js-button-reset button button-reset">
-                                        Reset achievements
+                                        Remettre à zéro
                                     </button>
                                     
                                 </div>
@@ -660,51 +643,24 @@
                         <!-- Behind the scene -->
                         <div class="js-content content behindTheScene-content">
                             <div class="content-inner">
-                                <div class="title">Behind the scene</div>
+                                <div class="title">Coulisses</div>
                                 <p class="text">
-                                    Thank you for visiting my portfolio!
-                                    <br />If you are curious about the stack and how I built this project, here’s everything you need to know.
+                                    Le moteur du jeu vient du portfolio de <strong>Bruno Simon</strong>, publié sous <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer">licence MIT</a> : <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">folio-2025</a>. J'en ai gardé la physique, l'eau, la météo, l'herbe, les arbres et quelques objets (bancs, lampadaires, briques, caisses).
                                 </p>
-                                
-                                <h2 class="title">Three.js</h2>
+                                <h2 class="title">Ce que j'ai fait</h2>
                                 <p class="text">
-                                    <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a> is the library I’m using to render this 3D world.
-                                    <br />It was created by <strong>mr.doob</strong> (<a href="https://x.com/mrdoob" target="_blank" rel="noreferrer">X</a>, <a href="http://github.com/mrdoob" target="_blank" rel="noreferrer">GitHub</a>), followed by hundreds of awesome developers, one of which being Sunag (<a href="https://x.com/sea3dformat" target="_blank" rel="noreferrer">X</a>, <a href="https://github.com/sunag" target="_blank" rel="noreferrer">GitHub</a>) who added <a href="https://github.com/mrdoob/three.js/wiki/Three.js-Shading-Language" target="_blank" rel="noreferrer">TSL</a>, enabling the use of both WebGL and WebGPU, making this portfolio possible.
+                                    L'île, les neuf bâtiments et leurs intérieurs, la voiture et le personnage sont modélisés dans Blender par script. Le personnage, la marche, les patins et la nage sont ajoutés au moteur, comme les panneaux de contenu.
                                 </p>
-                                
-                                <h2 class="title">Three.js Journey</h2>
-                                <p class="text">
-                                    If you want to learn Three.js, I got you covered with this <a href="https://threejs-journey.com" target="_blank" rel="noreferrer">huge course</a>.
-                                    <br />It contains everything you need to start building awesome stuff with Three.js (and much more).
-                                </p>
-                                
-                                <h2 class="title">Devlogs</h2>
-                                <p class="text">
-                                    I’ve been making devlogs since the very start of this portfolio and you can find them all on my <a href="https://www.youtube.com/playlist?list=PL5nApUt6Z8sTZxEsEMd8x89OCKCAAfNL0" target="_blank" rel="noreferrer">Youtube channel</a>.
-                                </p>
-                                
-                                <h2 class="title">Source code</h2>
-                                <p class="text">
-                                    The code is available on <a href="https://github.com/brunosimon/folio-2025" target="_blank" rel="noreferrer">GitHub</a> under <a href="https://choosealicense.com/licenses/mit/" target="_blank" rel="noreferrer">MIT license</a>. Even the Blender files are there, so have fun!
-                                    <br />For security reasons, I’m not sharing the server code, but the portfolio works without it.
-                                </p>
-                                
-                                <h2 class="title">Musics</h2>
-                                <p class="text">
-                                    The music you hear was made especially for this portfolio by the awesome Kounine (<a href="https://linktr.ee/Kounine" target="_blank" rel="noreferrer">Linktree</a>).
-                                    <br />They are now under <a href="https://choosealicense.com/licenses/cc0-1.0/" target="_blank" rel="noreferrer">CC0 license</a>, meaning you can do whatever you want with them!
-                                    <br />Download them <a href="https://github.com/brunosimon/folio-2025/tree/main/static/sounds/musics" target="_blank" rel="noreferrer">here</a>.
-                                </p>
-
-                                <h2 class="title">Some more links</h2>
+                                <h2 class="title">Outils</h2>
                                 <ul class="text">
-                                    <li>Physics library ⇒ <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
-                                    <li>Audio library ⇒ <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
-                                    <li>Fonts ⇒ <a href="https://fonts.google.com/specimen/Amatic+SC" target="_blank" rel="noreferrer">Amatic SC</a> & <a href="https://fonts.google.com/specimen/Nunito?query=Nunito" target="_blank" rel="noreferrer">Nunito</a></li>
+                                    <li>Rendu : <a href="https://threejs.org" target="_blank" rel="noreferrer">Three.js</a></li>
+                                    <li>Physique : <a href="https://rapier.rs" target="_blank" rel="noreferrer">Rapier</a></li>
+                                    <li>Son : <a href="https://howlerjs.com" target="_blank" rel="noreferrer">Howler.js</a></li>
+                                    <li>Modèles : <a href="https://www.blender.org" target="_blank" rel="noreferrer">Blender</a></li>
+                                    <li>Polices : Bricolage Grotesque, Fraunces, Bebas Neue, Caveat, Press Start 2P, Special Elite, Nunito, Amatic SC (Google Fonts)</li>
                                 </ul>
-
                                 <p class="text text-faded text-align-right">
-                                    — Bruno
+                                    Yani
                                 </p>
                             </div>
                         </div>
@@ -788,50 +744,6 @@
                                 Restart
                             </button>
 
-                        </div>
-                    
-                    </div>
-                </div>
-            </div>
-
-            <!-- Discord -->
-            <div class="js-modal modal discord" data-name="discord">
-                <div class="container">
-                    <div class="content">
-                        <button class="js-close close">
-                            <img class="icon is-default" src="ui/close.svg" loading="lazy">
-                            <span class="icon is-xbox">A</span>
-                        </button>
-
-                        <div class="title"><img src="ui/discord.svg" loading="lazy"> Discord</div>
-
-                        <div class="items">
-                            <div class="item">
-                                <div class="title-container">
-                                    <div class="line left"></div>
-                                    <div class="title">Public server</div>
-                                    <div class="line right"></div>
-                                </div>
-                                <p>Come hang out with the community<span class="optional">, show us your projects and ask us anything</span>.</p>
-                                <div class="button-container">
-                                    <a href="https://discord.com/channels/769928116701233152/1445064878384480288" target="_blank" rel="noreferrer" class="button">
-                                        Join server
-                                    </a>
-                                </div>
-                            </div>
-                            <div class="item">
-                                <div class="title-container">
-                                    <div class="line left"></div>
-                                    <div class="title">Private messages</div>
-                                    <div class="line right"></div>
-                                </div>
-                                <p>Contact me directly.<span class="optional"><br />I have to warn you, I try to answer everyone, but it might take a while.</span></p>
-                                <div class="button-container">
-                                    <a href="https://discord.com/users/202907325722263553" target="_blank" rel="noreferrer" class="button">
-                                        Start chating
-                                    </a>
-                                </div>
-                            </div>
                         </div>
                     
                     </div>

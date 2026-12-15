@@ -148,13 +148,16 @@ export class Intro
             let cachedTexture = this.text.textures.get(name)
             if(!cachedTexture)
             {
-                const loader = this.game.resourcesLoader.getLoader('textureKtx')
+                // libellés en français (static/yani/intro), en PNG : on garde l'orientation du KTX d'origine
+                const loader = this.game.resourcesLoader.getLoader('texture')
                 
-                const resourcePath = `intro/${name}Label.ktx`
+                const resourcePath = `yani/intro/${name}.png`
                 loader.load(
                     resourcePath,
                     (loadedTexture) =>
                     {
+                        loadedTexture.flipY = false
+                        loadedTexture.needsUpdate = true
                         this.text.textures.set(name, loadedTexture)
 
                         // Update material and mesh
