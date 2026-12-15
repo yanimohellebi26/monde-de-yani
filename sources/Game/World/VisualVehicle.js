@@ -132,6 +132,8 @@ export class VisualVehicle
 
         this.paints.choices = {}
         this.paints.choices.red = this.game.materials.getFromName('redGradient')
+        // la couleur de Yani : bleu
+        this.paints.choices.bleu = this.game.materials.createGradient('bleuGradient', '#6f9bff', '#22378f', this.game.materials.debugPanel?.addFolder({ title: 'bleuGradient' }))
         this.paints.choices.orange = this.game.materials.createGradient('orangeGradient', '#ff940d', '#af0071', this.game.materials.debugPanel?.addFolder({ title: 'orangeGradient' }))
         this.paints.choices.white = this.game.materials.createGradient('whiteGradient', '#ffffff', '#b5b5b5', this.game.materials.debugPanel?.addFolder({ title: 'whiteGradient' }))
         this.paints.choices.black = this.game.materials.createGradient('blackGradient', '#626262', '#262526', this.game.materials.debugPanel?.addFolder({ title: 'blackGradient' }))
@@ -237,8 +239,9 @@ export class VisualVehicle
             }
         }
         
-        // From achievemnts
-        this.paints.changeTo(this.game.achievements.rewards.current.name)
+        // bleu par défaut ; les récompenses peuvent la repeindre
+        const recompense = this.game.achievements.rewards.current?.name
+        this.paints.changeTo(recompense && recompense !== 'red' ? recompense : 'bleu')
 
         this.game.achievements.events.on('rewardActiveChange', (reward) =>
         {
