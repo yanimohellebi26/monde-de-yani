@@ -31,3 +31,7 @@ static/fonts/
 static/playground/
 static/sounds/
 resources/
+
+# modèles bruts exportés par blender/*.py ; le jeu charge les versions -draco (scripts/compresser-yani.sh)
+static/yani/*.glb
+!static/yani/*-draco.glb

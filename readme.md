@@ -1,151 +1,79 @@
-# Folio 2025
+# Le monde de Yani
 
-![image info](./static/social/share-image.png)
+Une petite île en 3D qu'on visite en voiture, à pied ou en patins. Chaque bâtiment correspond à une
+chose que j'aime : la bibliothèque pour mes lectures, le cinéma, le disquaire, le musée de mes
+dessins, la salle de sport, la salle des écrits, la salle anime et manga, l'arcade et mon bureau.
+Au nord, il y a une piste d'athlétisme avec un chrono et une piscine.
 
-## Setup
+Mon portfolio pro est sur [yanimohellebi.tech](https://yanimohellebi.tech). Ici, c'est le reste.
 
-Create `.env` file based on `.env.example`
+## D'où vient le moteur
 
-Download and install [Node.js](https://nodejs.org/en/download/) then run this followed commands:
+Le projet part du code de [folio-2025](https://github.com/brunosimon/folio-2025), le portfolio de
+Bruno Simon, publié sous licence MIT (voir `license.md`). Son moteur est gardé tel quel : rendu
+WebGPU avec TSL, physique Rapier, herbe, eau, vent, météo, cycle jour/nuit et voiture physique.
+J'ai aussi gardé une partie de ses objets : arbres, buissons, fleurs, bancs, lampadaires, lanternes,
+barrières, briques et caisses explosives, replacés sur mon île.
 
-``` bash
-# Install dependencies
+Ce qui est fait pour ce projet :
+
+- l'île (terrain, chemins, placements), la fontaine, l'arche d'entrée, la piste et la piscine ;
+- les neuf bâtiments et leur intérieur, le personnage et la voiture, tous modélisés par script
+  Blender dans `blender/` ;
+- la marche, la course, le saut, les patins et la nage (`sources/yani/Pieton.js`) ;
+- les panneaux de contenu, le chrono du tour de piste, la carte, les succès et les textes en
+  français.
+
+## Lancer le projet
+
+Il faut Node.js. Copier `.env.example` en `.env`, puis :
+
+```bash
 npm install --force
-
-# Serve at localhost:1234
-npm run dev
-
-# Build for production in the dist/ directory
-npm run build
+npm run dev      # adresse affichée par Vite (port 5173 par défaut)
+npm run build    # version de production dans dist/
 ```
 
-## Game loop
+Dans le `.env`, laisser `VITE_COMPRESSED` vide : les textures de l'île sont en PNG.
 
-#### 0
+## Touches
 
-- Time
-- Inputs
+| Action | Clavier | Manette |
+| --- | --- | --- |
+| Avancer, tourner | flèches ou ZQSD | croix directionnelle, R2 |
+| Turbo, courir | Maj | rond |
+| Sauter | Espace | triangle |
+| Descendre de la voiture, y remonter | F | R3 |
+| Mettre ou enlever les patins | P | L3 |
+| Interagir | E ou Entrée | croix |
+| Carte | M | |
+| Revenir au départ | R | select |
 
-#### 1
+## Modifier le contenu
 
-- Player:pre-physics (Inputs)
+Les listes (livres, films, albums, animes, records…) sont dans `sources/yani/contenu/`. Les textes
+de la salle des écrits sont des fichiers Markdown dans `sources/yani/contenu/ecrits/`. Les fiches
+marquées `EXEMPLE = true` contiennent des données d'exemple à remplacer.
 
-#### 2
+## Refaire les modèles
 
-- PhysicalVehicle:pre-physics (Player:pre-physics)
+Les modèles sont générés par des scripts, sans rien faire à la main dans Blender :
 
-#### 3
+```bash
+python3 scripts/terrain.py        # terrain.png et terrain.glb
+python3 scripts/placements.py     # arbres, buissons, bancs, lampadaires…
+python3 scripts/carte.py          # carte de jour et de nuit
+blender -b --factory-startup --python blender/batiments.py
+blender -b --factory-startup --python blender/decor.py
+blender -b --factory-startup --python blender/perso.py
+blender -b --factory-startup --python blender/voiture.py
+./scripts/compresser-yani.sh      # static/yani/*.glb -> *-draco.glb, chargés par le jeu
+```
 
-- Physics
+`blender/layout.json` fixe la position des bâtiments, de la place, de la piste et de la piscine.
+Les images de référence générées avant la modélisation sont dans `concepts/`
+(`scripts/concept.py`).
 
-#### 4
+## Licence
 
-- PhysicsWireframe (Physics)
-- Objects (Physics)
-
-#### 5
-
-- PhysicalVehicle:post-physics (Player:pre-physics)
-
-#### 6
-
-- Player:post-physics (Physics, PhysicalVehicle:post-physics)
-
-#### 7
-
-- View (Inputs, Player:post-physics)
-
-#### 8
-
-- Intro
-- DayCycles
-- YearCycles
-- Weather (DayCycles, YearCycles)
-- Zones (Player:post-physics)
-- VisualVehicle (PhysicalVehicle:post-physics, Inputs, Player:post-physics, View)
-
-#### 9
-
-- Wind (Weather)
-- Lighting (DayCycles, View)
-- Tornado (DayCycles, PhysicalVehicle)
-- InteractivePoints (Player:post-physics)
-- Tracks (VisualVehicle)
-
-#### 10
-
-- Area++ (View, PhysicalVehicle:post-physics, Player:post-physics, Wind)
-- Foliage (VisualVehicle, View)
-- Fog (View)
-- Reveal (DayCycles)
-- Terrain (Tracks)
-- Trails (PhysicalVehicle)
-- Floor (View)
-- Grass (View, Wind)
-- Leaves (View, PhysicalVehicle)
-- Lightnings (View, Weather)
-- RainLines (View, Weather, Reveal)
-- Snow (View, Weather, Reveal, Tracks)
-- VisualTornado (Tornado)
-- WaterSurface (Weather, View)
-- Benches (Objects)
-- Bricks (Objects)
-- ExplosiveCrates (Objects)
-- Fences (Objects)
-- Lanterns (Objects)
-- Whispers (Player)
-
-#### 13
-
-- InstancedGroup (Objects, [SpecificObjects])
-
-#### 14
-
-- Audio (View, Objects)
-- Notifications
-- Title (PhysicalVehicle:post-physics)
-
-#### 998
-
-- Rendering
-
-#### 999
-
-- Monitoring
-
-## Blender
-
-### Export
-
-- Mute the palette texture node (loaded and set in Three.js `Material` directly)
-- Use corresponding export presets
-- Don't use compression (will be done later)
-
-### Compress
-
-Run `npm run compress`
-
-Will do the following
-
-#### GLB
-
-- Traverses the `static/` folder looking for glb files (ignoring already compressed files)
-- Compresses embeded texture with `etc1s --quality 255` (lossy, GPU friendly)
-- Generates new files to preserve originals
-
-#### Texture files
-
-- Traverses the `static/` folder looking for `png|jpg` files (ignoring non-model related folders)
-- Compresses with default preset to `--encode etc1s --qlevel 255` (lossy, GPU friendly) or specific preset according to path
-- Generates new files to preserve originals
-
-#### UI files
-
-- Traverses the `static/ui.` folder looking for `png|jpg` files
-- Compresses to WebP
-
-#### Resources
-
-- https://gltf-transform.dev/cli
-- https://github.com/KhronosGroup/KTX-Software?tab=readme-ov-file
-- https://github.khronos.org/KTX-Software/ktxtools/toktx.html
+Le code d'origine est sous licence MIT, © 2025 Bruno Simon (`license.md`).
