@@ -1,0 +1,660 @@
+import * as THREE from 'three/webgpu'
+import { Game } from '../Game/Game.js'
+import { Player } from '../Game/Player.js'
+
+/**
+ * Yani à pied, en patins ou à la nage.
+ *
+ * Physique : corps cinématique + capsule, piloté par le contrôleur de personnage de Rapier
+ * (marches, pentes, collage au sol, poussée des objets dynamiques).
+ * Sensations : accélération et freinage progressifs, saut à hauteur variable, « coyote time »
+ * (on peut encore sauter juste après avoir quitté un bord), saut mémorisé juste avant
+ * l'atterrissage, glisse et dérapage en patins, nage quand l'eau est profonde.
+ * Animation : procédurale, pilotée par la vitesse réelle et l'état (pas de clips).
+ *
+ * Touches : flèches / ZQSD, Maj pour courir, Espace pour sauter, F pour la voiture, P pour les patins.
+ */
+
+const REGLAGES = {
+    marche: 3.4,
+    course: 6.4,
+    patins: 11,
+    patinsPoussee: 14,
+    nage: 2.6,
+    accelSol: 30,
+    freinSol: 34,
+    accelAir: 10,
+    accelPatins: 7,
+    frottementPatins: 1.6,
+    viragePatins: 3.2,
+    gravite: 26,
+    graviteChute: 1.65,
+    graviteRelache: 2.3,
+    hauteurSaut: 1.15,
+    hauteurSautPatins: 0.95,
+    coyote: 0.12,
+    memoireSaut: 0.14,
+    vitesseMaxChute: 30,
+}
+
+const ECHELLE = 1.2 // la figurine Blender fait 1,38 m ; un peu plus grande à l'écran
+const TMP = new THREE.Vector3()
+const TMP2 = new THREE.Vector3()
+
+function amortir(actuel, cible, vitesse, dt)
+{
+    return actuel + (cible - actuel) * (1 - Math.exp(- vitesse * dt))
+}
+
+function angleVers(actuel, cible, vitesse, dt)
+{
+    let delta = cible - actuel
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta))
+    return actuel + delta * (1 - Math.exp(- vitesse * dt))
+}
+
+export class Pieton
+{
+    constructor()
+    {
+        this.game = Game.getInstance()
+
+        this.actif = false
+        this.patins = false
+        this.nage = false
+        this.auSol = false
+        this.position = new THREE.Vector3(0, -50, 0)
+        this.vitesse = new THREE.Vector3()
+        this.cap = 0
+        this.tempsEnLAir = 0
+        this.sautDemande = -1
+        this.sautEnCours = false
+        this.phase = 0
+        this.ecrasement = 0
+        this.ecrasementVitesse = 0
+        this.inclinaison = 0
+        this.capPrecedent = 0
+        this.vitesseChute = 0
+
+        this.setModel()
+        this.setPhysique()
+        this.setEntrees()
+        this.setIndice()
+
+        // après la physique (6) : on lit la position et on anime
+        this.game.ticker.events.on('tick', () =>
+        {
+            this.updateVisuel()
+        }, 7)
+    }
+
+    // ------------------------------------------------------------------ modèle
+
+    setModel()
+    {
+        this.model = this.game.resources.yaniPerso.scene
+        this.game.materials.updateObject(this.model)
+        this.p = {}
+        this.model.traverse((child) =>
+        {
+            this.p[child.name] = child
+            if(child.isMesh)
+            {
+                child.castShadow = true
+                child.receiveShadow = true
+            }
+        })
+        this.p.patinG.visible = false
+        this.p.patinD.visible = false
+        this.repos = {}
+        for(const nom of [ 'bassin', 'torse', 'tete', 'sac' ])
+            this.repos[nom] = this.p[nom].position.clone()
+        this.model.visible = false
+        this.game.scene.add(this.model)
+    }
+
+    // ------------------------------------------------------------------ physique
+
+    setPhysique()
+    {
+        const RAPIER = this.game.RAPIER
+        const monde = this.game.physics.world
+
+        this.rayon = 0.27
+        this.demiHauteur = 0.52
+
+        this.corps = monde.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(0, -50, 0))
+        const description = RAPIER.ColliderDesc.capsule(this.demiHauteur, this.rayon)
+            .setTranslation(0, this.demiHauteur + this.rayon, 0)
+            .setFriction(0.3)
+            .setCollisionGroups(this.game.physics.categories.object)
+        this.collider = monde.createCollider(description, this.corps)
+        this.collider.setEnabled(false)
+
+        this.controleur = monde.createCharacterController(0.03)
+        this.controleur.setUp({ x: 0, y: 1, z: 0 })
+        this.controleur.enableAutostep(0.4, 0.12, false)
+        this.controleur.enableSnapToGround(0.35)
+        this.controleur.setMaxSlopeClimbAngle(THREE.MathUtils.degToRad(52))
+        this.controleur.setMinSlopeSlideAngle(THREE.MathUtils.degToRad(42))
+        this.controleur.setApplyImpulsesToDynamicBodies(true)
+        this.controleur.setCharacterMass(4)
+        this.filtre = RAPIER.QueryFilterFlags.EXCLUDE_SENSORS
+    }
+
+    placer(position)
+    {
+        this.position.copy(position)
+        this.corps.setTranslation(position, true)
+        this.corps.setNextKinematicTranslation(position)
+        this.vitesse.set(0, 0, 0)
+    }
+
+    // ------------------------------------------------------------------ entrées
+
+    setEntrees()
+    {
+        this.game.inputs.addActions([
+            { name: 'vehicule', categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyF', 'Gamepad.r3' ] },
+            { name: 'patins',   categories: [ 'wandering', 'racing' ], keys: [ 'Keyboard.KeyP', 'Gamepad.l3' ] },
+        ])
+
+        this.game.inputs.events.on('vehicule', (action) =>
+        {
+            if(!action.active || this.game.player.state !== Player.STATE_DEFAULT)
+                return
+            if(this.actif)
+                this.monter()
+            else
+                this.descendre()
+        })
+
+        this.game.inputs.events.on('patins', (action) =>
+        {
+            if(!action.active || !this.actif || this.nage)
+                return
+            this.patins = !this.patins
+            this.p.patinG.visible = this.patins
+            this.p.patinD.visible = this.patins
+            this.ecrasementVitesse -= 3
+            this.montrerIndice(this.patins ? 'En patins : Maj pour pousser, P pour les enlever' : 'À pied : Maj pour courir', 2.5)
+        })
+
+        this.game.inputs.events.on('suspensions', (action) =>
+        {
+            if(action.active && this.actif)
+                this.sautDemande = this.game.ticker.elapsed
+        })
+    }
+
+    direction()
+    {
+        // directions relatives à la caméra (on pousse « vers le haut de l'écran »)
+        const actions = this.game.inputs.actions
+        let x = 0
+        let y = 0
+        if(actions.get('forward').active) y += 1
+        if(actions.get('backward').active) y -= 1
+        if(actions.get('right').active) x += 1
+        if(actions.get('left').active) x -= 1
+
+        const joystick = this.game.inputs.gamepad?.joysticks?.left
+        if(x === 0 && y === 0 && joystick?.active)
+        {
+            x = joystick.safeX
+            y = - joystick.safeY
+        }
+
+        const nipple = this.game.inputs.nipple
+        if(x === 0 && y === 0 && nipple?.active && nipple.progress > 0)
+        {
+            const a = nipple.angle ?? 0
+            x = Math.cos(a) * nipple.progress
+            y = Math.sin(a) * nipple.progress
+        }
+
+        const camera = this.game.view.camera
+        camera.getWorldDirection(TMP)
+        TMP.y = 0
+        TMP.normalize()
+        const avant = TMP
+        const droite = TMP2.set(- avant.z, 0, avant.x)
+        const d = new THREE.Vector3().addScaledVector(avant, y).addScaledVector(droite, x)
+        if(d.lengthSq() > 1)
+            d.normalize()
+        return d
+    }
+
+    // ------------------------------------------------------------------ voiture
+
+    descendre()
+    {
+        const voiture = this.game.physicalVehicle
+        if(voiture.xzSpeed > 3)
+        {
+            this.montrerIndice('Ralentis pour descendre', 1.5)
+            return
+        }
+        const f = voiture.forward
+        const cote = new THREE.Vector3(f.z, 0, - f.x).normalize()
+        const depart = voiture.position.clone().addScaledVector(cote, 1.9)
+        depart.y = voiture.position.y + 0.4
+
+        this.actif = true
+        this.collider.setEnabled(true)
+        this.placer(depart)
+        this.cap = Math.atan2(cote.x, cote.z)
+        this.vitesse.copy(cote).multiplyScalar(2.5)
+        this.vitesse.y = 4
+        this.model.visible = true
+        this.zoomVoiture = this.game.view.zoom.baseRatio
+        this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, 0.82)
+        this.montrerIndice('F pour remonter dans la voiture, P pour les patins', 3)
+    }
+
+    monter()
+    {
+        const voiture = this.game.physicalVehicle
+        if(this.position.distanceTo(voiture.position) > 3.4)
+        {
+            this.montrerIndice('Rapproche-toi de la voiture', 1.5)
+            return
+        }
+        this.actif = false
+        this.nage = false
+        this.collider.setEnabled(false)
+        this.model.visible = false
+        this.placer(new THREE.Vector3(0, -50, 0))
+        if(typeof this.zoomVoiture === 'number')
+            this.game.view.zoom.baseRatio = this.zoomVoiture
+        this.cacherIndice()
+    }
+
+    teleporter(position)
+    {
+        if(!this.actif)
+            return
+        this.placer(TMP.copy(position).setY(position.y + 0.5))
+    }
+
+    // ------------------------------------------------------------------ physique, avant le pas de Rapier
+
+    updatePrePhysics()
+    {
+        if(!this.actif)
+            return
+
+        const R = REGLAGES
+        const dt = Math.min(this.game.ticker.deltaScaled, 1 / 20)
+        const t = this.game.ticker.elapsed
+        const libre = this.game.player.state === Player.STATE_DEFAULT
+        const entree = libre ? this.direction() : new THREE.Vector3()
+        const course = libre && this.game.inputs.actions.get('boost').active
+        const niveauEau = this.game.water.surfaceElevation
+
+        // nage : l'eau monte au-dessus de la taille
+        const profondeur = niveauEau - this.position.y
+        if(!this.nage && profondeur > 0.9)
+        {
+            this.nage = true
+            this.patins = false
+            this.p.patinG.visible = this.p.patinD.visible = false
+        }
+        else if(this.nage && profondeur < 0.75 && this.auSol)
+            this.nage = false
+
+        // --- horizontal
+        const vh = TMP.set(this.vitesse.x, 0, this.vitesse.z)
+        if(this.nage)
+        {
+            const cible = entree.clone().multiplyScalar(R.nage)
+            vh.lerp(cible, 1 - Math.exp(- 3 * dt))
+        }
+        else if(this.patins)
+        {
+            const max = course ? R.patinsPoussee : R.patins
+            const v = vh.length()
+            if(entree.lengthSq() > 0.01)
+            {
+                // on tourne la glisse vers l'entrée, à vitesse angulaire limitée (dérapage)
+                const capVoulu = Math.atan2(entree.x, entree.z)
+                const capActuel = v > 0.3 ? Math.atan2(vh.x, vh.z) : capVoulu
+                const nouveau = angleVers(capActuel, capVoulu, this.auSol ? R.viragePatins : 1.2, dt)
+                const vitesseCible = Math.min(max, v + R.accelPatins * entree.length() * dt * (course ? 1.6 : 1))
+                vh.set(Math.sin(nouveau), 0, Math.cos(nouveau)).multiplyScalar(Math.max(vitesseCible, v * 0.995))
+                if(vh.length() > max)
+                    vh.setLength(amortir(vh.length(), max, 2, dt))
+            }
+            else if(this.auSol)
+            {
+                // roue libre
+                vh.setLength(Math.max(0, v - R.frottementPatins * dt))
+            }
+        }
+        else
+        {
+            const max = course ? R.course : R.marche
+            const cible = entree.clone().multiplyScalar(max)
+            const accel = this.auSol ? (cible.lengthSq() > vh.lengthSq() ? R.accelSol : R.freinSol) : R.accelAir
+            const ecart = cible.sub(vh)
+            const pas = accel * dt
+            if(ecart.length() <= pas)
+                vh.add(ecart)
+            else
+                vh.addScaledVector(ecart.normalize(), pas)
+        }
+
+        // --- vertical
+        if(this.auSol)
+            this.tempsEnLAir = 0
+        else
+            this.tempsEnLAir += dt
+
+        const sautMemorise = t - this.sautDemande < R.memoireSaut
+        const peutSauter = (this.auSol || this.tempsEnLAir < R.coyote) && !this.sautEnCours
+        if(this.nage)
+        {
+            const cibleY = niveauEau - 0.98 + Math.sin(t * 2.4) * 0.03
+            this.vitesse.y = amortir(this.vitesse.y, (cibleY - this.position.y) * 5, 8, dt)
+            if(sautMemorise && profondeur < 1.2)
+            {
+                this.vitesse.y = 5.5
+                this.sautDemande = -1
+            }
+        }
+        else if(sautMemorise && peutSauter)
+        {
+            const h = this.patins ? R.hauteurSautPatins : R.hauteurSaut
+            this.vitesse.y = Math.sqrt(2 * R.gravite * h)
+            this.sautDemande = -1
+            this.sautEnCours = true
+            this.auSol = false
+            this.tempsEnLAir = R.coyote
+            this.ecrasementVitesse += 4
+        }
+        else
+        {
+            let g = R.gravite
+            if(this.vitesse.y < 0)
+                g *= R.graviteChute
+            else if(!this.game.inputs.actions.get('suspensions').active)
+                g *= R.graviteRelache
+            this.vitesse.y = Math.max(- R.vitesseMaxChute, this.vitesse.y - g * dt)
+            if(this.auSol && this.vitesse.y < 0)
+                this.vitesse.y = -1
+        }
+
+        this.vitesse.x = vh.x
+        this.vitesse.z = vh.z
+
+        // --- déplacement avec collisions
+        const voulu = { x: this.vitesse.x * dt, y: this.vitesse.y * dt, z: this.vitesse.z * dt }
+        this.controleur.computeColliderMovement(this.collider, voulu, this.filtre)
+        const m = this.controleur.computedMovement()
+        const etaitAuSol = this.auSol
+        this.auSol = this.controleur.computedGrounded()
+
+        // on garde la vitesse réellement obtenue (un mur arrête, un plafond coupe le saut)
+        if(dt > 0)
+        {
+            if(Math.abs(m.x) < Math.abs(voulu.x) * 0.98)
+                this.vitesse.x = m.x / dt
+            if(Math.abs(m.z) < Math.abs(voulu.z) * 0.98)
+                this.vitesse.z = m.z / dt
+            if(this.vitesse.y > 0 && m.y < voulu.y * 0.5)
+                this.vitesse.y = 0
+        }
+
+        if(this.auSol && !etaitAuSol)
+        {
+            // atterrissage : l'écrasement dépend de la vitesse de chute
+            const impact = Math.min(1, Math.max(0, - this.vitesseChute / 14))
+            this.ecrasementVitesse -= 2 + impact * 9
+            this.sautEnCours = false
+        }
+        if(this.auSol)
+            this.sautEnCours = this.vitesse.y > 0.5 && this.sautEnCours
+        this.vitesseChute = this.vitesse.y
+
+        const p = this.corps.translation()
+        this.corps.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z })
+
+        // chute hors du monde
+        if(p.y < -20)
+            this.game.player.respawn()
+    }
+
+    updatePostPhysics()
+    {
+        if(!this.actif)
+            return
+        const p = this.corps.translation()
+        this.position.set(p.x, p.y, p.z)
+    }
+
+    // ------------------------------------------------------------------ animation
+
+    updateVisuel()
+    {
+        if(!this.actif)
+            return
+
+        const dt = Math.min(this.game.ticker.delta, 1 / 20)
+        const t = this.game.ticker.elapsed
+        const p = this.p
+        const vh = Math.hypot(this.vitesse.x, this.vitesse.z)
+
+        // orientation : on regarde là où on va
+        if(vh > 0.4)
+            this.cap = angleVers(this.cap, Math.atan2(this.vitesse.x, this.vitesse.z), this.patins ? 6 : 12, dt)
+        const vitesseCap = Math.atan2(Math.sin(this.cap - this.capPrecedent), Math.cos(this.cap - this.capPrecedent)) / Math.max(dt, 1e-4)
+        this.capPrecedent = this.cap
+        this.inclinaison = amortir(this.inclinaison, THREE.MathUtils.clamp(- vitesseCap * vh * 0.025, -0.45, 0.45), 8, dt)
+
+        // ressort d'écrasement (atterrissage, saut)
+        this.ecrasementVitesse += (- this.ecrasement * 260 - this.ecrasementVitesse * 16) * dt
+        this.ecrasement += this.ecrasementVitesse * dt
+        const s = THREE.MathUtils.clamp(this.ecrasement, -0.35, 0.3)
+
+        const surelevation = this.patins ? 0.077 * ECHELLE : 0
+        this.model.position.set(this.position.x, this.position.y + surelevation, this.position.z)
+        this.model.rotation.set(0, this.cap, 0)
+        this.model.scale.set(ECHELLE * (1 - s * 0.5), ECHELLE * (1 + s), ECHELLE * (1 - s * 0.5))
+
+        // pose cible
+        const c = {
+            bassinY: 0, bassinX: 0, bassinZ: this.inclinaison, torseX: 0, torseY: 0, teteX: 0, teteY: 0, sacX: 0,
+            hancheGX: 0, hancheDX: 0, hancheGZ: 0, hancheDZ: 0, genouGX: 0, genouDX: 0, chevilleGX: 0, chevilleDX: 0,
+            epauleGX: 0, epauleDX: 0, epauleGZ: 0.1, epauleDZ: -0.1, epauleGY: 0, epauleDY: 0, coudeGX: -0.15, coudeDX: -0.15,
+        }
+
+        if(this.nage)
+        {
+            // crawl
+            this.phase += dt * (2.2 + vh * 1.4)
+            const a = this.phase
+            c.bassinX = 1.25
+            c.bassinY = 0.15
+            c.teteX = -0.9
+            c.epauleGX = - a % (Math.PI * 2)
+            c.epauleDX = - (a + Math.PI) % (Math.PI * 2)
+            c.epauleGZ = 0.25
+            c.epauleDZ = -0.25
+            c.coudeGX = -0.3
+            c.coudeDX = -0.3
+            c.hancheGX = Math.sin(t * 11) * 0.3
+            c.hancheDX = - Math.sin(t * 11) * 0.3
+            c.genouGX = 0.15
+            c.genouDX = 0.15
+            c.chevilleGX = 0.6
+            c.chevilleDX = 0.6
+            this.poserDirect(c, 'epauleGX', 'epauleDX')
+        }
+        else if(!this.auSol && this.tempsEnLAir > 0.06)
+        {
+            // en l'air : jambes repliées à la montée, bras qui moulinent à la descente
+            const monte = this.vitesse.y > 0
+            c.hancheGX = monte ? -0.9 : -0.4
+            c.genouGX = monte ? 1.3 : 0.5
+            c.hancheDX = monte ? 0.25 : -0.1
+            c.genouDX = monte ? 0.35 : 0.4
+            c.epauleGZ = monte ? 0.5 : 1.1 + Math.sin(t * 16) * 0.35
+            c.epauleDZ = monte ? -0.5 : -1.1 - Math.sin(t * 16 + 1) * 0.35
+            c.epauleGX = monte ? -0.6 : -0.2
+            c.epauleDX = monte ? 0.4 : -0.2
+            c.coudeGX = -0.6
+            c.coudeDX = -0.6
+            c.torseX = monte ? 0.15 : -0.1
+            c.teteX = monte ? -0.15 : 0.2
+        }
+        else if(this.patins)
+        {
+            // patinage : accroupi, poussées latérales alternées
+            const pousse = vh > 1 && this.direction().lengthSq() > 0.01
+            this.phase += vh * dt / 2.4 * Math.PI * 2 * (pousse ? 1 : 0.2)
+            const a = this.phase
+            const amp = pousse ? Math.min(1, vh / 6) : 0
+            c.bassinY = -0.07
+            c.torseX = 0.35 + vh * 0.012
+            c.hancheGX = -0.45 + Math.max(0, Math.sin(a)) * 0.5 * amp
+            c.hancheDX = -0.45 + Math.max(0, - Math.sin(a)) * 0.5 * amp
+            c.hancheGZ = 0.08 + Math.max(0, Math.sin(a)) * 0.45 * amp
+            c.hancheDZ = -0.08 - Math.max(0, - Math.sin(a)) * 0.45 * amp
+            c.genouGX = 0.75 - Math.max(0, Math.sin(a)) * 0.4 * amp
+            c.genouDX = 0.75 - Math.max(0, - Math.sin(a)) * 0.4 * amp
+            c.chevilleGX = -0.3
+            c.chevilleDX = -0.3
+            c.epauleGX = pousse ? Math.sin(a) * 0.7 : 0.5
+            c.epauleDX = pousse ? - Math.sin(a) * 0.7 : 0.5
+            c.epauleGZ = pousse ? 0.2 : 0.35
+            c.epauleDZ = pousse ? -0.2 : -0.35
+            c.coudeGX = -0.4
+            c.coudeDX = -0.4
+            c.teteX = -0.3
+        }
+        else
+        {
+            // marche / course / repos
+            const course = vh > REGLAGES.marche + 0.4
+            const foulee = course ? 1.9 : 1.15
+            this.phase += vh * dt / foulee * Math.PI
+            const a = this.phase
+            const amp = Math.min(1, vh / REGLAGES.marche) * (course ? 1.25 : 0.85)
+            const repos = Math.max(0, 1 - vh / 0.6)
+
+            c.hancheGX = - Math.sin(a) * 0.62 * amp
+            c.hancheDX = Math.sin(a) * 0.62 * amp
+            c.genouGX = Math.max(0, Math.sin(a + 1.3)) * 1.1 * amp + 0.05
+            c.genouDX = Math.max(0, - Math.sin(a + 1.3)) * 1.1 * amp + 0.05
+            c.chevilleGX = - Math.max(0, - Math.sin(a)) * 0.35 * amp
+            c.chevilleDX = - Math.max(0, Math.sin(a)) * 0.35 * amp
+            c.epauleGX = Math.sin(a) * 0.65 * amp
+            c.epauleDX = - Math.sin(a) * 0.65 * amp
+            c.coudeGX = -0.15 - amp * (course ? 0.95 : 0.35)
+            c.coudeDX = -0.15 - amp * (course ? 0.95 : 0.35)
+            c.bassinY = Math.abs(Math.cos(a)) * 0.035 * amp - (course ? 0.03 : 0)
+            c.torseX = (course ? 0.22 : 0.06) * Math.min(1, vh / 2)
+            c.torseY = Math.sin(a) * 0.14 * amp
+            c.teteY = - Math.sin(a) * 0.1 * amp
+            c.sacX = Math.cos(a * 2) * 0.05 * amp
+
+            // respiration au repos
+            c.bassinY += Math.sin(t * 2.1) * 0.006 * repos
+            c.torseX += Math.sin(t * 2.1) * 0.02 * repos
+            c.epauleGZ += Math.sin(t * 2.1) * 0.03 * repos
+            c.epauleDZ -= Math.sin(t * 2.1) * 0.03 * repos
+            c.teteY += Math.sin(t * 0.37) * 0.25 * repos
+        }
+
+        // on lisse vers la pose cible
+        const k = 18
+        const r = (nom, axe, valeur) =>
+        {
+            p[nom].rotation[axe] = amortir(p[nom].rotation[axe], valeur, k, dt)
+        }
+        p.bassin.position.y = amortir(p.bassin.position.y, this.repos.bassin.y + c.bassinY, k, dt)
+        r('bassin', 'x', c.bassinX)
+        r('bassin', 'z', c.bassinZ)
+        r('torse', 'x', c.torseX)
+        r('torse', 'y', c.torseY)
+        r('tete', 'x', c.teteX)
+        r('tete', 'y', c.teteY)
+        r('sac', 'x', c.sacX)
+        for(const cote of [ 'G', 'D' ])
+        {
+            if(!this.nage)
+                r(`epaule${cote}`, 'x', c[`epaule${cote}X`])
+            r(`epaule${cote}`, 'z', c[`epaule${cote}Z`])
+            r(`coude${cote}`, 'x', c[`coude${cote}X`])
+            r(`hanche${cote}`, 'x', c[`hanche${cote}X`])
+            r(`hanche${cote}`, 'z', c[`hanche${cote}Z`])
+            r(`genou${cote}`, 'x', c[`genou${cote}X`])
+            r(`cheville${cote}`, 'x', c[`cheville${cote}X`])
+        }
+    }
+
+    poserDirect(c, ...noms)
+    {
+        // rotations continues (crawl) : pas de lissage, sinon le bras repart en arrière
+        for(const nom of noms)
+            this.p[nom.slice(0, -1)].rotation.x = c[nom]
+    }
+
+    // ------------------------------------------------------------------ indices à l'écran
+
+    setIndice()
+    {
+        this.indice = document.createElement('div')
+        this.indice.className = 'yani-indice'
+        document.body.appendChild(this.indice)
+        const style = document.createElement('style')
+        style.textContent = `
+            .yani-indice {
+                position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px);
+                padding: 10px 18px; border-radius: 14px;
+                background: rgba(16, 22, 44, 0.86); color: #eef1ff;
+                font: 600 15px/1.2 "Nunito", system-ui, sans-serif; letter-spacing: 0.01em;
+                box-shadow: 0 6px 24px rgba(5, 8, 20, 0.45);
+                opacity: 0; pointer-events: none;
+                transition: opacity 0.25s ease-in, transform 0.25s ease-in;
+                z-index: 20;
+            }
+            .yani-indice.visible { opacity: 1; transform: translate(-50%, 0); }
+        `
+        document.head.appendChild(style)
+
+        // près de la voiture, on rappelle la touche
+        this.game.ticker.events.on('tick', () =>
+        {
+            const voiture = this.game.physicalVehicle
+            if(this.actif)
+            {
+                const proche = this.position.distanceTo(voiture.position) < 3.4
+                if(proche && !this.indiceVoiture)
+                {
+                    this.indiceVoiture = true
+                    this.montrerIndice('F pour monter dans la voiture', 0)
+                }
+                else if(!proche && this.indiceVoiture)
+                {
+                    this.indiceVoiture = false
+                    this.cacherIndice()
+                }
+            }
+        }, 8)
+    }
+
+    montrerIndice(texte, duree = 2)
+    {
+        this.indice.textContent = texte
+        this.indice.classList.add('visible')
+        clearTimeout(this.minuteur)
+        if(duree > 0)
+            this.minuteur = setTimeout(() => this.cacherIndice(), duree * 1000)
+    }
+
+    cacherIndice()
+    {
+        this.indice.classList.remove('visible')
+    }
+}

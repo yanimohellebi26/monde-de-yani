@@ -1,0 +1,220 @@
+"""
+Place les objets du décor sur l'île (arbres, buissons, fleurs, lampadaires, bancs...).
+
+    python3 scripts/placements.py
+
+Lit blender/layout.json et static/terrain/terrain.png (pour savoir où pousse l'herbe) et
+écrit sources/yani/placements.json : pour chaque type, une liste [x, y, z, rotationY, échelle].
+Les modèles viennent des fichiers de Bruno Simon (MIT) ; seules les positions sont à nous.
+"""
+import json
+import math
+import os
+import random
+
+import numpy as np
+from PIL import Image
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
+SIZE = L["worldSize"]
+HALF = SIZE / 2
+T = np.asarray(Image.open(os.path.join(ROOT, "static", "terrain", "terrain.png"))).astype(float) / 255
+PX = T.shape[0]
+rnd = random.Random(2026)
+
+
+def sample(x, z, ch):
+    c = int(np.clip((x / SIZE + 0.5) * PX, 0, PX - 1))
+    r = int(np.clip((z / SIZE + 0.5) * PX, 0, PX - 1))
+    return T[r, c, ch]
+
+
+def polar(angle_deg, r):
+    a = math.radians(angle_deg)
+    return r * math.sin(a), -r * math.cos(a)
+
+
+def face(x, z, tx, tz):
+    """rotation Y pour que l'avant local (+z) regarde la cible"""
+    return math.atan2(tx - x, tz - z)
+
+
+BUILDINGS = []
+for b in L["buildings"]:
+    cx, cz = polar(b["angle"], b["r"])
+    BUILDINGS.append((b, cx, cz))
+
+
+def near_building(x, z, margin):
+    for b, cx, cz in BUILDINGS:
+        a = math.radians(b["angle"])
+        ux, uz = math.cos(a), math.sin(a)
+        vx, vz = math.sin(a), -math.cos(a)
+        lu = (x - cx) * ux + (z - cz) * uz
+        lv = (x - cx) * vx + (z - cz) * vz
+        if abs(lu) < b["w"] / 2 + margin and lv < b["d"] / 2 + margin and lv > -b["d"] / 2 - margin - 5:
+            return True
+    return False
+
+
+def coast_r(x, z):
+    a = math.atan2(x, -z)
+    r = L["coast"]["r"]
+    for amp, freq, ph in L["coast"]["waves"]:
+        r += amp * math.sin(a * freq + ph)
+    return r
+
+
+taken = []  # (x, z, rayon) déjà occupés
+
+
+def free(x, z, rad):
+    return all((x - px) ** 2 + (z - pz) ** 2 > (rad + pr) ** 2 for px, pz, pr in taken)
+
+
+def grassy(x, z, need=0.75):
+    return sample(x, z, 1) > need and sample(x, z, 0) < 0.1 and sample(x, z, 2) < 0.05
+
+
+sp = L["spawn"]
+taken.append((sp["x"], sp["z"], 5))
+px_, pz_ = polar(L["portal"]["angle"], L["portal"]["r"])
+taken.append((px_, pz_, 5))
+
+out = {k: [] for k in ["oak", "birch", "cherry", "bushes", "flowers", "poleLights", "lanterns", "benches",
+                       "fences", "bricks", "crates", "respawns", "tornado"]}
+
+
+def scatter(kind, count, rad, rmin, rmax, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=6000, where=None):
+    n = 0
+    for _ in range(tries):
+        if n >= count:
+            break
+        a = rnd.uniform(0, 360)
+        r = math.sqrt(rnd.uniform(rmin ** 2, rmax ** 2))
+        x, z = polar(a, r)
+        if where and not where(x, z):
+            continue
+        if r > coast_r(x, z) - L["coast"]["beach"] - 3:
+            continue
+        if not grassy(x, z, need) or near_building(x, z, margin) or not free(x, z, rad):
+            continue
+        s = rnd.uniform(*scale)
+        taken.append((x, z, rad))
+        out[kind].append([round(x, 2), y, round(z, 2), round(rnd.uniform(0, math.tau), 3), round(s, 3)])
+        n += 1
+
+
+# ---------- éclairage d'abord (il doit suivre les chemins) ----------
+ring = L["ring"]
+for i in range(16):
+    a = i * 22.5 + 11.25
+    x, z = polar(a, ring["r"] + ring["w"] / 2 + 1.2)
+    if near_building(x, z, 1):
+        continue
+    out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
+    taken.append((x, z, 1.2))
+for i in range(6):
+    a = i * 60 + 30
+    x, z = polar(a, L["plaza"]["r"] - 0.8)
+    out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
+    taken.append((x, z, 1.2))
+# lanternes de part et d'autre de chaque allée de bâtiment
+for b, cx, cz in BUILDINGS:
+    for side in (-1, 1):
+        r = ring["r"] + ring["w"] / 2 + 4.5
+        a = b["angle"] + side * math.degrees(2.6 / r)
+        x, z = polar(a, r)
+        out["lanterns"].append([round(x, 2), 0.48, round(z, 2), round(rnd.uniform(0, 6.28), 2), 1])
+        taken.append((x, z, 1))
+
+# ---------- bancs ----------
+for a in (45, 135, 225, 315):
+    x, z = polar(a, 9.6)
+    out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, 0, 0), 3), 1.09])
+    taken.append((x, z, 1.6))
+t = L["track"]
+for dx in (-6, 6):
+    x, z = t["x"] + dx, t["z"] - t["r"] - t["w"] - 1.6
+    out["benches"].append([x, 0.76, round(z, 2), round(face(x, z, x, t["z"]), 3), 1.09])
+    taken.append((x, z, 1.6))
+for a in (60, 200, 300):
+    x, z = polar(a, L["bikePath"]["r"] - 3)
+    out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, x * 2, z * 2), 3), 1.09])
+    taken.append((x, z, 1.6))
+
+# ---------- barrières autour du sport ----------
+p = L["pool"]
+fx0, fx1 = t["x"] - t["straight"] / 2 - t["r"] - t["w"] - 1, t["x"] + t["straight"] / 2 + t["r"] + t["w"] + 1
+x = fx0
+while x <= fx1:
+    z = t["z"] - t["r"] - t["w"] - 3.4
+    if abs(x - t["x"]) > 2.6:  # entrée face au chemin
+        out["fences"].append([round(x, 2), 1.04, round(z, 2), 0, 1])
+    x += 2.14
+
+# ---------- briques et caisses : de quoi tout faire tomber ----------
+def wall(cx, cz, ang, cols, rows):
+    ux, uz = math.cos(ang), -math.sin(ang)
+    for row in range(rows):
+        for c in range(cols - (row % 2)):
+            off = (c - (cols - 1) / 2 + (0.5 if row % 2 else 0)) * 1.13
+            out["bricks"].append([round(cx + ux * off, 2), round(0.38 + row * 0.76, 2), round(cz + uz * off, 2), round(ang, 3), 1])
+    taken.append((cx, cz, cols * 0.7))
+
+
+gx, gz = polar(140, 30.5)
+wall(gx, gz, math.radians(-140 + 90), 6, 4)
+bx, bz = polar(-12, 31)
+wall(bx, bz, math.radians(12 + 90), 4, 3)
+
+
+def pyramid(cx, cz, ang, base):
+    ux, uz = math.cos(ang), -math.sin(ang)
+    for row in range(base):
+        n = base - row
+        for c in range(n):
+            off = (c - (n - 1) / 2) * 1.08
+            out["crates"].append([round(cx + ux * off, 2), round(0.53 + row * 1.07, 2), round(cz + uz * off, 2), 0, 1])
+    taken.append((cx, cz, base * 0.7))
+
+
+ax_, az_ = polar(-140, 30.5)
+pyramid(ax_, az_, math.radians(140 + 90), 4)
+cx_, cz_ = polar(205, 60)
+pyramid(cx_, cz_, math.radians(-205 + 90), 3)
+
+# ---------- végétation ----------
+# cerisiers : autour de la place et près de la boutique anime
+scatter("cherry", 8, 3.2, 14, 22, need=0.7, margin=3)
+anime = next(b for b in L["buildings"] if b["id"] == "anime")
+ax, az = polar(anime["angle"], anime["r"])
+scatter("cherry", 8, 3.2, 30, 60, margin=3, where=lambda x, z: (x - ax) ** 2 + (z - az) ** 2 < 18 ** 2)
+# bouleaux le long de la côte, chênes partout ailleurs
+scatter("birch", 24, 3.0, 52, 72, margin=3)
+scatter("oak", 26, 3.6, 30, 60, margin=4)
+scatter("cherry", 4, 3.2, 30, 60, margin=4)
+scatter("bushes", 120, 1.4, 13, 72, need=0.6, margin=2.5, y=0.65, scale=(0.75, 0.95))
+scatter("flowers", 110, 0.8, 4, 72, need=0.6, margin=1.5, y=0.38, scale=(3.14, 3.14))
+
+# ---------- points de réapparition (le premier est celui du départ) ----------
+# le véhicule avance selon +x : pour regarder vers l'angle a (0 = nord), rotation = pi/2 - a
+def heading(a_deg):
+    return round(math.pi / 2 - math.radians(a_deg), 3)
+
+
+out["respawns"].append(["landing", sp["x"], 0.5, sp["z"], heading(sp["angle"])])
+for b, cx, cz in BUILDINGS:
+    x, z = polar(b["angle"], ring["r"] + ring["w"] / 2 + 2)
+    out["respawns"].append([b["id"], round(x, 2), 0.5, round(z, 2), heading(b["angle"])])
+out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 6, 2), heading(180)])
+
+# ---------- trajet de la tornade ----------
+for i in range(16):
+    x, z = polar(i * 22.5, 50 + 6 * math.sin(i * 1.3))
+    out["tornado"].append([round(x, 2), 3.27, round(z, 2), 0, 1])
+
+os.makedirs(os.path.join(ROOT, "sources", "yani"), exist_ok=True)
+json.dump(out, open(os.path.join(ROOT, "sources", "yani", "placements.json"), "w"), separators=(",", ":"))
+print({k: len(v) for k, v in out.items()})

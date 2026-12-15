@@ -1,0 +1,33 @@
+.DS_Store
+node_modules
+dist
+.vercel
+.VSCodeCounter
+.env*
+.autosave
+.wav
+!static/sounds/music/*.wav
+# Fichiers de Bruno Simon encore chargés par le moteur mais propres à son portfolio :
+# ils restent sur le disque pendant la transition et ne sont ni versionnés ni déployés.
+static/achievements/
+static/areas/
+static/behindTheScene/
+static/blackFriday/
+static/career/
+static/christmas/
+static/easter/
+static/favicons/
+static/intro/
+static/jukebox/
+static/lab/
+static/projects/
+static/respawns/
+static/scenery/
+static/social/
+static/timeMachine/
+static/whispers/
+static/vehicle/
+static/fonts/
+static/playground/
+static/sounds/
+resources/

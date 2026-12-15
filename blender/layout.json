@@ -1,0 +1,23 @@
+{
+  "_doc": "Disposition de l'île, partagée par scripts/terrain.py, les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord).",
+  "worldSize": 192,
+  "coast": { "r": 74, "waves": [[3.0, 3, 1.0], [2.0, 5, 2.0], [1.2, 9, 0.0]], "beach": 5 },
+  "plaza": { "r": 12, "fountainR": 2.6 },
+  "ring": { "r": 26, "w": 6 },
+  "bikePath": { "r": 64, "w": 3 },
+  "buildings": [
+    { "id": "biblio",  "angle": 0,    "r": 44, "w": 14, "d": 10 },
+    { "id": "cine",    "angle": 35,   "r": 44, "w": 13, "d": 11 },
+    { "id": "disques", "angle": 70,   "r": 44, "w": 11, "d": 9 },
+    { "id": "musee",   "angle": 105,  "r": 44, "w": 13, "d": 10 },
+    { "id": "gym",     "angle": 140,  "r": 44, "w": 13, "d": 10 },
+    { "id": "bureau",  "angle": -35,  "r": 44, "w": 10, "d": 9 },
+    { "id": "ecrits",  "angle": -70,  "r": 44, "w": 10, "d": 9 },
+    { "id": "anime",   "angle": -105, "r": 44, "w": 12, "d": 9 },
+    { "id": "arcade",  "angle": -140, "r": 44, "w": 11, "d": 9 }
+  ],
+  "track": { "x": 0, "z": 52, "straight": 16, "r": 9, "w": 3 },
+  "pool": { "x": 0, "z": 52, "w": 14, "d": 6 },
+  "portal": { "angle": 180, "r": 18 },
+  "spawn": { "x": 0, "z": 7, "angle": 0 }
+}

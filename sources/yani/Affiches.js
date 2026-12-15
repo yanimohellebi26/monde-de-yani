@@ -1,0 +1,359 @@
+import * as THREE from 'three/webgpu'
+import { films } from './contenu/films.ts'
+import { albums } from './contenu/musique.ts'
+import { dessins } from './contenu/dessins.ts'
+import { machines } from './contenu/gym.ts'
+import { oeuvres } from './contenu/anime.ts'
+import { cover } from './contenu/covers.ts'
+
+/**
+ * Remplit les plans « image… » des bâtiments : pochettes, affiches, toiles, tableaux.
+ * Les UV viennent d'un glTF : texture.flipY = false.
+ */
+
+const POLICE = '"Nunito", "Segoe UI", system-ui, sans-serif'
+const NUIT = '#141a2e'
+const CREME = '#f6ecd8'
+const OR = '#f2c14e'
+
+const loader = new THREE.TextureLoader()
+
+function materiau(mesh, texture)
+{
+    texture.flipY = false
+    texture.colorSpace = THREE.SRGBColorSpace
+    texture.anisotropy = 4
+    mesh.material = new THREE.MeshBasicNodeMaterial({ map: texture })
+    mesh.material.userData.prevent = true
+}
+
+function toile(largeur, hauteur, dessiner)
+{
+    const canvas = document.createElement('canvas')
+    canvas.width = largeur
+    canvas.height = hauteur
+    const ctx = canvas.getContext('2d')
+    dessiner(ctx, largeur, hauteur)
+    const texture = new THREE.CanvasTexture(canvas)
+    texture.userData.redessiner = () =>
+    {
+        dessiner(ctx, largeur, hauteur)
+        texture.needsUpdate = true
+    }
+    return texture
+}
+
+function image(src)
+{
+    return new Promise((resolve, reject) =>
+    {
+        const img = new Image()
+        img.onload = () => resolve(img)
+        img.onerror = reject
+        img.src = src
+    })
+}
+
+function lignes(ctx, texte, x, y, largeurMax, hauteurLigne)
+{
+    const mots = texte.split(' ')
+    let ligne = ''
+    for(const mot of mots)
+    {
+        const essai = ligne ? `${ligne} ${mot}` : mot
+        if(ctx.measureText(essai).width > largeurMax && ligne)
+        {
+            ctx.fillText(ligne, x, y)
+            ligne = mot
+            y += hauteurLigne
+        }
+        else
+            ligne = essai
+    }
+    ctx.fillText(ligne, x, y)
+    return y + hauteurLigne
+}
+
+function etoiles(note)
+{
+    const pleines = Math.floor(note)
+    return '★'.repeat(pleines) + (note - pleines >= 0.5 ? '½' : '')
+}
+
+function couverture(mesh, src, titre, sousTitre, fond = NUIT)
+{
+    if(src)
+    {
+        loader.load(src, (texture) => materiau(mesh, texture))
+        return
+    }
+    materiau(mesh, toile(512, 512, (ctx, w, h) =>
+    {
+        ctx.fillStyle = fond
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = CREME
+        ctx.font = `800 46px ${POLICE}`
+        ctx.textAlign = 'center'
+        const y = lignes(ctx, titre, w / 2, h * 0.42, w * 0.8, 54)
+        ctx.font = `500 30px ${POLICE}`
+        ctx.fillStyle = OR
+        ctx.fillText(sousTitre ?? '', w / 2, y + 12)
+    }))
+}
+
+// ------------------------------------------------------------------ cinéma
+
+const filmsTries = [ ...films ].sort((a, b) => (b.coupDeCoeur ? 1 : 0) - (a.coupDeCoeur ? 1 : 0) || b.note - a.note)
+
+function ecranCine(mesh)
+{
+    const film = filmsTries[0]
+    const src = film.affiche ?? cover('film', film.titre, String(film.annee))?.img
+    const texture = toile(1216, 512, (ctx, w, h) =>
+    {
+        const g = ctx.createLinearGradient(0, 0, w, h)
+        g.addColorStop(0, '#0d1226')
+        g.addColorStop(1, '#2a1f4f')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = OR
+        ctx.font = `700 34px ${POLICE}`
+        ctx.fillText('À L\'AFFICHE', 400, 110)
+        ctx.fillStyle = CREME
+        ctx.font = `800 76px ${POLICE}`
+        const y = lignes(ctx, film.titre, 400, 200, 760, 80)
+        ctx.font = `500 34px ${POLICE}`
+        ctx.fillStyle = '#c9cfe8'
+        ctx.fillText(`${film.realisateur}, ${film.annee}`, 400, y + 10)
+        ctx.fillStyle = OR
+        ctx.font = `700 52px ${POLICE}`
+        ctx.fillText(etoiles(film.note), 400, y + 80)
+    })
+    materiau(mesh, texture)
+    if(src)
+    {
+        image(src).then((img) =>
+        {
+            const dessiner = texture.userData.redessiner
+            texture.userData.redessiner = null
+            dessiner()
+            const ctx = texture.image.getContext('2d')
+            const hh = 440
+            const ww = hh * img.width / img.height
+            ctx.drawImage(img, 40, 36, ww, hh)
+            texture.needsUpdate = true
+        }).catch(() => {})
+    }
+}
+
+// ------------------------------------------------------------------ musée
+
+function toileMusee(mesh, index)
+{
+    const dessin = dessins[index]
+    if(dessin?.image)
+    {
+        loader.load(dessin.image, (texture) => materiau(mesh, texture))
+        return
+    }
+    materiau(mesh, toile(512, 380, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#efe6d2'
+        ctx.fillRect(0, 0, w, h)
+        ctx.strokeStyle = '#b9ad94'
+        ctx.lineWidth = 3
+        ctx.setLineDash([ 14, 10 ])
+        ctx.strokeRect(28, 28, w - 56, h - 56)
+        ctx.setLineDash([])
+        ctx.fillStyle = '#8c7f66'
+        ctx.textAlign = 'center'
+        ctx.font = `700 34px ${POLICE}`
+        ctx.fillText(dessin?.titre ?? 'Cadre libre', w / 2, h / 2 - 6)
+        ctx.font = `500 24px ${POLICE}`
+        ctx.fillText(dessin ? 'image à venir' : 'un prochain dessin', w / 2, h / 2 + 34)
+    }))
+}
+
+// ------------------------------------------------------------------ salle de sport
+
+function tableauRecords(mesh)
+{
+    materiau(mesh, toile(768, 504, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#12182b'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = OR
+        ctx.font = `800 44px ${POLICE}`
+        ctx.fillText('RECORDS', 40, 70)
+        ctx.font = `600 32px ${POLICE}`
+        let y = 132
+        for(const m of machines.filter((m) => m.pr).slice(0, 6))
+        {
+            ctx.fillStyle = CREME
+            ctx.fillText(m.nom, 40, y)
+            ctx.fillStyle = m.favori ? OR : '#8fd8c0'
+            ctx.textAlign = 'right'
+            ctx.fillText(`${m.pr.kg} kg × ${m.pr.reps}`, w - 40, y)
+            ctx.textAlign = 'left'
+            y += 60
+        }
+    }))
+}
+
+// ------------------------------------------------------------------ anime
+
+function tierList(mesh)
+{
+    const couleurs = { S: '#ff6b6b', A: '#ffb347', B: '#f2e06b', C: '#8fd8c0' }
+    materiau(mesh, toile(900, 620, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#1b2033'
+        ctx.fillRect(0, 0, w, h)
+        const tiers = [ 'S', 'A', 'B', 'C' ]
+        const rh = h / tiers.length
+        tiers.forEach((tier, i) =>
+        {
+            const y = i * rh
+            ctx.fillStyle = couleurs[tier]
+            ctx.fillRect(0, y + 4, 110, rh - 8)
+            ctx.fillStyle = '#1b2033'
+            ctx.font = `900 72px ${POLICE}`
+            ctx.textAlign = 'center'
+            ctx.fillText(tier, 55, y + rh / 2 + 26)
+            ctx.textAlign = 'left'
+            ctx.fillStyle = CREME
+            ctx.font = `700 28px ${POLICE}`
+            const titres = oeuvres.filter((o) => o.tier === tier).map((o) => o.titre)
+            lignes(ctx, titres.join(' · '), 136, y + 50, w - 160, 36)
+        })
+    }))
+}
+
+// ------------------------------------------------------------------ bureau
+
+const STATUTS = {
+    code: { titre: 'En train de coder', couleur: '#8fd8c0', icone: '</>' },
+    revise: { titre: 'En révision', couleur: '#f2c14e', icone: '✎' },
+    revision: { titre: 'En révision', couleur: '#f2c14e', icone: '✎' },
+    dehors: { titre: 'Dehors', couleur: '#8fb8ff', icone: '☀' },
+    dort: { titre: 'Je dors', couleur: '#b9a5f0', icone: '☾' },
+}
+
+let statut = null
+
+function ecranStatut(mesh)
+{
+    const texture = toile(1024, 576, (ctx, w, h) =>
+    {
+        const s = STATUTS[statut?.statut] ?? { titre: 'Hors ligne', couleur: '#6f7688', icone: '…' }
+        ctx.fillStyle = '#0b1020'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = s.couleur
+        ctx.beginPath()
+        ctx.arc(110, 120, 26, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.font = `800 40px ${POLICE}`
+        ctx.fillText('EN DIRECT', 160, 134)
+        ctx.font = `900 150px ${POLICE}`
+        ctx.fillText(s.icone, 80, 340)
+        ctx.fillStyle = CREME
+        ctx.font = `800 84px ${POLICE}`
+        ctx.fillText(s.titre, 80, 450)
+        ctx.font = `500 40px ${POLICE}`
+        ctx.fillStyle = '#c9cfe8'
+        if(statut?.detail)
+            ctx.fillText(statut.detail, 80, 515)
+    })
+    materiau(mesh, texture)
+    const charger = () => fetch(`${import.meta.env.BASE_URL}statut.json?t=${Date.now()}`)
+        .then((r) => r.json())
+        .then((json) =>
+        {
+            statut = json
+            texture.userData.redessiner?.()
+        })
+        .catch(() => {})
+    charger()
+    setInterval(charger, 60000)
+}
+
+function tableauBureau(mesh)
+{
+    materiau(mesh, toile(800, 520, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#f7f7f2'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#2a3f7a'
+        ctx.font = `800 46px ${POLICE}`
+        ctx.fillText('Cette semaine', 40, 72)
+        ctx.font = `600 32px ${POLICE}`
+        const m = statut?.maintenant ?? {}
+        const lignesTexte = [
+            [ 'apprend', 'J\'apprends' ], [ 'lit', 'Je lis' ], [ 'ecoute', 'J\'écoute' ], [ 'regarde', 'Je regarde' ],
+        ]
+        let y = 150
+        for(const [ cle, label ] of lignesTexte)
+        {
+            ctx.fillStyle = '#e0483f'
+            ctx.fillText('•', 40, y)
+            ctx.fillStyle = '#1f2536'
+            ctx.fillText(`${label} : ${m[cle] || '…'}`, 76, y)
+            y += 70
+        }
+    }))
+}
+
+// ------------------------------------------------------------------ aiguillage
+
+export function remplirImage(piece, slot, mesh)
+{
+    if(piece === 'cine')
+    {
+        if(slot === 'Ecran')
+            return ecranCine(mesh)
+        const film = filmsTries[slot === 'Affiche0' ? 0 : 1]
+        return couverture(mesh, film.affiche ?? cover('film', film.titre, String(film.annee))?.img, film.titre, String(film.annee))
+    }
+    if(piece === 'disques')
+    {
+        const album = albums[Number(slot.replace('Pochette', ''))]
+        if(album)
+            return couverture(mesh, album.pochette ?? cover('album', album.artiste, album.titre)?.img, album.titre, album.artiste, '#2c3e6b')
+        return couverture(mesh, null, '♪', '', '#2c3e6b')
+    }
+    if(piece === 'musee')
+        return toileMusee(mesh, Number(slot.replace('Toile', '')))
+    if(piece === 'gym' && slot === 'Records')
+        return tableauRecords(mesh)
+    if(piece === 'anime' && slot === 'Tierlist')
+        return tierList(mesh)
+    if(piece === 'bureau' && slot === 'Statut')
+        return ecranStatut(mesh)
+    if(piece === 'bureau' && slot === 'Tableau')
+        return tableauBureau(mesh)
+    if(piece === 'ecrits' && slot === 'Tableau')
+    {
+        return materiau(mesh, toile(640, 440, (ctx, w, h) =>
+        {
+            ctx.fillStyle = '#b98a5a'
+            ctx.fillRect(0, 0, w, h)
+            const notes = [ [ 60, 60, -0.06 ], [ 330, 80, 0.05 ], [ 120, 250, 0.04 ], [ 380, 260, -0.05 ] ]
+            for(const [ x, y, a ] of notes)
+            {
+                ctx.save()
+                ctx.translate(x + 100, y + 70)
+                ctx.rotate(a)
+                ctx.fillStyle = '#fff6df'
+                ctx.fillRect(-100, -70, 200, 140)
+                ctx.fillStyle = '#e0483f'
+                ctx.beginPath()
+                ctx.arc(0, -58, 9, 0, Math.PI * 2)
+                ctx.fill()
+                ctx.fillStyle = '#9aa3b5'
+                for(let k = 0; k < 4; k++)
+                    ctx.fillRect(-78, -30 + k * 24, k === 3 ? 90 : 156, 6)
+                ctx.restore()
+            }
+        }))
+    }
+}
