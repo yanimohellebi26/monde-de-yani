@@ -12,6 +12,7 @@ import { Pieton } from '../yani/Pieton.js'
 import { Panneau } from '../yani/Panneau.js'
 import { Piste } from '../yani/Piste.js'
 import { Aide } from '../yani/Aide.js'
+import { Salle } from '../yani/Salle.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -184,6 +185,7 @@ export class Game
         this.panneau = new Panneau()
         this.piste = new Piste()
         this.aide = new Aide()
+        this.salle = new Salle()
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()

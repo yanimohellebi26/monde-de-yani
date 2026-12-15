@@ -53,6 +53,10 @@ Dans le `.env`, laisser `VITE_COMPRESSED` vide : les textures de l'île sont en 
 Sur écran tactile, un doigt pour se déplacer, deux pour tourner la caméra ou zoomer. La caméra se
 replace seule derrière la voiture ou le personnage quand on avance. Le bouton « ? » rouvre l'aide.
 
+Entrer dans un bâtiment (E devant la porte, ou en passant la porte à pied) change de scène : après un
+fondu, la pièce s'affiche seule, sans toit, sur un fond à sa couleur. On en sort par la porte ou le
+bouton « Sortir » (`sources/yani/Salle.js`).
+
 ## Modifier le contenu
 
 Les listes (livres, films, albums, animes, records…) sont dans `sources/yani/contenu/`. Les textes

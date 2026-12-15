@@ -621,14 +621,6 @@ export class View
             dernierGeste: -Infinity,
             vitesse: 0
         }
-        this.interieur = null
-        this.interieurDernier = null
-        this.interieurMix = 0
-        this.interieurPosition = new THREE.Vector3()
-        this.interieurCible = new THREE.Vector3()
-        this.interieurPret = false
-        this.interieurFactice = new THREE.PerspectiveCamera()
-        this.fovDehors = this.camera.fov
     }
 
     tourner(angle)
@@ -646,7 +638,7 @@ export class View
         if(!this.orbite)
             this.setOrbite()
         const game = this.game
-        if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || this.interieurMix > 0.01 || !game.player)
+        if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || game.salle?.batiment || !game.player)
             return
         if(game.ticker.elapsed - this.orbite.dernierGeste < 2)
             return
@@ -690,69 +682,6 @@ export class View
         {
             this.spherical.theta += pas
             this.optimalArea.needsUpdate = true
-        }
-    }
-
-    /**
-     * Dans un bâtiment : caméra proche et large, gardée entre les murs et sous le plafond.
-     * Batiments.js renseigne this.interieur = { centre, axeX, axeZ, demiL, demiP, sol, plafond }.
-     */
-    updateInterieur()
-    {
-        if(!this.orbite)
-            this.setOrbite()
-        const dt = Math.min(this.game.ticker.delta, 1 / 20)
-        if(this.interieur)
-            this.interieurDernier = this.interieur
-        const cibleMix = this.interieur && this.mode === View.MODE_DEFAULT ? 1 : 0
-        this.interieurMix += (cibleMix - this.interieurMix) * (1 - Math.exp(- 5 * dt))
-        if(Math.abs(cibleMix - this.interieurMix) < 0.002)
-            this.interieurMix = cibleMix
-
-        const b = this.interieurDernier
-        if(!b || this.interieurMix <= 0)
-        {
-            this.interieurPret = false
-            if(this.camera.fov !== this.fovDehors)
-            {
-                this.camera.fov = this.fovDehors
-                this.camera.updateProjectionMatrix()
-            }
-            return
-        }
-
-        // regard : la poitrine du personnage
-        const joueur = this.game.player.position
-        const cible = new THREE.Vector3(joueur.x, joueur.y + 1.05, joueur.z)
-        const voulu = new THREE.Vector3().setFromSphericalCoords(5.4, Math.PI * 0.3, this.spherical.theta).add(cible)
-        const rel = voulu.clone().sub(b.centre)
-        const marge = 0.55
-        const lx = clamp(rel.dot(b.axeX), - b.demiL + marge, b.demiL - marge)
-        const lz = clamp(rel.dot(b.axeZ), - b.demiP + marge, b.demiP - marge)
-        const y = clamp(voulu.y, b.sol + 1.2, b.plafond - 0.4)
-        voulu.copy(b.centre).addScaledVector(b.axeX, lx).addScaledVector(b.axeZ, lz).setY(y)
-
-        if(!this.interieurPret)
-        {
-            this.interieurPosition.copy(voulu)
-            this.interieurCible.copy(cible)
-            this.interieurPret = true
-        }
-        const k = 1 - Math.exp(- 9 * dt)
-        this.interieurPosition.lerp(voulu, k)
-        this.interieurCible.lerp(cible, k)
-
-        const m = this.interieurMix * this.interieurMix * (3 - 2 * this.interieurMix)
-        this.interieurFactice.position.copy(this.interieurPosition)
-        this.interieurFactice.lookAt(this.interieurCible)
-        this.camera.position.lerp(this.interieurPosition, m)
-        this.camera.quaternion.slerp(this.interieurFactice.quaternion, m)
-
-        const fov = lerp(this.fovDehors, 62, m)
-        if(Math.abs(this.camera.fov - fov) > 0.01)
-        {
-            this.camera.fov = fov
-            this.camera.updateProjectionMatrix()
         }
     }
 
@@ -877,8 +806,6 @@ export class View
             this.camera.position.copy(this.freeCamera.position)
             this.camera.quaternion.copy(this.freeCamera.quaternion)
         }
-
-        this.updateInterieur()
 
         // Cameras matrices
         this.camera.updateMatrixWorld()

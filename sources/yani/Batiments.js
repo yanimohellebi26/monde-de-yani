@@ -64,9 +64,8 @@ class Batiment extends Area
     }
 
     /**
-     * Dedans, on est vraiment dedans : murs hauts et toit restent en place, la caméra passe à
-     * l'intérieur (View.updateInterieur) et le toit cesse de faire de l'ombre pour que la pièce
-     * reste éclairée. Pendant le passage de la caméra à travers le toit, le haut est masqué.
+     * Passer la porte change de page (Salle.js) : on détecte le personnage dans l'emprise du
+     * bâtiment, avec un peu d'hystérésis pour ne pas clignoter sur le seuil.
      */
     setHaut()
     {
@@ -76,7 +75,6 @@ class Batiment extends Area
             return
 
         this.haut = haut
-        const view = this.game.view
         const info = {
             centre: this.centre.clone().setY(0),
             axeX: this.axeX,
@@ -87,48 +85,27 @@ class Batiment extends Area
             plafond: d.plafond ?? d.hauteur
         }
         this.interieur = info
-        let dedans = false
-        const ombres = (actif) => haut.traverse((o) => { if(o.isMesh) o.castShadow = actif })
 
         this.game.ticker.events.on('tick', () =>
         {
+            const salle = this.game.salle
+            if(!salle || salle.occupe)
+                return
             const pieton = this.game.pieton
-            let maintenant = false
+            const ici = salle.batiment === this
+            let dedans = false
             if(pieton?.actif)
             {
                 const rel = pieton.position.clone().sub(info.centre)
-                const marge = dedans ? 0.05 : 0.35
-                maintenant = Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur - marge
+                const marge = ici ? -0.15 : 0.45
+                dedans = Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur - marge
                     && Math.abs(rel.dot(info.axeZ)) < info.demiP + d.mur - marge
                     && pieton.position.y < info.plafond
             }
-            if(maintenant !== dedans)
-            {
-                dedans = maintenant
-                if(dedans)
-                {
-                    view.interieur = info
-                    ombres(false)
-                }
-                else
-                {
-                    if(view.interieur === info)
-                        view.interieur = null
-                    ombres(true)
-                }
-            }
-
-            // toit et murs hauts masqués tant que la caméra, en route vers l'intérieur, est encore dehors
-            if(view.interieurDernier === info && view.interieurMix > 0.02)
-            {
-                const c = view.camera.position.clone().sub(info.centre)
-                const dansLaPiece = Math.abs(c.dot(info.axeX)) < info.demiL + 0.05
-                    && Math.abs(c.dot(info.axeZ)) < info.demiP + 0.05
-                    && view.camera.position.y < info.plafond
-                haut.visible = dansLaPiece
-            }
-            else
-                haut.visible = true
+            if(dedans && !ici)
+                salle.entrer(this)
+            else if(!dedans && ici)
+                salle.sortir()
         }, 9)
     }
 
@@ -148,7 +125,7 @@ class Batiment extends Area
         this.axeX = new THREE.Vector3(axe.z, 0, - axe.x)
         const sol = dehors.y
         const le = (d, y) => dehors.clone().addScaledVector(axe, d).setY(y)
-        const arriveeDedans = le(3.6, sol + 0.3)
+        const arriveeDedans = le(4.4, sol + 0.3)
         const arriveeDehors = le(-0.9, 0.3)
         const capDedans = Math.atan2(axe.x, axe.z)
         const boutons = [
@@ -166,10 +143,13 @@ class Batiment extends Area
             {
                 const pieton = this.game.pieton
                 this.game.inputs.interactiveButtons.clearItems()
-                if(!pieton.actif)
-                    pieton.descendre(true)
-                pieton.placer(arriveeDedans)
-                pieton.cap = capDedans
+                this.game.salle.entrer(this, () =>
+                {
+                    if(!pieton.actif)
+                        pieton.descendre(true)
+                    pieton.placer(arriveeDedans)
+                    pieton.cap = capDedans
+                })
             },
             ...boutons
         )
@@ -182,15 +162,22 @@ class Batiment extends Area
             InteractivePoints.STATE_CONCEALED,
             () =>
             {
-                const pieton = this.game.pieton
-                if(!pieton.actif)
-                    return
                 this.game.inputs.interactiveButtons.clearItems()
-                pieton.placer(arriveeDehors)
-                pieton.cap = capDedans + Math.PI
+                this.sortie()
             },
             ...boutons
         )
+        this.sortie = () =>
+        {
+            const pieton = this.game.pieton
+            this.game.salle.sortir(() =>
+            {
+                if(!pieton.actif)
+                    return
+                pieton.placer(arriveeDehors)
+                pieton.cap = capDedans + Math.PI
+            })
+        }
     }
 
     setPoints()
