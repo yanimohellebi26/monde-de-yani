@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { color, distance, float, Fn, max, min, mix, mul, normalWorld, positionWorld, step, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { color, distance, float, Fn, max, min, mix, mul, normalWorld, positionWorld, sin, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import gsap from 'gsap'
 import { Inputs } from './Inputs/Inputs.js'
 
@@ -83,6 +83,8 @@ export class InteractivePoints
         this.playerPosition = uniform(vec2())
         this.backColor = uniform(color('#16264d'))
         this.frontColor = uniform(color('#ffffff'))
+        // Yani : halo autour des points, pour les repérer de loin (dehors comme dans les pièces)
+        this.haloColor = uniform(color('#bfe6ff'))
 
         // Debug
         if(this.game.debug.active)
@@ -329,9 +331,34 @@ export class InteractivePoints
         group.add(diamond)
 
         /**
+         * Halo (Yani) : une lueur qui pulse derrière le losange, forte quand le point attend
+         * qu'on s'approche, plus douce quand l'étiquette est ouverte
+         */
+        const haloForce = uniform(0)
+        const phase = Math.random() * Math.PI * 2
+        const haloMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true })
+        haloMaterial.outputNode = Fn(() =>
+        {
+            const d = uv().sub(0.5).length().mul(2)
+            const pulse = sin(time.mul(3.2).add(phase)).mul(0.5).add(0.5)
+            const anneau = smoothstep(0.35, 0.62, d).mul(smoothstep(1, 0.7, d)).mul(pulse.mul(0.6).add(0.4))
+            const coeur = smoothstep(1, 0, d).pow(2).mul(0.55)
+            const alpha = anneau.add(coeur).mul(haloForce).clamp(0, 1)
+            alpha.lessThan(0.01).discard()
+            return vec4(this.haloColor, alpha)
+        })()
+        const halo = new THREE.Mesh(this.geometries.plane, haloMaterial)
+        halo.renderOrder = 6
+        halo.scale.setScalar(1.05)
+        halo.position.z = -0.03
+        halo.visible = false
+        group.add(halo)
+
+        /**
          * Item
          */
         const item = {}
+        item.group = group
         item.position = new THREE.Vector2(position.x, position.z)
         item.interactCallback = interactCallback
         item.revealCallback = revealCallback
@@ -397,6 +424,7 @@ export class InteractivePoints
             item.intersect.active = false
 
             gsap.to(threshold, { value: 0, ease: 'back.in(4.5)', duration: 0.6, overwrite: true })
+            gsap.to(haloForce, { value: 0, duration: 0.4, overwrite: true, onComplete: () => { halo.visible = false } })
             gsap.to(lineThickness, { value: 0.150, ease: 'back.in(4.5)', duration: 0.6, overwrite: true })
             gsap.to(lineOffset, { value: 0.175, ease: 'back.in(4.5)', duration: 0.6, overwrite: true, onComplete: () =>
             {
@@ -433,6 +461,8 @@ export class InteractivePoints
 
             diamond.visible = true
             label.visible = true
+            halo.visible = true
+            gsap.to(haloForce, { value: 0.55, duration: 0.6, overwrite: true })
 
             group.add(this.keyIcon)
 
@@ -476,10 +506,12 @@ export class InteractivePoints
             item.intersect.active = true
             
             diamond.visible = true
+            halo.visible = true
+            gsap.to(haloForce, { value: 1, duration: 0.8, delay: 0.2, overwrite: true })
 
             const ease = previousState === InteractivePoints.STATE_HIDDEN ? 'power2.out' : 'back.in(4.5)'
 
-            gsap.to(threshold, { value: 0.250, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
+            gsap.to(threshold, { value: 0.32, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
             gsap.to(lineThickness, { value: 0.150, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
             gsap.to(lineOffset, { value: 0.175, ease: ease, duration: 0.6, delay: 0.2, overwrite: true, onComplete: () =>
             {
@@ -554,7 +586,9 @@ export class InteractivePoints
                 item.intersect.active = false
                 diamond.visible = true
                 // key.visible = true
-                threshold.value = 0.25
+                threshold.value = 0.32
+                halo.visible = true
+                haloForce.value = 1
             }
         }
 
@@ -575,6 +609,16 @@ export class InteractivePoints
 
     update()
     {
+        // Yani : les points se tournent vers la caméra. Chez Bruno, elle reste à 45° et l'angle était figé ;
+        // ici on la tourne à la souris, et de dos l'étiquette « Entrer » n'était plus dessinée.
+        const theta = this.game.view.spherical.theta
+        if(theta !== this.thetaPoints)
+        {
+            this.thetaPoints = theta
+            for(const item of this.items)
+                item.group.rotation.y = theta
+        }
+
         // Player testing (not cursor intersect)
         const distanceTraveled = Math.hypot(
             this.playerPosition.value.x - this.game.player.position2.x,

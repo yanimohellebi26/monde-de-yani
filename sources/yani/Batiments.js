@@ -251,9 +251,17 @@ class Batiment extends Area
 
     setPoints()
     {
+        // les présentoirs n'existent que dans la pièce : de dehors (toit effacé), on ne voit pas leurs lueurs
+        const interieurs = []
+        this.game.ticker.events.on('tick', () =>
+        {
+            const dedans = this.game.salle?.batiment === this
+            for(const item of interieurs)
+                item.group.visible = dedans
+        }, 15)
         for(const [ cle, items ] of this.references.getStartingWith('point'))
         {
-            this.game.interactivePoints.create(
+            const item = this.game.interactivePoints.create(
                 items[0].position,
                 ETIQUETTES[cle] ?? cle,
                 InteractivePoints.ALIGN_RIGHT,
@@ -267,6 +275,12 @@ class Batiment extends Area
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
             )
+            // le circuit et le bowling sont dehors : leurs points restent toujours visibles
+            if(this.interieur)
+            {
+                item.disponible = () => this.game.salle?.batiment === this
+                interieurs.push(item)
+            }
         }
     }
 

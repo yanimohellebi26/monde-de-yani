@@ -617,16 +617,83 @@ export class View
      */
     setOrbite()
     {
+        if(this.orbite)
+            return
         this.orbite = {
             dernierGeste: -Infinity,
             vitesse: 0
         }
+
+        // Regard à la souris, sans cliquer : la souris vers un bord de l'écran tourne la vue de ce côté
+        // (jusqu'à 40°), revenir au centre la ramène. Cliquer-glisser fait toujours le tour complet.
+        this.regard = { cible: 0, valeur: 0 }
+        const canvas = this.game.canvasElement
+        if(canvas)
+        {
+            canvas.addEventListener('pointermove', (event) =>
+            {
+                if(event.pointerType !== 'mouse' || event.buttons !== 0)
+                    return
+                const r = canvas.getBoundingClientRect()
+                const nx = ((event.clientX - r.left) / r.width - 0.5) * 2
+                const a = Math.max(0, Math.abs(nx) - 0.25) / 0.75
+                this.regard.cible = Math.sign(nx) * Math.pow(a, 1.4) * 0.7
+            })
+            canvas.addEventListener('pointerleave', () => { this.regard.cible = 0 })
+        }
+        window.addEventListener('blur', () => { this.regard.cible = 0 })
+
+        // un peu d'avance dans le sens du déplacement : on voit où l'on va
+        this.avance = new THREE.Vector3()
+    }
+
+    /** applique le regard souris (lissé) à l'angle de la caméra */
+    regarder()
+    {
+        const game = this.game
+        const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH
+        const cible = libre ? this.regard.cible : 0
+        const valeur = this.regard.valeur + (cible - this.regard.valeur) * (1 - Math.exp(- 3.5 * game.ticker.delta))
+        // regarder à droite : l'angle diminue
+        const pas = - (valeur - this.regard.valeur)
+        this.regard.valeur = valeur
+        if(Math.abs(pas) > 1e-6)
+        {
+            this.spherical.theta += pas
+            this.optimalArea.needsUpdate = true
+        }
+    }
+
+    /** avance de la cible de la caméra dans le sens du déplacement */
+    anticiper()
+    {
+        const game = this.game
+        const cible = new THREE.Vector3()
+        if(this.mode === View.MODE_DEFAULT && !this.cinematic.active && this.focusPoint.isTracking)
+        {
+            const pieton = game.pieton
+            if(pieton?.actif)
+            {
+                const max = game.salle?.batiment ? 0.6 : 1.6
+                cible.set(pieton.vitesse.x, 0, pieton.vitesse.z).multiplyScalar(0.35)
+                if(cible.length() > max)
+                    cible.setLength(max)
+            }
+            else if(game.physicalVehicle?.velocity)
+            {
+                const v = game.physicalVehicle
+                if(v.xzSpeed > 1)
+                {
+                    cible.set(v.direction.x, 0, v.direction.z).normalize().multiplyScalar(Math.min(4, v.xzSpeed * 0.22))
+                }
+            }
+        }
+        this.avance.lerp(cible, 1 - Math.exp(- 2.2 * game.ticker.delta))
     }
 
     tourner(angle)
     {
-        if(!this.orbite)
-            this.setOrbite()
+        this.setOrbite()
         this.spherical.theta += angle
         this.orbite.dernierGeste = this.game.ticker.elapsed
         this.optimalArea.needsUpdate = true
@@ -635,12 +702,11 @@ export class View
     /** derrière la voiture ou le personnage quand on avance, sauf juste après un geste de l'utilisateur */
     suivre()
     {
-        if(!this.orbite)
-            this.setOrbite()
+        this.setOrbite()
         const game = this.game
-        if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || game.salle?.batiment || !game.player)
+        if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || !game.player)
             return
-        if(game.ticker.elapsed - this.orbite.dernierGeste < 2)
+        if(game.ticker.elapsed - this.orbite.dernierGeste < 1.2)
             return
 
         let cap = null
@@ -649,32 +715,33 @@ export class View
         if(pieton?.actif)
         {
             const v = Math.hypot(pieton.vitesse.x, pieton.vitesse.z)
-            if(v > 0.8)
+            if(v > 0.6)
             {
-                // on ne se retourne pas quand on marche vers la caméra
+                // seule la part « vers l'avant » de la marche entraîne la caméra : marcher de côté ou vers
+                // la caméra ne la fait pas tourner (les touches suivent la caméra, sinon on tournerait en rond)
                 const avant = new THREE.Vector3(- Math.sin(this.spherical.theta), 0, - Math.cos(this.spherical.theta))
                 const aligne = (pieton.vitesse.x * avant.x + pieton.vitesse.z * avant.z) / v
-                if(aligne > -0.3)
+                if(aligne > 0)
                 {
                     cap = Math.atan2(pieton.vitesse.x, pieton.vitesse.z)
-                    force = 0.9 * Math.min(1, v / 4)
+                    force = 2.2 * Math.min(1, v / 3) * Math.min(1, aligne * 1.4)
                 }
             }
         }
         else if(game.physicalVehicle)
         {
             const voiture = game.physicalVehicle
-            if(voiture.goingForward && voiture.xzSpeed > 2)
+            if(voiture.goingForward && voiture.xzSpeed > 1.5)
             {
                 cap = Math.atan2(voiture.forward.x, voiture.forward.z)
-                force = 1.1 * Math.min(1, voiture.xzSpeed / 12)
+                force = 2.6 * Math.min(1, voiture.xzSpeed / 9)
             }
         }
         if(cap === null)
             return
 
-        // la caméra se place à l'opposé du cap
-        const cible = cap + Math.PI
+        // la caméra se place à l'opposé du cap (décalée du regard souris)
+        const cible = cap + Math.PI - this.regard.valeur
         let delta = cible - this.spherical.theta
         delta = Math.atan2(Math.sin(delta), Math.cos(delta))
         const pas = delta * (1 - Math.exp(- force * game.ticker.delta))
@@ -691,13 +758,16 @@ export class View
         if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
             this.tourner(- this.game.inputs.gamepad.joysticks.right.x * 2.4 * this.game.ticker.delta)
 
+        this.setOrbite()
         this.suivre()
+        this.regarder()
+        this.anticiper()
         
         // Focus point
         if(this.focusPoint.isTracking)
         {
-            this.focusPoint.position.x = this.focusPoint.trackedPosition.x
-            this.focusPoint.position.z = this.focusPoint.trackedPosition.z
+            this.focusPoint.position.x = this.focusPoint.trackedPosition.x + this.avance.x
+            this.focusPoint.position.z = this.focusPoint.trackedPosition.z + this.avance.z
         }
 
         if(this.focusPoint.magnet.active)

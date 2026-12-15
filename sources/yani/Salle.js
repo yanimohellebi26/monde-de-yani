@@ -141,6 +141,13 @@ export class Salle
         const vv = game.world.visualVehicle
         for(const racine of [ vv?.parts?.chassis, vv?.antenna?.head ])
             racine?.traverse((o) => voiture.add(o))
+        // l'icône de la touche passe d'un point à l'autre : elle doit toujours être visible dans la pièce
+        const touche = game.interactivePoints.keyIcon
+        if(touche)
+        {
+            ajouter(touche)
+            voiture.add(touche)
+        }
         scene.traverse((o) =>
         {
             if(o.isLight)
