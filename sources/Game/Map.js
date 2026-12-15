@@ -52,6 +52,7 @@ export class Map
             { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
             { name: 'Piste et piscine', respawnName: 'sport', offset: { x: 0, y: -0.03 } },
+            { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
         ].filter((item) => this.game.respawns.getByName(item.respawnName))
 
         for(const item of this.locations.items)

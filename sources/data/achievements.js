@@ -1,6 +1,6 @@
 // Succès du monde de Yani : [ clé, titre, description, total, unique ]
 // Les clés gardées du moteur (honk, flips, météo…) sont déclenchées par son code ;
-// les nôtres (areas, contenu, pieton, patins, nage, tourDePiste) par sources/yani.
+// les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike) par sources/yani.
 
 export default
 [
@@ -40,6 +40,18 @@ export default
         'tourDePiste',
         'Tour de piste',
         'Fais un tour complet de la piste d\'athlétisme.',
+        1
+    ],
+    [
+        'strike',
+        'Strike',
+        'Renverse les dix quilles du bowling d\'un seul coup.',
+        1
+    ],
+    [
+        'tourDeCircuit',
+        'Pilote',
+        'Boucle un tour du circuit en voiture, toutes balises passées.',
         1
     ],
     [

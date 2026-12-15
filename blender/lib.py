@@ -37,6 +37,8 @@ PALETTE = [
     ("hoodie", "#3b5aa8"), ("jogging", "#c5c8cf"), ("baskets", "#f4f4f4"), ("sac", "#b8a684"),
     ("eau", "#4fc3e0"), ("chaume", "#d1a55a"), ("papier", "#fff3dc"), ("saumon", "#f0a48a"),
     ("bleuPierre", "#7f93b5"), ("cuir", "#8a4b32"), ("feuille", "#4f8f3f"), ("sombre", "#2a2f3d"),
+    ("asphalte", "#424a5e"), ("asphalteBord", "#d9d4c4"), ("roche", "#8f8c99"), ("rocheClaire", "#b3afba"),
+    ("rocheFoncee", "#6c6978"), ("planche", "#a8703f"), ("plancheClaire", "#c58d55"), ("pneu", "#25262d"),
 ]
 IDX = {n: i for i, (n, _) in enumerate(PALETTE)}
 

@@ -21,14 +21,6 @@ def polar(angle_deg, r):
     return r * math.sin(a), -r * math.cos(a)
 
 
-def coast_r(x, z):
-    a = math.atan2(x, -z)
-    r = L["coast"]["r"]
-    for amp, freq, ph in L["coast"]["waves"]:
-        r += amp * math.sin(a * freq + ph)
-    return r
-
-
 def batiments():
     """pour chaque bâtiment : centre, repère (u le long de la façade, v vers le fond), porte, parvis"""
     out = []
@@ -79,20 +71,11 @@ def plus_proche(x, z, routes):
 
 
 def routes(allees=True):
-    """routes du layout lissées, puis une allée de chaque porte vers la route la plus proche"""
+    """routes du layout lissées, puis une allée de chaque porte vers la route goudronnée la plus proche"""
     out = []
     for r in L["roads"]:
-        pts = r.get("pts")
-        if "cote" in r:
-            c = r["cote"]
-            pts = []
-            a = c["de"]
-            while a <= c["a"] + 1e-6:
-                x, z = polar(a, 70)
-                pts.append(polar(a, coast_r(x, z) - c["ecart"]))
-                a += c["pas"]
         out.append({"id": r["id"], "w": r["w"], "ferme": r.get("closed", False),
-                    "pts": lisser(pts, r.get("closed", False)), "type": r.get("type", "route")})
+                    "pts": lisser(r["pts"], r.get("closed", False)), "type": r.get("type", "route")})
     if allees:
         principales = [r for r in out if r["type"] == "route"]
         for b in batiments():
@@ -101,6 +84,35 @@ def routes(allees=True):
             out.append({"id": f"allee-{b['id']}", "w": ALLEE, "ferme": False, "type": "allee", "batiment": b["id"],
                         "pts": [b["porte"], b["devant"], cible]})
     return out
+
+
+def circuit(pas=1.0):
+    """la boucle du circuit : points lissés, abscisse curviligne, normales (vers la droite du sens de course)
+    et courbure signée (positive = virage à droite)"""
+    C = L["circuit"]
+    pts = lisser(C["pts"], True, pas)[:-1]
+    n = len(pts)
+    s, tang, norm, courb = [0.0], [], [], []
+    for i in range(n):
+        ax, az = pts[i - 1]
+        bx, bz = pts[(i + 1) % n]
+        l = math.hypot(bx - ax, bz - az) or 1
+        tang.append(((bx - ax) / l, (bz - az) / l))
+    for i in range(n):
+        tx, tz = tang[i]
+        norm.append((-tz, tx))  # droite du pilote (x vers l'est, z vers le sud)
+        if i:
+            s.append(s[-1] + math.dist(pts[i - 1], pts[i]))
+    longueur = s[-1] + math.dist(pts[-1], pts[0])
+    for i in range(n):
+        t0, t1 = tang[i - 1], tang[(i + 1) % n]
+        cross = t0[0] * t1[1] - t0[1] * t1[0]
+        ds = math.dist(pts[i - 1], pts[(i + 1) % n]) or 1
+        courb.append(cross / ds)
+    # le départ : le point lissé le plus proche du point de contrôle désigné
+    dx, dz = C["pts"][C["depart"]]
+    i0 = min(range(n), key=lambda i: (pts[i][0] - dx) ** 2 + (pts[i][1] - dz) ** 2)
+    return {"pts": pts, "s": s, "tang": tang, "norm": norm, "courb": courb, "w": C["w"], "longueur": longueur, "depart": i0}
 
 
 def le_long(pts, ecart, decalage=0.0):

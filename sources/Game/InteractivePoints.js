@@ -592,13 +592,17 @@ export class InteractivePoints
             for(const item of this.items)
             {
                 const itemDistance = Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
-                const isIn = itemDistance < (item.rayon ?? 2.5)
+                // Yani : un point peut n'être proposé que dans certains cas (« Sortir » seulement dans la pièce)
+                const disponible = typeof item.disponible !== 'function' || item.disponible()
+                const isIn = disponible && itemDistance < (item.rayon ?? 2.5)
                 
                 if(isIn)
                 {
+                    // Yani : on garde le plus proche (la distance n'était jamais mise à jour : le dernier gagnait)
                     if(itemDistance < distance && item.state !== InteractivePoints.STATE_HIDDEN)
                     {
                         activeItem = item
+                        distance = itemDistance
                     }
                 }
                 else

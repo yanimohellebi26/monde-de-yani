@@ -42,7 +42,8 @@ export class Area
                 const object = this.game.objects.addFromModel(
                     child,
                     {
-
+                        // Yani : les sols peints (routes, lignes, vibreurs) ne projettent pas d'ombre
+                        castShadow: child.userData.ombre !== 0
                     },
                     {
                         position: child.position.add(this.model.position),

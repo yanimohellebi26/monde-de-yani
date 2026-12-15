@@ -19,6 +19,7 @@ import reseau
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 P = json.load(open(os.path.join(ROOT, "sources", "yani", "placements.json")))
+GEN = json.load(open(os.path.join(ROOT, "blender", "genere.json")))
 SIZE = L["worldSize"]
 N = 2048  # dessin en 2048, réduit à 1024 pour lisser les bords
 OUT = os.path.join(ROOT, "static", "yani", "carte")
@@ -30,9 +31,11 @@ TOITS = {
 
 PALETTES = {
     "jour": {"mer": (64, 150, 214), "merProfonde": (28, 82, 160), "sable": (226, 205, 160), "herbe": (112, 176, 84),
-             "herbeSombre": (74, 140, 70), "dalle": (232, 222, 204), "arbre": (52, 112, 60), "ombre": (0, 0, 0, 60), "lumiere": 1.0},
+             "herbeSombre": (74, 140, 70), "dalle": (232, 222, 204), "arbre": (52, 112, 60), "ombre": (0, 0, 0, 60), "lumiere": 1.0,
+             "goudron": (70, 76, 96), "ligne": (226, 220, 204), "bois": (168, 112, 63), "roche": (150, 146, 160)},
     "nuit": {"mer": (22, 48, 120), "merProfonde": (10, 22, 70), "sable": (120, 116, 150), "herbe": (44, 76, 96),
-             "herbeSombre": (32, 58, 84), "dalle": (130, 134, 170), "arbre": (24, 48, 70), "ombre": (0, 0, 0, 90), "lumiere": 0.62},
+             "herbeSombre": (32, 58, 84), "dalle": (130, 134, 170), "arbre": (24, 48, 70), "ombre": (0, 0, 0, 90), "lumiere": 0.62,
+             "goudron": (38, 42, 62), "ligne": (150, 150, 170), "bois": (104, 72, 60), "roche": (92, 92, 116)},
 }
 
 
@@ -87,6 +90,45 @@ def dessiner(nom):
     calque = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     d = ImageDraw.Draw(calque)
 
+    # routes goudronnées, circuit et vibreurs, ponts
+    for t in GEN["routes"]:
+        p = [monde_vers_px(x, z) for x, z in t["pts"]]
+        if t.get("ferme"):
+            p.append(p[0])
+        larg = int(t["w"] / SIZE * N)
+        d.line(p, fill=pal["goudron"], width=larg, joint="curve")
+        for x, z in p:
+            d.ellipse((x - larg / 2, z - larg / 2, x + larg / 2, z + larg / 2), fill=pal["goudron"])
+    ci = GEN["circuit"]
+    p = [monde_vers_px(x, z) for x, z in ci["pts"]]
+    p.append(p[0])
+    larg = int(ci["w"] / SIZE * N)
+    d.line(p, fill=pal["goudron"], width=larg, joint="curve")
+    for x, z in p:
+        d.ellipse((x - larg / 2, z - larg / 2, x + larg / 2, z + larg / 2), fill=pal["goudron"])
+    n = len(ci["pts"])
+    virage = [abs(k) > 1 / 36 for k in ci["courb"]]
+    zone = [any(virage[(i + q) % n] for q in range(-5, 6)) for i in range(n)]
+    for i, ((x, z), (nx, nz)) in enumerate(zip(ci["pts"], ci["norm"])):
+        if not zone[i]:
+            continue
+        rouge = int(ci["s"][i] / 1.6) % 2 == 0
+        for s_ in (-1, 1):
+            ex, ez = monde_vers_px(x + nx * s_ * (ci["w"] / 2 + 0.55), z + nz * s_ * (ci["w"] / 2 + 0.55))
+            r = 0.75 / SIZE * N
+            d.ellipse((ex - r, ez - r, ex + r, ez + r), fill=teinte("#e0483f", pal["lumiere"]) if rouge else pal["ligne"])
+    i0 = ci["depart"]
+    (x, z), (nx, nz) = ci["pts"][i0], ci["norm"][i0]
+    a_ = monde_vers_px(x - nx * ci["w"] / 2, z - nz * ci["w"] / 2)
+    b_ = monde_vers_px(x + nx * ci["w"] / 2, z + nz * ci["w"] / 2)
+    d.line([a_, b_], fill=pal["ligne"], width=10)
+    for pt in GEN["ponts"]:
+        d.line([monde_vers_px(*pt["a"]), monde_vers_px(*pt["b"])], fill=pal["bois"], width=int(pt["w"] / SIZE * N))
+    for x, z, t_, y in GEN["rochers"]:
+        px, pz = monde_vers_px(x, z)
+        r = t_ * 1.1 / SIZE * N
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["roche"])
+
     # arbres et buissons : des pastilles
     for genre, rayon in (("oak", 2.6), ("birch", 2.0), ("cherry", 2.2)):
         for x, y, z, *_ in P.get(genre, []):
@@ -101,8 +143,8 @@ def dessiner(nom):
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["arbre"])
 
     # fontaine et piste
-    fx, fz = monde_vers_px(0, 0)
-    fr = L["plaza"]["fountainR"] / SIZE * N
+    fx, fz = monde_vers_px(L["place"]["x"], L["place"]["z"])
+    fr = L["place"]["fountainR"] / SIZE * N
     d.ellipse((fx - fr, fz - fr, fx + fr, fz + fr), fill=teinte("#e8e2d4", pal["lumiere"]))
     d.ellipse((fx - fr * 0.72, fz - fr * 0.72, fx + fr * 0.72, fz + fr * 0.72), fill=pal["mer"])
 

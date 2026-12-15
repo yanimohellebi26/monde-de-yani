@@ -22,6 +22,8 @@ const ETIQUETTES = {
     course: 'La course',
     velo: 'Le vélo',
     natation: 'La natation',
+    circuit: 'Lancer une course',
+    bowling: 'Remettre les quilles',
 }
 
 class Batiment extends Area
@@ -82,6 +84,8 @@ class Batiment extends Area
             demiL: d.largeur / 2 - d.mur,
             demiP: d.profondeur / 2 - d.mur,
             sol: d.sol,
+            // hauteur (monde) du dessus des murs bas, cf. CUT dans blender/batiments.py
+            coupe: this.centre.y + d.sol + 1.2,
             plafond: d.plafond ?? d.hauteur
         }
         this.interieur = info
@@ -154,8 +158,9 @@ class Batiment extends Area
             ...boutons
         )
         entrer.rayon = 4
+        entrer.disponible = () => this.game.salle.batiment !== this
 
-        this.game.interactivePoints.create(
+        const sortir = this.game.interactivePoints.create(
             le(2.3, sol + 1.3),
             'Sortir',
             InteractivePoints.ALIGN_RIGHT,
@@ -167,8 +172,11 @@ class Batiment extends Area
             },
             ...boutons
         )
+        sortir.disponible = () => this.game.salle.batiment === this
         this.sortie = () =>
         {
+            if(this.game.salle.batiment !== this)
+                return
             const pieton = this.game.pieton
             this.game.salle.sortir(() =>
             {

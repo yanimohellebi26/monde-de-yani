@@ -98,7 +98,7 @@ export class Aide
         this.element.innerHTML = `
             <div class="carte">
                 <h2 id="yani-aide-titre">Bienvenue sur mon île</h2>
-                <p class="chapeau">Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu'à l'un d'eux et entre.</p>
+                <p class="chapeau">Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu'à l'un d'eux et entre. Au nord-est, il y a un circuit chronométré, et un bowling au milieu de la boucle.</p>
                 <ul class="gestes">${lignes}</ul>
                 <div class="pied">
                     <button class="js-fermer partir">C'est parti</button>

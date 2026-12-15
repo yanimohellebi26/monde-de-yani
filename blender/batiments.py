@@ -142,11 +142,16 @@ class Bat:
                           ((hw - DW / 2, T, H - F), (-(hw + DW / 2) / 2, -hd + T / 2, (F + H) / 2)),
                           ((hw - DW / 2, T, H - F), ((hw + DW / 2) / 2, -hd + T / 2, (F + H) / 2))]:
             self.solid(size, loc)
-        # chambranle et portes ouvertes vers l'intérieur
+        # chambranle et portes ouvertes vers l'intérieur : coupés à la hauteur des murs bas,
+        # sinon ils dépassent et bouchent la vue de la pièce
+        hb = CUT - F
         for sx in (-1, 1):
-            self.bas.append(box("chambranle", (0.16, T + 0.14, DH), (sx * (DW / 2 + 0.08), -hd + T / 2, F + DH / 2), porte, bevel=0.02))
-            o = box("battant", (0.07, DW / 2 - 0.04, DH - 0.08), (sx * (DW / 2 - 0.05), -hd + T + DW / 4, F + (DH - 0.08) / 2), porte, bevel=0.015)
-            self.bas.append(o)
+            xj = sx * (DW / 2 + 0.08)
+            self.bas.append(box("chambranle", (0.16, T + 0.14, hb), (xj, -hd + T / 2, F + hb / 2), porte, bevel=0.02))
+            self.haut.append(box("chambranle", (0.16, T + 0.14, DH - hb), (xj, -hd + T / 2, CUT + (DH - hb) / 2), porte, bevel=0.02))
+            xb, yb = sx * (DW / 2 - 0.05), -hd + T + DW / 4
+            self.bas.append(box("battant", (0.07, DW / 2 - 0.04, hb - 0.04), (xb, yb, F + 0.04 + (hb - 0.04) / 2), porte, bevel=0.015))
+            self.haut.append(box("battant", (0.07, DW / 2 - 0.04, DH - 0.08 - hb), (xb, yb, CUT + (DH - 0.08 - hb) / 2), porte, bevel=0.015))
             self.bas.append(sphere("poignee", 0.04, (sx * (DW / 2 - 0.1), -hd + T + DW / 2 - 0.1, F + 1.05), "or", subdiv=1))
         self.haut.append(box("chambranle", (DW + 0.32, T + 0.14, 0.18), (0, -hd + T / 2, F + DH + 0.09), porte, bevel=0.02))
         self.bas.append(box("paillasson", (DW, 0.6, 0.02), (0, -hd - 0.3, F + 0.01), "cuir"))

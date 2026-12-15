@@ -15,6 +15,7 @@ import random
 import numpy as np
 from PIL import Image
 
+import ile
 import reseau
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -32,19 +33,20 @@ def sample(x, z, ch):
     return T[r, c, ch]
 
 
-def polar(angle_deg, r):
-    a = math.radians(angle_deg)
-    return r * math.sin(a), -r * math.cos(a)
-
-
 def face(x, z, tx, tz):
     """rotation Y pour que l'avant local (+z) regarde la cible"""
     return math.atan2(tx - x, tz - z)
 
 
+C = ile.calculer(PX)
 BATIMENTS = reseau.batiments()
 BUILDINGS = [(b, b["cx"], b["cz"]) for b in BATIMENTS]
-ROUTES = reseau.routes()
+ROUTES = C["routes"]
+CIRCUIT = reseau.circuit()
+GEN = json.load(open(os.path.join(ROOT, "blender", "genere.json")))
+# routes, circuit et leurs abords : rien n'y pousse
+ROUTES_LARGES = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=3.0)
+ROUTES_SERREES = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=0.6)
 
 
 def near_building(x, z, margin):
@@ -59,14 +61,6 @@ def near_building(x, z, margin):
     return False
 
 
-def coast_r(x, z):
-    a = math.atan2(x, -z)
-    r = L["coast"]["r"]
-    for amp, freq, ph in L["coast"]["waves"]:
-        r += amp * math.sin(a * freq + ph)
-    return r
-
-
 taken = []  # (x, z, rayon) déjà occupés
 
 
@@ -78,12 +72,20 @@ def grassy(x, z, need=0.75):
     return sample(x, z, 1) > need and sample(x, z, 0) < 0.1 and sample(x, z, 2) < 0.05
 
 
+def hors_route(x, z, large=True):
+    return ile.echantillon(ROUTES_LARGES if large else ROUTES_SERREES, x, z) < 0.05
+
+
+def loin_eau(x, z, m):
+    return ile.echantillon(C["d"], x, z) < -m
+
+
 sp = L["spawn"]
 taken.append((sp["x"], sp["z"], 5))
-px_, pz_ = polar(L["portal"]["angle"], L["portal"]["r"])
-taken.append((px_, pz_, 5))
-# fontaine de la place
-taken.append((0, 0, L["plaza"]["fountainR"] + 1.5))
+po = L["portal"]
+taken.append((po["x"], po["z"], 5))
+P_ = L["place"]
+taken.append((P_["x"], P_["z"], P_["r"] + 1.0))
 # zone sportive (blender/decor.py) : piste, piscine, tribunes, tableau, range-vélos
 _t = L["track"]
 for _dx in (-10, -5, 0, 5, 10):
@@ -91,22 +93,34 @@ for _dx in (-10, -5, 0, 5, 10):
 for _dx in (-7, 7):
     taken.append((_t["x"] + _dx, _t["z"] - _t["r"] - _t["w"] / 2 - 2.6, 4.5))
 taken.append((_t["x"] - 3.8, _t["z"] - _t["r"] - _t["w"] / 2 - 5.6, 2.8))
+bo = L["bowling"]
+for zz in range(int(bo["z0"]) - 2, int(bo["z1"]) + 3, 3):
+    taken.append((bo["x"] + 0.8, zz, 4.2))
+# rochers, ponts, tribune du circuit
+for x, z, t_, y in GEN["rochers"]:
+    taken.append((x, z, t_ * 2.2))
+for pt in GEN["ponts"]:
+    (ax, az), (bx, bz) = pt["a"], pt["b"]
+    for f in (0, 0.25, 0.5, 0.75, 1):
+        taken.append((ax + (bx - ax) * f, az + (bz - az) * f, pt["w"]))
+i0 = CIRCUIT["depart"]
+(x0, z0), (tx0, tz0), (nx0, nz0) = CIRCUIT["pts"][i0], CIRCUIT["tang"][i0], CIRCUIT["norm"][i0]
+for k in range(-2, 2):
+    taken.append((x0 + tx0 * (-10 + k * 4) + nx0 * 9, z0 + tz0 * (-10 + k * 4) + nz0 * 9, 5))
 
 out = {k: [] for k in ["oak", "birch", "cherry", "bushes", "flowers", "poleLights", "lanterns", "benches",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
 
 
-def scatter(kind, count, rad, rmin, rmax, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=6000, where=None):
+def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=9000, where=None, eau=3.0, large=True):
     n = 0
     for _ in range(tries):
         if n >= count:
             break
-        a = rnd.uniform(0, 360)
-        r = math.sqrt(rnd.uniform(rmin ** 2, rmax ** 2))
-        x, z = polar(a, r)
+        x, z = rnd.uniform(-HALF + 6, HALF - 6), rnd.uniform(-HALF + 6, HALF - 6)
         if where and not where(x, z):
             continue
-        if r > coast_r(x, z) - L["coast"]["beach"] - 3:
+        if not loin_eau(x, z, eau) or not hors_route(x, z, large):
             continue
         if not grassy(x, z, need) or near_building(x, z, margin) or not free(x, z, rad):
             continue
@@ -117,8 +131,10 @@ def scatter(kind, count, rad, rmin, rmax, need=0.8, margin=4, y=0.0, scale=(0.85
 
 
 # ---------- éclairage d'abord (il doit suivre les routes) ----------
-def poser_lampadaire(x, z):
-    if near_building(x, z, 1.5) or not free(x, z, 3.5) or not grassy(x, z, 0.35):
+def poser_lampadaire(x, z, herbe=0.0):
+    if near_building(x, z, 1.5) or not free(x, z, 3.5) or not loin_eau(x, z, 1.5) or not hors_route(x, z, False):
+        return False
+    if herbe and not grassy(x, z, herbe):
         return False
     out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
     taken.append((x, z, 1.2))
@@ -128,14 +144,18 @@ def poser_lampadaire(x, z):
 for route in ROUTES:
     if route["type"] != "route":
         continue
-    ecart = 26 if route["id"] == "littoral" else 15
-    for i, (x, z, dx, dz) in enumerate(reseau.le_long(route["pts"], ecart, ecart / 2)):
+    for i, (x, z, dx, dz) in enumerate(reseau.le_long(route["pts"], 16, 8)):
         cote = 1 if i % 2 else -1
-        off = route["w"] / 2 + 1.3
+        off = route["w"] / 2 + 1.2
         poser_lampadaire(x - dz * off * cote, z + dx * off * cote)
-for i in range(6):
-    a = i * 60 + 30
-    x, z = polar(a, L["plaza"]["r"] - 0.8)
+# projecteurs le long du circuit, à l'extérieur
+for i, (x, z, dx, dz) in enumerate(reseau.le_long(CIRCUIT["pts"] + CIRCUIT["pts"][:1], 24, 12)):
+    off = CIRCUIT["w"] / 2 + 2.4
+    poser_lampadaire(x + dz * off, z - dx * off)
+# autour de la fontaine
+for i in range(5):
+    a = math.radians(i * 72 + 36)
+    x, z = P_["x"] + math.sin(a) * (P_["r"] - 0.8), P_["z"] - math.cos(a) * (P_["r"] - 0.8)
     out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
     taken.append((x, z, 1.2))
 # lanternes aux coins du parvis de chaque bâtiment
@@ -147,23 +167,28 @@ for b in BATIMENTS:
         out["lanterns"].append([round(x, 2), 0.48, round(z, 2), round(rnd.uniform(0, 6.28), 2), 1])
         taken.append((x, z, 1))
 
-# ---------- bancs ----------
-for a in (45, 135, 225, 315):
-    x, z = polar(a, 9.6)
-    out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, 0, 0), 3), 1.09])
+# ---------- bancs : autour de la fontaine et au bord des lagunes, tournés vers l'eau ----------
+for i in range(4):
+    a = math.radians(i * 90 + 45)
+    x, z = P_["x"] + math.sin(a) * (P_["r"] - 2.6), P_["z"] - math.cos(a) * (P_["r"] - 2.6)
+    out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, P_["x"], P_["z"]), 3), 1.09])
     taken.append((x, z, 1.6))
-t = L["track"]
-# le long de la route du littoral, tournés vers la mer
-littoral = next(r for r in ROUTES if r["id"] == "littoral")
-for x, z, dx, dz in reseau.le_long(littoral["pts"], 45, 20):
-    for cote in (1, -1):
-        bx, bz = x - dz * cote * (littoral["w"] / 2 + 1.6), z + dx * cote * (littoral["w"] / 2 + 1.6)
-        if math.hypot(bx, bz) < math.hypot(x, z) and grassy(bx, bz, 0.5) and free(bx, bz, 2) and not near_building(bx, bz, 2):
-            out["benches"].append([round(bx, 2), 0.76, round(bz, 2), round(face(bx, bz, bx * 2, bz * 2), 3), 1.09])
+for lag in ile.lagunes():
+    cx = sum(p[0] for p in lag) / len(lag)
+    cz = sum(p[1] for p in lag) / len(lag)
+    poses = 0
+    for k in range(0, len(lag), max(1, len(lag) // 7)):
+        lx, lz = lag[k]
+        dx, dz = lx - cx, lz - cz
+        l = math.hypot(dx, dz) or 1
+        bx, bz = lx + dx / l * 5.2, lz + dz / l * 5.2
+        if poses < 2 and loin_eau(bx, bz, 3.5) and free(bx, bz, 2.5) and hors_route(bx, bz) and not near_building(bx, bz, 2):
+            out["benches"].append([round(bx, 2), 0.76, round(bz, 2), round(face(bx, bz, cx, cz), 3), 1.09])
             taken.append((bx, bz, 1.6))
+            poses += 1
 
 # ---------- barrières autour du sport ----------
-p = L["pool"]
+t = L["track"]
 fx0, fx1 = t["x"] - t["straight"] / 2 - t["r"] - t["w"] - 1, t["x"] + t["straight"] / 2 + t["r"] + t["w"] + 1
 x = fx0
 while x <= fx1:
@@ -182,20 +207,14 @@ def wall(cx, cz, ang, cols, rows):
     taken.append((cx, cz, cols * 0.7))
 
 
-def place_libre(x0, z0, rad):
-    """la place libre et herbeuse la plus proche d'un point voulu"""
-    for k in range(400):
+def place_libre(x0, z0, rad, herbe=0.0):
+    """la place libre la plus proche d'un point voulu, hors routes et hors de l'eau"""
+    for k in range(600):
         a, d = k * 2.4, 0.35 * k ** 0.5 * 3
         x, z = x0 + math.cos(a) * d, z0 + math.sin(a) * d
-        if grassy(x, z, 0.5) and free(x, z, rad) and not near_building(x, z, rad):
+        if (not herbe or grassy(x, z, herbe)) and loin_eau(x, z, 2) and hors_route(x, z) and free(x, z, rad) and not near_building(x, z, rad):
             return x, z
     return x0, z0
-
-
-gx, gz = place_libre(16, -16, 4.5)
-wall(gx, gz, math.radians(-40), 6, 4)
-bx, bz = place_libre(-34, 14, 3.5)
-wall(bx, bz, math.radians(80), 4, 3)
 
 
 def pyramid(cx, cz, ang, base):
@@ -208,23 +227,24 @@ def pyramid(cx, cz, ang, base):
     taken.append((cx, cz, base * 0.7))
 
 
-ax_, az_ = place_libre(-14, 20, 3.5)
-pyramid(ax_, az_, math.radians(20), 4)
-cx_, cz_ = place_libre(44, -32, 3)
-pyramid(cx_, cz_, math.radians(-50), 3)
+# dans les dégagements du circuit (on y arrive lancé) et çà et là
+for (wx, wz, ang, cols, rows) in ((78, -60, 70, 6, 4), (26, -60, -10, 5, 3), (-30, 24, 80, 4, 3)):
+    x, z = place_libre(wx, wz, cols * 0.7 + 1)
+    wall(x, z, math.radians(ang), cols, rows)
+for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (44, 26, 10, 3), (-58, 12, 30, 3)):
+    x, z = place_libre(wx, wz, base * 0.7 + 1)
+    pyramid(x, z, math.radians(ang), base)
 
 # ---------- végétation ----------
-# cerisiers : autour de la place et près de la boutique anime
-scatter("cherry", 8, 3.2, 14, 22, need=0.7, margin=3)
 anime = next(b for b in BATIMENTS if b["id"] == "anime")
-ax, az = anime["cx"], anime["cz"]
-scatter("cherry", 8, 3.2, 30, 60, margin=3, where=lambda x, z: (x - ax) ** 2 + (z - az) ** 2 < 18 ** 2)
-# bouleaux le long de la côte, chênes partout ailleurs
-scatter("birch", 24, 3.0, 52, 72, margin=3)
-scatter("oak", 30, 3.6, 18, 64, margin=4)
-scatter("cherry", 4, 3.2, 30, 60, margin=4)
-scatter("bushes", 120, 1.4, 13, 72, need=0.6, margin=2.5, y=0.65, scale=(0.75, 0.95))
-scatter("flowers", 110, 0.8, 4, 72, need=0.6, margin=1.5, y=0.38, scale=(3.14, 3.14))
+scatter("cherry", 6, 3.2, need=0.6, margin=3, where=lambda x, z: (x - anime["cx"]) ** 2 + (z - anime["cz"]) ** 2 < 22 ** 2)
+scatter("cherry", 5, 3.2, need=0.6, margin=3, where=lambda x, z: (x - P_["x"]) ** 2 + (z - P_["z"]) ** 2 < 22 ** 2)
+scatter("cherry", 6, 3.2, need=0.7, margin=4)
+# bouleaux près des rivages, chênes partout ailleurs
+scatter("birch", 26, 3.0, need=0.55, margin=3, tries=30000, where=lambda x, z: ile.echantillon(C["d"], x, z) > -14)
+scatter("oak", 40, 3.6, need=0.55, margin=4, tries=30000)
+scatter("bushes", 150, 1.4, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000)
+scatter("flowers", 140, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
 # ---------- points de réapparition (le premier est celui du départ) ----------
 # le véhicule avance selon +x : pour regarder vers l'angle a (0 = nord), rotation = pi/2 - a
@@ -240,12 +260,16 @@ for route in ROUTES:
     (px, pz), _, (x, z) = route["pts"]
     a = math.degrees(math.atan2(px - x, -(pz - z)))
     out["respawns"].append([route["batiment"], round(x, 2), 0.5, round(z, 2), heading(a)])
-out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 9, 2), heading(180)])
+out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 9, 2), heading(0)])
+# sur la grille du circuit, dans le sens de la course
+gx, gz = x0 - tx0 * 5 + nx0 * CIRCUIT["w"] / 4, z0 - tz0 * 5 + nz0 * CIRCUIT["w"] / 4
+out["respawns"].append(["circuit", round(gx, 2), 0.5, round(gz, 2), heading(math.degrees(math.atan2(tx0, -tz0)))])
 
-# ---------- trajet de la tornade ----------
+# ---------- trajet de la tornade : un tour de l'île à 60 m du centre ----------
 for i in range(16):
-    x, z = polar(i * 22.5, 50 + 6 * math.sin(i * 1.3))
-    out["tornado"].append([round(x, 2), 3.27, round(z, 2), 0, 1])
+    a = i * math.tau / 16
+    r = 0.82 * float(ile.rayon_cote(np.array(a))) - 8
+    out["tornado"].append([round(r * math.sin(a), 2), 3.27, round(-r * math.cos(a), 2), 0, 1])
 
 os.makedirs(os.path.join(ROOT, "sources", "yani"), exist_ok=True)
 json.dump(out, open(os.path.join(ROOT, "sources", "yani", "placements.json"), "w"), separators=(",", ":"))

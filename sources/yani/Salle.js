@@ -66,6 +66,8 @@ export class Salle
             }
             finally
             {
+                // « Entrer » et « Sortir » changent de disponibilité : on refait le test de proximité
+                this.game.interactivePoints.needsTest = true
                 // deux images pour que la nouvelle scène soit dessinée avant de lever le voile
                 requestAnimationFrame(() => requestAnimationFrame(() =>
                 {
@@ -160,10 +162,15 @@ export class Salle
             if(Math.max(taille.x, taille.z) > limite)
                 return
             const rel = centre.clone().sub(info.centre)
-            if(Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur + 0.4
-                && Math.abs(rel.dot(info.axeZ)) < info.demiP + d.mur + 0.4
-                && centre.y < info.plafond + 6 && centre.y > -2)
-                ajouter(o)
+            const u = Math.abs(rel.dot(info.axeX))
+            const v = Math.abs(rel.dot(info.axeZ))
+            if(u >= info.demiL + d.mur + 0.4 || v >= info.demiP + d.mur + 0.4 || centre.y >= info.plafond + 6 || centre.y <= -2)
+                return
+            // dehors, contre la façade (enseignes, panneaux, bacs) : seulement ce qui ne dépasse pas les murs coupés
+            const dehors = u > info.demiL + d.mur - 0.05 || v > info.demiP + d.mur - 0.05
+            if(dehors && boite.max.y > info.coupe + 0.25)
+                return
+            ajouter(o)
         })
         game.pieton?.model?.traverse(ajouter)
 

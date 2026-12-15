@@ -11,8 +11,11 @@ import { Player } from './Player.js'
 import { Pieton } from '../yani/Pieton.js'
 import { Panneau } from '../yani/Panneau.js'
 import { Piste } from '../yani/Piste.js'
+import { Circuit } from '../yani/Circuit.js'
+import { Bowling } from '../yani/Bowling.js'
 import { Aide } from '../yani/Aide.js'
 import { Salle } from '../yani/Salle.js'
+import { Fluidite } from '../yani/Fluidite.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -184,8 +187,11 @@ export class Game
         this.pieton = new Pieton()
         this.panneau = new Panneau()
         this.piste = new Piste()
+        this.circuit = new Circuit()
+        this.bowling = new Bowling()
         this.aide = new Aide()
         this.salle = new Salle()
+        this.fluidite = new Fluidite()
         this.closingManager = new ClosingManager()
         this.interactivePoints = new InteractivePoints()
         this.konamiCode = new KonamiCode()
@@ -231,6 +237,7 @@ export class Game
             // Bowling
             if(this.world.areas.bowling)
                 this.world.areas.bowling.restart()
+            this.bowling?.relever?.()
 
             // Cookie
             if(this.world.areas.cookie)

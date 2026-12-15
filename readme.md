@@ -3,7 +3,8 @@
 Une petite île en 3D qu'on visite en voiture, à pied ou en patins. Chaque bâtiment correspond à une
 chose que j'aime : la bibliothèque pour mes lectures, le cinéma, le disquaire, le musée de mes
 dessins, la salle de sport, la salle des écrits, la salle anime et manga, l'arcade et mon bureau.
-Au nord, il y a une piste d'athlétisme avec un chrono et une piscine.
+Au sud-ouest, il y a une piste d'athlétisme avec un chrono et une piscine. Au nord-est, un circuit
+automobile chronométré, avec un bowling au milieu de la boucle.
 
 Mon portfolio pro est sur [yanimohellebi.tech](https://yanimohellebi.tech). Ici, c'est le reste.
 
@@ -17,12 +18,15 @@ barrières, briques et caisses explosives, replacés sur mon île.
 
 Ce qui est fait pour ce projet :
 
-- l'île (terrain, chemins, placements), la fontaine, l'arche d'entrée, la piste et la piscine ;
+- l'île (côte, lagunes, canaux, routes, ponts, rochers, placements), la fontaine, l'arche d'entrée,
+  la piste, la piscine, le circuit et le bowling ;
 - les neuf bâtiments et leur intérieur, le personnage et la voiture, tous modélisés par script
   Blender dans `blender/` ;
 - la marche, la course, le saut, les patins et la nage (`sources/yani/Pieton.js`) ;
-- les panneaux de contenu, le chrono du tour de piste, la carte, les succès et les textes en
-  français.
+- les panneaux de contenu, le chrono du tour de piste, la course sur le circuit
+  (`sources/yani/Circuit.js`), le bowling (`sources/yani/Bowling.js`), la carte, les succès et les
+  textes en français ;
+- la résolution qui s'adapte quand les images ralentissent (`sources/yani/Fluidite.js`).
 
 ## Lancer le projet
 
@@ -68,7 +72,8 @@ marquées `EXEMPLE = true` contiennent des données d'exemple à remplacer.
 Les modèles sont générés par des scripts, sans rien faire à la main dans Blender :
 
 ```bash
-python3 scripts/terrain.py        # terrain.png et terrain.glb
+python3 scripts/apercu.py         # plan de l'île (concepts/plan.png) et vérifications
+python3 scripts/terrain.py        # terrain.png, terrain.glb et blender/genere.json
 python3 scripts/placements.py     # arbres, buissons, bancs, lampadaires…
 python3 scripts/carte.py          # carte de jour et de nuit
 blender -b --factory-startup --python blender/batiments.py
@@ -78,9 +83,13 @@ blender -b --factory-startup --python blender/voiture.py
 ./scripts/compresser-yani.sh      # static/yani/*.glb -> *-draco.glb, chargés par le jeu
 ```
 
-`blender/layout.json` fixe la position et l'orientation des bâtiments, le tracé des routes, la place,
-la piste et la piscine. `scripts/reseau.py` lit ce fichier pour le terrain, le décor et la carte : il
-lisse les routes et trace une allée de chaque porte à la route la plus proche.
+`blender/layout.json` fixe la forme de l'île, les lagunes et les canaux, la position et l'orientation
+des bâtiments, le tracé des routes et du circuit, la place, la piste, la piscine et le bowling.
+`scripts/ile.py` en tire la côte, l'eau, les plages et l'herbe ; `scripts/reseau.py` lisse les routes et
+le circuit et trace une allée de chaque porte à la route la plus proche. `scripts/terrain.py` écrit
+`blender/genere.json` (tronçons de route, circuit, ponts, rochers), que lisent `blender/decor.py`,
+les placements et la carte. Dans le décor, les sols peints (routes, lignes, lattes) portent
+`ombre = 0` : ils ne projettent pas d'ombre, ce qui allège le rendu.
 Les images de référence générées avant la modélisation sont dans `concepts/`
 (`scripts/concept.py`).
 

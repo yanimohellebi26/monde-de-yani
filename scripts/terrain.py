@@ -17,6 +17,7 @@ import struct
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
+import ile
 import reseau
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
@@ -28,15 +29,6 @@ HALF = SIZE / 2
 # coordonnées monde de chaque pixel (ligne 0 = z = −96, comme le lit le moteur)
 cs = (np.arange(PX) + 0.5) / PX * SIZE - HALF
 X, Z = np.meshgrid(cs, cs)  # X[row, col] = x, Z[row, col] = z
-R = np.hypot(X, Z)
-A = np.arctan2(X, -Z)  # 0 = nord, sens horaire
-
-
-def coast(a):
-    r = L["coast"]["r"]
-    for amp, freq, ph in L["coast"]["waves"]:
-        r = r + amp * np.sin(a * freq + ph)
-    return r
 
 
 def smooth(a, e0, e1):
@@ -52,17 +44,6 @@ def noise(x, z, s=1.0):
     ) / 2.5
 
 
-def seg_dist(ax, az, bx, bz):
-    dx, dz = bx - ax, bz - az
-    t = np.clip(((X - ax) * dx + (Z - az) * dz) / (dx * dx + dz * dz), 0, 1)
-    return np.hypot(X - (ax + dx * t), Z - (az + dz * t))
-
-
-def polar(angle_deg, r):
-    a = math.radians(angle_deg)
-    return r * math.sin(a), -r * math.cos(a)
-
-
 def rect_mask(cx, cz, w, d, angle_deg, pad=0.0):
     """rectangle tourné (porte vers le centre : la face avant regarde l'origine)"""
     a = math.radians(angle_deg)
@@ -74,53 +55,37 @@ def rect_mask(cx, cz, w, d, angle_deg, pad=0.0):
     return (np.abs(lu) <= w / 2 + pad) & (np.abs(lv) <= d / 2 + pad), lu, lv
 
 
-d_coast = R - coast(A)
-land = d_coast < 0
+C = ile.calculer(PX)
+B = C["B"].copy()
+terre = C["terre"]
+ROUTES = C["routes"]
+CIRCUIT = reseau.circuit()
 
-# ---------- eau ----------
-beach = L["coast"]["beach"]
-B = np.where(d_coast < -beach, 0.0, 0.0)
-B = np.where((d_coast >= -beach) & (d_coast < 0), smooth(d_coast, -beach, 0) * 0.2, B)
-B = np.where(d_coast >= 0, 0.2 + 0.8 * smooth(d_coast, 0, 22), B)
-# bord du monde : toujours la mer profonde
-edge = np.maximum(np.abs(X), np.abs(Z))
-B = np.maximum(B, smooth(edge, HALF - 6, HALF - 1))
-
-# ---------- routes (terre battue) ----------
-# tracées au double de la résolution puis réduites : des bords nets sans crénelage
-SUR = 2
-toile = Image.new("L", (PX * SUR, PX * SUR), 0)
-crayon = ImageDraw.Draw(toile)
-k = PX * SUR / SIZE
-
-
-def vers_px(x, z):
-    return ((x + HALF) * k, (z + HALF) * k)
-
-
-for route in reseau.routes():
-    pts = [vers_px(x, z) for x, z in route["pts"]]
-    largeur = route["w"] * k
-    crayon.line(pts, fill=255, width=max(1, int(round(largeur))))
-    for px_, pz_ in pts:  # jointures arrondies
-        crayon.ellipse((px_ - largeur / 2, pz_ - largeur / 2, px_ + largeur / 2, pz_ + largeur / 2), fill=255)
-paths = np.asarray(toile.resize((PX, PX), Image.LANCZOS)).astype(float) / 255
+# ---------- routes ----------
+# goudron (routes et circuit) : des maillages posés par blender/decor.py ; ici on enlève juste l'herbe dessous
+goudron = ile.masque_routes(PX, [r for r in ROUTES if r["type"] == "route"], CIRCUIT, marge=1.0)
+# chemins de terre battue
+chemins = ile.dessiner_traits(PX, [(r["pts"], r["w"]) for r in ROUTES if r["type"] == "chemin"])
+# allées pavées de chaque porte à la route
+allees = ile.dessiner_traits(PX, [(r["pts"], r["w"]) for r in ROUTES if r["type"] == "allee"])
 doors = [(b, b["cx"], b["cz"]) for b in reseau.batiments()]
-plaza_r = L["plaza"]["r"]
 t = L["track"]
 
 # ---------- dalles ----------
-slabs = np.zeros_like(R)
-lawns = (R > 4.6) & (R < 8.6) & (np.abs(((np.degrees(A) % 90) - 45)) < 31)
-slabs = np.maximum(slabs, ((R < plaza_r) & ~lawns).astype(float))
+slabs = allees.copy()
 for b, cx, cz in doors:
     m, lu, lv = rect_mask(cx, cz, b["w"], b["d"], b["angle"], pad=1.2)
     slabs = np.maximum(slabs, m.astype(float))
-    # parvis devant la porte (côté centre : lv négatif)
+    # parvis devant la porte (lv négatif : côté porte)
     fore = (np.abs(lu) < min(b["w"] / 2, 5)) & (lv < -b["d"] / 2) & (lv > -b["d"] / 2 - 4)
     slabs = np.maximum(slabs, fore.astype(float))
-px_, pz_ = polar(L["portal"]["angle"], L["portal"]["r"])
-slabs = np.maximum(slabs, (np.hypot(X - px_, Z - pz_) < 4).astype(float))
+P_ = L["place"]
+slabs = np.maximum(slabs, (np.hypot(X - P_["x"], Z - P_["z"]) < P_["r"]).astype(float))
+po = L["portal"]
+slabs = np.maximum(slabs, (np.hypot(X - po["x"], Z - po["z"]) < 4).astype(float))
+bo = L["bowling"]
+piste_bowling = (np.abs(X - bo["x"]) < bo["w"] / 2 + 2.6) & (Z > bo["z0"] - 3) & (Z < bo["z1"] + 1.5)
+slabs = np.maximum(slabs, piste_bowling.astype(float))
 p = L["pool"]
 deck = (np.abs(X - p["x"]) < p["w"] / 2 + 2) & (np.abs(Z - p["z"]) < p["d"] / 2 + 2)
 slabs = np.maximum(slabs, deck.astype(float))
@@ -139,23 +104,24 @@ def blur(a, r):
     return np.asarray(img.filter(ImageFilter.GaussianBlur(r))).astype(float) / 255
 
 
-paths = blur(paths, 1.0)
 slabs = blur(slabs, 0.7)
 
 # ---------- herbe ----------
-G = land.astype(float) * (1 - smooth(d_coast, -beach - 2, -beach + 0.5))
-G = G * (0.78 + 0.22 * noise(X, Z, 1.7))
-G = G * (1 - smooth(paths, 0.25, 0.6))
-G = G * (1 - smooth(slabs, 0.2, 0.5))
+G = C["herbe"] * (0.8 + 0.2 * noise(X, Z, 1.7))
+G = G * (1 - ile.smooth(goudron, 0.2, 0.6))
+G = G * (1 - ile.smooth(chemins, 0.25, 0.6))
+G = G * (1 - ile.smooth(slabs, 0.2, 0.5))
 G = G * (1 - track.astype(float))
-G = np.where(inside_track & ~deck, G * 0.9, G)
+G = G * (1 - piste_bowling.astype(float))
+G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
-Rch = slabs * land * (1 - pool)
+Rch = slabs * terre * (1 - pool)
 G = G * (1 - pool)
 B = np.where(pool, 1.0, B)
 B = blur(B, 0.6)
 B = np.where(pool, np.maximum(B, 0.85), B)
+R = np.hypot(X, Z)
 
 img = np.zeros((PX, PX, 4), np.uint8)
 img[..., 0] = np.clip(Rch * 255, 0, 255)
@@ -233,3 +199,63 @@ out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(binb))
 out += struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", len(binb), 0x004E4942) + binb
 open(os.path.join(ROOT, "static", "terrain", "terrain.glb"), "wb").write(out)
 print("terrain ok", PX, "px,", N, "x", N, "grille")
+
+
+# ---------- données pour Blender : routes goudronnées hors ponts, circuit, ponts, rochers ----------
+def sur_pont(x, z, marge=0.0):
+    for pt in C["ponts"]:
+        (ax, az), (bx, bz) = pt["a"], pt["b"]
+        l = math.hypot(bx - ax, bz - az)
+        ux, uz = (bx - ax) / l, (bz - az) / l
+        t_ = (x - ax) * ux + (z - az) * uz
+        n_ = abs(-(x - ax) * uz + (z - az) * ux)
+        if -marge < t_ < l + marge and n_ < pt["w"]:
+            return True
+    return False
+
+
+troncons = []
+for r in ROUTES:
+    if r["type"] != "route":
+        continue
+    courant = []
+    for x, z in r["pts"]:
+        if sur_pont(x, z, 0.3):
+            if len(courant) > 1:
+                troncons.append({"route": r["id"], "w": r["w"], "pts": courant})
+            courant = []
+        else:
+            courant.append((round(x, 3), round(z, 3)))
+    if len(courant) > 1:
+        troncons.append({"route": r["id"], "w": r["w"], "pts": courant, "ferme": r["ferme"] and len(troncons) == 0})
+
+# rochers : au bord de l'eau (mer et lagunes), loin des routes, des ponts et des bâtiments
+rnd = np.random.default_rng(31)
+dd = C["d"]
+pres_eau = (dd > -1.6) & (dd < 1.2) & (np.abs(X) < HALF - 8) & (np.abs(Z) < HALF - 8)
+libre = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=6.0) < 0.05
+cand = np.argwhere(pres_eau & libre)
+rnd.shuffle(cand)
+rochers = []
+for rr, cc in cand:
+    x, z = float(X[rr, cc]), float(Z[rr, cc])
+    if any((x - b["cx"]) ** 2 + (z - b["cz"]) ** 2 < (max(b["w"], b["d"]) / 2 + 5) ** 2 for b in reseau.batiments()):
+        continue
+    if any((x - a) ** 2 + (z - b_) ** 2 < 9 ** 2 for a, b_, *_ in rochers):
+        continue
+    mer_ = C["mer"][rr, cc] or ile.echantillon(C["mer"], x + 3, z) or ile.echantillon(C["mer"], x, z + 3)
+    taille = float(rnd.uniform(0.9, 1.8) if mer_ else rnd.uniform(0.6, 1.2))
+    y = -1.5 * float(B[rr, cc])
+    rochers.append((round(x, 2), round(z, 2), round(taille, 2), round(y, 3)))
+    if len(rochers) >= 34:
+        break
+
+genere = {
+    "_doc": "Écrit par scripts/terrain.py à partir de layout.json : ne pas modifier à la main.",
+    "routes": troncons,
+    "circuit": {k: CIRCUIT[k] for k in ("pts", "norm", "tang", "courb", "s", "w", "longueur", "depart")},
+    "ponts": C["ponts"],
+    "rochers": rochers,
+}
+json.dump(genere, open(os.path.join(ROOT, "blender", "genere.json"), "w"), separators=(",", ":"))
+print("genere.json :", len(troncons), "tronçons,", len(C["ponts"]), "ponts,", len(rochers), "rochers")
