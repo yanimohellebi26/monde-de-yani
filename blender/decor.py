@@ -22,7 +22,7 @@ import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
 from lib import (ROOT, box, collider, colorize, cyl, empty, export, glow, image_plane, merge,  # noqa: E402
-                 polar, put, reset, sphere, texte, torus, tris, tube)
+                 new_object, place, polar, put, reset, sphere, texte, torus, tris, tube)
 
 import json  # noqa: E402
 
@@ -201,6 +201,29 @@ def fontaine():
 
 # ------------------------------------------------------------------ arche d'entrée
 
+def etoile(nom, r_ext, r_int, epaisseur, loc, mat):
+    """étoile à cinq branches, extrudée, dressée dans le plan XZ (visible du nord et du sud)"""
+    bm = bmesh.new()
+    pts = []
+    for k in range(10):
+        a = math.pi / 2 + k * math.pi / 5
+        r = r_ext if k % 2 == 0 else r_int
+        pts.append((math.cos(a) * r, -epaisseur / 2, math.sin(a) * r))
+    avant = [bm.verts.new(p) for p in pts]
+    arriere = [bm.verts.new((x, -y, z)) for x, y, z in pts]
+    ca, cb = bm.verts.new((0, -epaisseur / 2, 0)), bm.verts.new((0, epaisseur / 2, 0))
+    for k in range(10):
+        j = (k + 1) % 10
+        bm.faces.new((ca, avant[j], avant[k]))
+        bm.faces.new((cb, arriere[k], arriere[j]))
+        bm.faces.new((avant[k], avant[j], arriere[j], arriere[k]))
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = new_object(nom, bm)
+    colorize(ob, None, mat)
+    return place(ob, loc)
+
+
 def portail():
     Z = Zone("portail", LAYOUT["portal"]["x"], LAYOUT["portal"]["z"])
     ecart, h = 3.4, 4.2
@@ -219,9 +242,9 @@ def portail():
     Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.46), (0, 0.37, h + 0.55), "ardoise", bevel=0.03))
     t = texte("nomNord", "LE MONDE DE YANI", 0.34, (0, 0.44, h + 0.41), rot=(math.pi / 2, 0, math.pi), mat="emissiveWhiteRadialGradient", depth=0.05)
     Z.dur.append(t)
-    # petite étoile au sommet
-    Z.dur.append(sphere("etoile", 0.3, (0, 0, h + 1.15), "jaune", subdiv=1, smooth=False))
-    Z.dur.append(glow("etoileLueur", (0.32, 0.32, 0.32), (0, 0, h + 1.15), "emissiveOrangeRadialGradient"))
+    # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
+    Z.dur.append(etoile("etoile", 0.55, 0.23, 0.16, (0, 0, h + 1.25), "emissiveOrangeRadialGradient"))
+    Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
     Z.solide((ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55))
     rz = math.radians(LAYOUT["portal"].get("rot", 0))
     if rz:

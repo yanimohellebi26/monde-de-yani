@@ -111,7 +111,7 @@ export class Map
         
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'yani/carte/carte-nuit.webp' : 'yani/carte/carte-jour.webp'
+            const url = (this.game.dayCycles.intervalEvents.get('night').inInterval ? 'yani/carte/carte-nuit.webp' : 'yani/carte/carte-jour.webp') + `?cb=${__EMPREINTE__}`
 
             if(url !== this.texture.previousUrl)
             {

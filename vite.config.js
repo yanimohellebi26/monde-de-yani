@@ -3,12 +3,40 @@ import restart from 'vite-plugin-restart'
 import wasm from 'vite-plugin-wasm'
 import basicSsl from '@vitejs/plugin-basic-ssl'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
+import { createHash } from 'node:crypto'
+import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+
+// Yani : empreinte des modèles et textures de l'île. Elle change dès qu'un fichier change,
+// et le navigateur recharge alors ce qui était gardé en cache (sept jours sur Vercel).
+function empreinte(dossiers)
+{
+    const hash = createHash('sha1')
+    const parcourir = (dossier) =>
+    {
+        for(const nom of readdirSync(dossier).sort())
+        {
+            const chemin = join(dossier, nom)
+            if(statSync(chemin).isDirectory())
+                parcourir(chemin)
+            else
+                hash.update(nom).update(readFileSync(chemin))
+        }
+    }
+    for(const dossier of dossiers)
+        parcourir(dossier)
+    return hash.digest('hex').slice(0, 10)
+}
 
 export default {
     root: 'sources/', // Sources files (typically where index.html is)
     envDir: '../',  // Directory where the env file is located
     publicDir: '../static/', // Path from "root" to static assets (files that are served as they are)
     base: './', // Public path (what's after the domain)
+    define:
+    {
+        __EMPREINTE__: JSON.stringify(empreinte([ 'static/yani', 'static/terrain' ]))
+    },
     server:
     {
         // https: true,
