@@ -7,8 +7,16 @@ import { t } from './langue.js'
 /**
  * Chrono du tour de piste. La ligne d'arrivée est sur la droite nord (x = +4) ;
  * on tourne dans le sens inverse des aiguilles d'une montre vu du dessus :
- * ouest, puis sud, puis est, puis on repasse la ligne. À pied, en patins ou en voiture.
+ * ouest, puis sud, puis est, puis on repasse la ligne.
+ * À pied, en patins ou en voiture, avec un record par façon de courir : en voiture, le tour se
+ * bouclait en 4 s et effaçait le record à pied. Changer de mode en route annule le tour.
  */
+
+const MODES = {
+    pied: { cle: 'yaniMeilleurTour', nom: { fr: 'Tour de piste', en: 'Track lap' } },
+    patins: { cle: 'yaniMeilleurTourPatins', nom: { fr: 'Tour de piste en patins', en: 'Track lap on skates' } },
+    voiture: { cle: 'yaniMeilleurTourVoiture', nom: { fr: 'Tour de piste en voiture', en: 'Track lap by car' } },
+}
 
 const T = layout.track
 const LIGNE_X = T.x + 4
@@ -41,14 +49,22 @@ export class Piste
         this.balise = 0
         this.horsPiste = 0
         this.precedent = null
-        this.meilleur = Number(localStorage.getItem('yaniMeilleurTour')) || null
+        this.records = {}
+        for(const [ mode, info ] of Object.entries(MODES))
+            this.records[mode] = Number(localStorage.getItem(info.cle)) || null
+        this.mode = 'pied'
         this.dernier = null
         this.masquerA = 0
         this.resultatJusqua = 0
+        // horloge de jeu : le temps passé dans un autre onglet ne compte pas
+        this.horloge = 0
 
         this.el = document.createElement('div')
         this.el.className = 'yani-chrono'
-        this.el.setAttribute('aria-live', 'polite')
+        // role timer : pas d'annonce à chaque centième ; le résultat passe par la ligne du haut
+        this.el.setAttribute('role', 'timer')
+        this.el.innerHTML = '<small class="haut" aria-live="polite"></small><b></b><small class="bas"></small>'
+        this.lignes = { haut: this.el.querySelector('.haut'), temps: this.el.querySelector('b'), bas: this.el.querySelector('.bas') }
         document.body.append(this.el)
         const style = document.createElement('style')
         style.textContent = `
@@ -62,9 +78,33 @@ export class Piste
         `
         document.head.append(style)
 
-        majChrono(this.meilleur, null, course.tourDePiste)
+        majChrono(this.records.pied, null, course.tourDePiste)
 
         this.game.ticker.events.on('tick', () => this.update(), 9)
+    }
+
+    get meilleur()
+    {
+        return this.records[this.mode]
+    }
+
+    modeActuel()
+    {
+        const pieton = this.game.pieton
+        if(!pieton?.actif)
+            return 'voiture'
+        return pieton.patins ? 'patins' : 'pied'
+    }
+
+    ecrire(haut, temps, bas)
+    {
+        const l = this.lignes
+        if(l.haut.textContent !== haut)
+            l.haut.textContent = haut
+        if(l.temps.textContent !== temps)
+            l.temps.textContent = temps
+        if(l.bas.textContent !== bas)
+            l.bas.textContent = bas
     }
 
     update()
@@ -72,18 +112,28 @@ export class Piste
         const p = this.game.player.position
         const x = p.x
         const z = p.z
-        const maintenant = this.game.ticker.elapsed
+        this.horloge += this.game.ticker.delta
+        const maintenant = this.horloge
+        const mode = this.modeActuel()
 
         // passage de la ligne d'est en ouest, sur la droite nord
         const surLigne = Math.abs(z - NORD) < T.w / 2 + 0.8
         const franchie = this.precedent && surLigne && this.precedent.x > LIGNE_X && x <= LIGNE_X && this.precedent.x - x < 4
-        this.precedent = { x, z }
+        // un seul objet, réécrit à chaque image
+        if(this.precedent)
+        {
+            this.precedent.x = x
+            this.precedent.z = z
+        }
+        else
+            this.precedent = { x, z }
 
         if(franchie)
         {
             if(this.etat === 'course' && this.balise === BALISES.length)
                 this.arrivee(maintenant - this.debut)
             this.etat = 'course'
+            this.mode = mode
             this.debut = maintenant
             this.balise = 0
             this.horsPiste = 0
@@ -94,10 +144,11 @@ export class Piste
             if(this.balise < BALISES.length && BALISES[this.balise](x, z))
                 this.balise++
 
-            // trop loin de la piste, ou bien trop long : on arrête
-            const loin = Math.abs(distancePiste(x, z) - T.r) > T.w / 2 + 5
+            // trop loin de la piste (la piscine est au milieu : y nager arrête), trop long,
+            // ou changement de mode en route : on arrête
+            const loin = Math.abs(distancePiste(x, z) - T.r) > T.w / 2 + 2 || !!this.game.pieton?.nage
             this.horsPiste = loin ? this.horsPiste + this.game.ticker.delta : 0
-            if(this.horsPiste > 2.5 || maintenant - this.debut > 180)
+            if(this.horsPiste > 2 || maintenant - this.debut > 180 || mode !== this.mode)
             {
                 this.etat = 'attente'
                 this.afficher(null)
@@ -112,6 +163,8 @@ export class Piste
             this.masquerA = 0
             this.el.classList.remove('visible')
         }
+        else if(maintenant > this.resultatJusqua && this.el.classList.contains('visible'))
+            this.afficher(null)
     }
 
     afficher(temps)
@@ -121,9 +174,13 @@ export class Piste
             this.el.classList.remove('visible')
             return
         }
+        // les deux premières secondes annoncent le départ (le chrono partait sans prévenir)
+        const depart = temps < 2
         const balises = t({ fr: `${this.balise}/${BALISES.length} balises`, en: `${this.balise}/${BALISES.length} checkpoints` })
+        const bas = depart ? t({ fr: 'Chrono lancé, fais le tour', en: 'Timer started, go round' })
+            : this.meilleur ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` }) : balises
         this.el.classList.remove('record')
-        this.el.innerHTML = `<small>${t({ fr: 'Tour de piste', en: 'Track lap' })}</small><b>${format(temps)}</b><small>${this.meilleur ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` }) : balises}</small>`
+        this.ecrire(t(MODES[this.mode].nom), format(temps), bas)
         this.el.classList.add('visible')
     }
 
@@ -132,17 +189,23 @@ export class Piste
         const record = !this.meilleur || temps < this.meilleur
         if(record)
         {
-            this.meilleur = temps
-            localStorage.setItem('yaniMeilleurTour', String(temps))
+            this.records[this.mode] = temps
+            localStorage.setItem(MODES[this.mode].cle, String(temps))
         }
         this.dernier = temps
         this.game.achievements.setProgress('tourDePiste', 1)
-        majChrono(this.meilleur, temps, course.tourDePiste)
+        // le tableau du stade et « mon temps » ne parlent que du tour à pied
+        const aPied = this.mode === 'pied'
+        if(aPied)
+            majChrono(this.records.pied, temps, course.tourDePiste)
 
         const battu = temps < course.tourDePiste
-        this.el.innerHTML = `<small>${record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: 'Tour bouclé', en: 'Lap done' })}</small><b>${format(temps)}</b><small>${battu ? t({ fr: 'Tu bats mon temps', en: 'You beat my time' }) : t({ fr: `Mon temps : ${course.tourDePiste} s`, en: `My time: ${course.tourDePiste} s` })}</small>`
+        const bas = !aPied
+            ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` })
+            : battu ? t({ fr: 'Tu bats mon temps', en: 'You beat my time' }) : t({ fr: `Mon temps : ${course.tourDePiste} s`, en: `My time: ${course.tourDePiste} s` })
+        this.ecrire(record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: 'Tour bouclé', en: 'Lap done' }), format(temps), bas)
         this.el.classList.toggle('record', record)
         this.el.classList.add('visible')
-        this.resultatJusqua = this.game.ticker.elapsed + 3
+        this.resultatJusqua = this.horloge + 3
     }
 }
