@@ -65,6 +65,15 @@ export class View
         this.setMapControls()
         this.setOrbite()
 
+        // Yani : la distance de la caméra dépend du mode d'entrée (souris ou tactile) : la zone
+        // couverte par l'herbe, le sol et les ombres se recalcule quand il change
+        this.game.inputs.events.on('modeChange', () =>
+        {
+            this.optimalArea.needsUpdate = true
+            this.optimalArea.update()
+            this.game.viewport.events.trigger('throttleChange')
+        })
+
         this.game.ticker.events.on('tick', () =>
         {
             this.update()
@@ -219,7 +228,7 @@ export class View
             const savedQuaternion = this.defaultCamera.quaternion.clone()
 
             // Reset with max radius
-            let radiusMax = (this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset)
+            let radiusMax = (this.distanceMaxZone() + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset)
 
             if(this.game.quality.level === 0)
                 radiusMax *= 1 - this.zoom.speedAmplitude
@@ -400,6 +409,27 @@ export class View
         return this.depart.base + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset * 1.2
     }
 
+    /** téléphone tenu en hauteur : l'écran est étroit, la caméra reste à la distance d'origine */
+    portraitTactile()
+    {
+        const tactile = this.game.inputs?.mode === this.game.inputs?.constructor.MODE_TOUCH
+        return tactile && this.game.viewport.width < this.game.viewport.height
+    }
+
+    /** bornes de distance de la caméra : loin dehors (ordinateur, téléphone à l'horizontale), proche en salle */
+    choisirDistance()
+    {
+        const r = this.spherical.radius
+        return !this.portraitTactile() && !this.game.salle?.batiment ? r.edgesLoin : r.edgesProche
+    }
+
+    /** la plus grande distance possible pour cet écran (herbe, ombres et sol la couvrent) */
+    distanceMaxZone()
+    {
+        const r = this.spherical.radius
+        return this.portraitTactile() ? r.edgesProche.max : r.edgesLoin.max
+    }
+
     setSpherical()
     {
         this.spherical = {}
@@ -412,7 +442,11 @@ export class View
         this.spherical.theta = Math.PI * 0.82
 
         this.spherical.radius = {}
-        this.spherical.radius.edges = { min: 15, max: 30 }
+        // Yani : dehors, la caméra recule d'environ 35 % pour voir les façades et les toits (ordinateur,
+        // téléphone à l'horizontale) ; en salle et au téléphone en hauteur, distance d'origine
+        this.spherical.radius.edgesProche = { min: 15, max: 30 }
+        this.spherical.radius.edgesLoin = { min: 18, max: 44 }
+        this.spherical.radius.edges = this.choisirDistance()
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, this.spherical.radius.edges.max, 1 - this.zoom.smoothedRatio)
         this.spherical.radius.nonIdealRatioOffset = 9
 
@@ -942,6 +976,7 @@ export class View
         }
 
         // Radius
+        this.spherical.radius.edges = this.choisirDistance()
         const radiusMax = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio)
         // Yani : vue de départ, lancée à l'arrivée sur l'île (fin de l'intro)
