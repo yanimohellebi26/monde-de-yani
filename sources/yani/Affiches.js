@@ -5,6 +5,8 @@ import { albums } from './contenu/musique.ts'
 import { dessins } from './contenu/dessins.ts'
 import { machines } from './contenu/gym.ts'
 import { oeuvres } from './contenu/anime.ts'
+import { livres } from './contenu/livres.ts'
+import { mesJeux } from './contenu/jeux.ts'
 import { cover } from './contenu/covers.ts'
 
 /**
@@ -294,10 +296,14 @@ const STATUTS = {
 }
 
 let statut = null
+let textureStatut = null
 
 function ecranStatut(mesh)
 {
-    const texture = toile(1024, 576, (ctx, w, h) =>
+    // l'écran géant du dehors et le poste de contrôle de la salle montrent la même image
+    if(textureStatut)
+        return materiau(mesh, textureStatut)
+    const texture = textureStatut = toile(1024, 576, (ctx, w, h) =>
     {
         const s = STATUTS[statut?.statut] ?? { titre: anglais ? 'Offline' : 'Hors ligne', couleur: '#6f7688', icone: '…' }
         ctx.fillStyle = '#0b1020'
@@ -355,6 +361,244 @@ function tableauBureau(mesh)
             y += 70
         }
     }))
+}
+
+// ------------------------------------------------------------------ présentoirs des salles
+
+const livresTries = [ ...livres ].sort((a, b) => b.note - a.note || (b.coupDeCoeur ? 1 : 0) - (a.coupDeCoeur ? 1 : 0))
+const albumsTries = [ ...albums ].sort((a, b) => (b.coupDeCoeur ? 1 : 0) - (a.coupDeCoeur ? 1 : 0) || b.note - a.note)
+
+/** dessine une image dans un cadre en la recadrant (remplit le cadre, coupe ce qui dépasse) */
+function recadree(ctx, img, x, y, w, h)
+{
+    const r = Math.max(w / img.width, h / img.height)
+    const sw = w / r
+    const sh = h / r
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, x, y, w, h)
+}
+
+/** une toile dessinée tout de suite, puis redessinée quand ses images sont arrivées */
+function toileAvecImages(mesh, largeur, hauteur, sources, dessiner)
+{
+    const images = sources.map(() => null)
+    const texture = toile(largeur, hauteur, (ctx, w, h) => dessiner(ctx, w, h, images))
+    materiau(mesh, texture)
+    sources.forEach((src, i) =>
+    {
+        if(!src)
+            return
+        image(src).then((img) =>
+        {
+            images[i] = img
+            texture.userData.redessiner()
+        }).catch(() => {})
+    })
+}
+
+/** le grand livre ouvert du lutrin : la couverture du livre préféré à gauche, sa fiche à droite */
+function lutrin(mesh)
+{
+    const livre = livresTries[0]
+    const src = livre.couverture ?? cover('livre', livre.titre, livre.auteur)?.img
+    toileAvecImages(mesh, 1024, 584, [ src ], (ctx, w, h, [ img ]) =>
+    {
+        ctx.fillStyle = '#f4ead2'
+        ctx.fillRect(0, 0, w, h)
+        // la pliure
+        const g = ctx.createLinearGradient(w / 2 - 60, 0, w / 2 + 60, 0)
+        g.addColorStop(0, 'rgba(120, 90, 50, 0)')
+        g.addColorStop(0.5, 'rgba(120, 90, 50, 0.45)')
+        g.addColorStop(1, 'rgba(120, 90, 50, 0)')
+        ctx.fillStyle = g
+        ctx.fillRect(w / 2 - 60, 0, 120, h)
+        if(img)
+            recadree(ctx, img, 110, 52, 320, 480)
+        else
+        {
+            ctx.fillStyle = '#2a3f7a'
+            ctx.fillRect(110, 52, 320, 480)
+        }
+        ctx.strokeStyle = '#8a6a3a'
+        ctx.lineWidth = 4
+        ctx.strokeRect(110, 52, 320, 480)
+        ctx.textAlign = 'left'
+        ctx.fillStyle = '#8a6a3a'
+        ctx.font = `800 30px ${POLICE}`
+        ctx.fillText(anglais ? 'FAVOURITE BOOK' : 'LIVRE PRÉFÉRÉ', 570, 110)
+        ctx.fillStyle = '#2a2118'
+        ctx.font = `800 52px ${POLICE}`
+        const y = lignes(ctx, livre.titre, 570, 200, 400, 58)
+        ctx.font = `600 32px ${POLICE}`
+        ctx.fillStyle = '#5a4a36'
+        ctx.fillText(livre.auteur, 570, y + 6)
+        ctx.fillStyle = '#c9862a'
+        ctx.font = `700 54px ${POLICE}`
+        ctx.fillText(etoiles(livre.note), 570, y + 84)
+        ctx.fillStyle = '#b9ad94'
+        for(let k = 0; k < 4; k++)
+            ctx.fillRect(570, y + 130 + k * 30, k === 3 ? 210 : 370, 6)
+    })
+}
+
+/** le tableau de scores de la salle de sport : chaque machine et sa barre de charge */
+function tableauMachines(mesh)
+{
+    materiau(mesh, toile(1024, 620, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#10151f'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#ffb347'
+        ctx.textAlign = 'left'
+        ctx.font = `900 58px ${POLICE}`
+        ctx.fillText(anglais ? 'MY MACHINES' : 'MES MACHINES', 44, 84)
+        ctx.fillRect(44, 104, w - 88, 6)
+        const liste = machines.filter((m) => m.pr).slice(0, 6)
+        const max = Math.max(...liste.map((m) => m.pr.kg), 1)
+        let y = 176
+        for(const m of liste)
+        {
+            ctx.fillStyle = CREME
+            ctx.font = `700 34px ${POLICE}`
+            ctx.textAlign = 'left'
+            ctx.fillText(mot(m.nom), 44, y)
+            ctx.fillStyle = '#263046'
+            ctx.fillRect(470, y - 28, 360, 30)
+            ctx.fillStyle = m.favori ? '#ffb347' : '#8fd8c0'
+            ctx.fillRect(470, y - 28, 360 * m.pr.kg / max, 30)
+            ctx.textAlign = 'right'
+            ctx.font = `800 34px ${POLICE}`
+            ctx.fillText(`${m.pr.kg} kg`, w - 44, y)
+            y += 76
+        }
+    }))
+}
+
+/** la page de manuscrit du pupitre : une page de papier, le titre du dernier texte s'il y en a un */
+function manuscrit(mesh)
+{
+    materiau(mesh, toile(768, 528, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#f6ecd4'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#e9dcbc'
+        ctx.fillRect(0, 0, w, 14)
+        ctx.fillRect(0, h - 14, w, 14)
+        ctx.fillStyle = '#3a2d1e'
+        ctx.textAlign = 'center'
+        ctx.font = `italic 700 54px Georgia, serif`
+        ctx.fillText(anglais ? 'My writing' : 'Mes textes', w / 2, 96)
+        ctx.strokeStyle = '#8a6a3a'
+        ctx.lineWidth = 3
+        ctx.beginPath()
+        ctx.moveTo(w / 2 - 130, 122)
+        ctx.lineTo(w / 2 + 130, 122)
+        ctx.stroke()
+        // les lignes d'écriture : des traits à la plume, de longueurs inégales
+        ctx.strokeStyle = '#4a3b2a'
+        ctx.lineWidth = 4
+        ctx.lineCap = 'round'
+        const longueurs = [ 0.92, 0.86, 0.95, 0.6, 0, 0.9, 0.97, 0.82, 0.9, 0.45 ]
+        longueurs.forEach((l, k) =>
+        {
+            if(!l)
+                return
+            const y = 176 + k * 34
+            ctx.beginPath()
+            ctx.moveTo(70 + (k === 0 || k === 5 ? 40 : 0), y)
+            ctx.lineTo(70 + (w - 140) * l, y)
+            ctx.stroke()
+        })
+    }))
+}
+
+/** le tableau des scores de l'arcade : mes jeux, chacun à sa couleur */
+function tableauJeux(mesh)
+{
+    materiau(mesh, toile(900, 660, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#0c0820'
+        ctx.fillRect(0, 0, w, h)
+        // trame d'écran cathodique
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.035)'
+        for(let y = 0; y < h; y += 6)
+            ctx.fillRect(0, y, w, 2)
+        ctx.textAlign = 'center'
+        ctx.fillStyle = '#ff6fd2'
+        ctx.font = `900 64px ${POLICE}`
+        ctx.fillText(anglais ? 'MY GAMES' : 'MES JEUX', w / 2, 92)
+        ctx.textAlign = 'left'
+        let y = 176
+        mesJeux.slice(0, 6).forEach((jeu, k) =>
+        {
+            ctx.fillStyle = '#8f86c9'
+            ctx.font = `800 40px ${POLICE}`
+            ctx.fillText(`${k + 1}`, 60, y)
+            ctx.fillStyle = jeu.couleur
+            ctx.fillRect(112, y - 32, 14, 38)
+            ctx.font = `800 44px ${POLICE}`
+            ctx.fillText(jeu.titre.toUpperCase(), 146, y)
+            y += 80
+        })
+    }))
+}
+
+/** un écran de code : des lignes colorées, sans texte lisible à cette taille */
+function ecranCode(mesh, graine)
+{
+    materiau(mesh, toile(512, 280, (ctx, w, h) =>
+    {
+        ctx.fillStyle = '#0d1424'
+        ctx.fillRect(0, 0, w, h)
+        ctx.fillStyle = '#1a2440'
+        ctx.fillRect(0, 0, w, 26)
+        const teintes = [ '#8fd8c0', '#8fb8ff', '#f2c14e', '#ff8fa3', '#c9cfe8' ]
+        let n = graine * 7 + 3
+        const hasard = () => (n = (n * 16807) % 2147483647) / 2147483647
+        for(let k = 0; k < 11; k++)
+        {
+            let x = 22 + Math.floor(hasard() * 3) * 26
+            const y = 46 + k * 20
+            const morceaux = 1 + Math.floor(hasard() * 4)
+            for(let m = 0; m < morceaux; m++)
+            {
+                const l = 30 + hasard() * 90
+                ctx.fillStyle = teintes[Math.floor(hasard() * teintes.length)]
+                ctx.fillRect(x, y, l, 8)
+                x += l + 12
+            }
+        }
+    }))
+}
+
+/** la télé du salon anime : l'affiche de l'œuvre la mieux classée, sur fond flouté */
+function teleAnime(mesh)
+{
+    const oeuvre = oeuvres.find((o) => o.type === 'anime' && o.tier === 'S') ?? oeuvres[0]
+    const src = oeuvre?.image ?? cover(oeuvre?.type, oeuvre?.recherche ?? oeuvre?.titre)?.img
+    toileAvecImages(mesh, 768, 432, [ src ], (ctx, w, h, [ img ]) =>
+    {
+        const g = ctx.createLinearGradient(0, 0, w, h)
+        g.addColorStop(0, '#2a1230')
+        g.addColorStop(1, '#101a3a')
+        ctx.fillStyle = g
+        ctx.fillRect(0, 0, w, h)
+        if(img)
+        {
+            ctx.globalAlpha = 0.35
+            recadree(ctx, img, 0, 0, w, h)
+            ctx.globalAlpha = 1
+            const hh = h - 40
+            const ww = hh * img.width / img.height
+            ctx.drawImage(img, 36, 20, ww, hh)
+        }
+        ctx.fillStyle = CREME
+        ctx.textAlign = 'left'
+        ctx.font = `800 40px ${POLICE}`
+        lignes(ctx, oeuvre?.titre ?? '', 340, 190, 400, 46)
+        ctx.fillStyle = '#ff6b6b'
+        ctx.font = `900 34px ${POLICE}`
+        ctx.fillText(anglais ? 'TIER S' : 'RANG S', 340, 120)
+    })
 }
 
 // ------------------------------------------------------------------ piste : tableau du chrono
@@ -416,20 +660,43 @@ export function remplirImage(piece, slot, mesh)
     {
         if(slot === 'Ecran')
             return ecranCine(mesh)
-        const film = filmsTries[slot === 'Affiche0' ? 0 : 1]
+        // Film0..2 : le totem « à l'affiche » de la salle ; Affiche0..1 : les vitrines du dehors
+        const film = filmsTries[slot.startsWith('Film') ? Number(slot.slice(4)) : slot === 'Affiche0' ? 0 : 1] ?? filmsTries[0]
         return couverture(mesh, film.affiche ?? cover('film', film.titre, String(film.annee))?.img, film.titre, String(film.annee))
     }
     if(piece === 'disques')
     {
-        const album = albums[Number(slot.replace('Pochette', ''))]
+        // Vedette0..1 : le bac des coups de cœur ; Pochette0..17 : le mur
+        const album = slot.startsWith('Vedette') ? albumsTries[Number(slot.slice(7))] : albums[Number(slot.replace('Pochette', ''))]
         if(album)
             return couverture(mesh, album.pochette ?? cover('album', album.artiste, album.titre)?.img, album.titre, album.artiste, '#2c3e6b')
         return couverture(mesh, null, '♪', '', '#2c3e6b')
     }
     if(piece === 'musee')
-        return toileMusee(mesh, Number(slot.replace('Toile', '')))
+        return toileMusee(mesh, slot === 'Vedette' ? 0 : Number(slot.replace('Toile', '')))
     if(piece === 'gym' && slot === 'Records')
         return tableauRecords(mesh)
+    if(piece === 'gym' && slot === 'Machines')
+        return tableauMachines(mesh)
+    if(piece === 'biblio' && slot === 'Lutrin')
+        return lutrin(mesh)
+    if(piece === 'biblio' && slot.startsWith('Podium'))
+    {
+        const livre = livresTries[Number(slot.slice(6))]
+        if(livre)
+            return couverture(mesh, livre.couverture ?? cover('livre', livre.titre, livre.auteur)?.img, livre.titre, livre.auteur, '#2a3f7a')
+        return
+    }
+    if(piece === 'anime' && slot === 'Tele')
+        return teleAnime(mesh)
+    if(piece === 'arcade' && slot === 'Scores')
+        return tableauJeux(mesh)
+    if(piece === 'ecrits' && slot === 'Manuscrit')
+        return manuscrit(mesh)
+    if(piece === 'bureau' && slot === 'Ecran')
+        return ecranStatut(mesh)
+    if(piece === 'bureau' && slot.startsWith('Moniteur'))
+        return ecranCode(mesh, Number(slot.slice(8)))
     if(piece === 'anime' && slot === 'Tierlist')
         return tierList(mesh)
     if(piece === 'bureau' && slot === 'Statut')
