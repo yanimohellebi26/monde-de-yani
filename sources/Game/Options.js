@@ -45,6 +45,7 @@ export class Options
 
         element.addEventListener('click', () =>
         {
+            this.game.quality.choisie = true
             this.game.quality.changeLevel(this.game.quality.level === 0 ? 1 : 0)
         })
 

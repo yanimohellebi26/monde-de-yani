@@ -11,6 +11,8 @@ export class Quality
 
         const isMobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
         this.level = isMobile ? 1 : 0 // 0 = highest quality
+        // Yani : vrai dès que le visiteur choisit la qualité dans les Options ; Fluidite.js n'y touche plus
+        this.choisie = false
 
         // Debug
         if(this.game.debug.active)
