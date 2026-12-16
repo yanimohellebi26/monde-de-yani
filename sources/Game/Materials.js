@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { positionLocal, varying, uv, max, positionWorld, float, Fn, uniform, color, mix, vec3, vec4, normalWorld, texture, vec2, time, smoothstep, luminance } from 'three/tsl'
 import { Game } from './Game.js'
 import { MeshDefaultMaterial } from './Materials/MeshDefaultMaterial.js'
+import { creerMateriauxYani } from '../yani/Materiaux.js'
 
 export class Materials
 {
@@ -32,6 +33,9 @@ export class Materials
         
         this.createEmissiveGradient('emissiveRedRadialGradient', '#ff7a6a', '#ff0030', 1.8, true)
         this.createGradient('redGradient', '#ff3a3a', '#721551', this.debugPanel?.addFolder({ title: 'redGradient' }))
+
+        // Yani : enseignes lumineuses, écrans, eau de la piscine
+        creerMateriauxYani(this)
     }
 
     createPalette()

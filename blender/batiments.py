@@ -24,11 +24,16 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (LAYOUT, ROOT, box, ceinture, collider, colorize, cyl, empty, export, face_uv, frustum, gable, glow,  # noqa: E402
-                 image_plane, langues, merge, polar, put, reset, sphere, texte, texte2, torus, tris, tube, write_palette)
+from lib import (LAYOUT, LUMINEUX, ROOT, box, ceinture, collider, colorize, cyl, ecrire_lumieres, empty, export, face_uv,  # noqa: E402
+                 frustum, gable, glow, image_plane, langues, lumiere, merge, polar, put, reset, sphere, texte, texte2,
+                 torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
 
 PI = math.pi
+# dans une salle, la caméra regarde depuis l'avant droit vers le fond gauche (Salle.js : + 0,22 π) : une pièce
+# posée avec cette rotation montre sa face avant à la caméra. Le mur du fond et le mur gauche se voient de
+# face ; ce qui est adossé au mur droit se voit de dos.
+FACE = 0.22 * PI
 R = random.Random(3)
 F = 0.3            # dessus du socle
 T = 0.3            # épaisseur des murs
@@ -42,8 +47,38 @@ class Bat:
         self.id, self.w, self.d, self.H = bid, spec["w"], spec["d"], H
         self.angle, self.x, self.z = spec["angle"], spec["x"], spec["z"]
         self.bas, self.haut, self.cols = [], [], []
+        # pièces basses posées dehors, contre la façade (bacs, vitrines, statues) : un maillage à part,
+        # que le jeu efface quand on est dans la salle
+        self.dehors = []
         self.dyn, self.images, self.points = [], [], []
         self.n = 0
+
+    def monde(self, x, y):
+        """point local du bâtiment vers les coordonnées (x, z) du jeu"""
+        a = -math.radians(self.angle)
+        return (self.x + math.cos(a) * x - math.sin(a) * y, self.z - (math.sin(a) * x + math.cos(a) * y))
+
+    def lum(self, x, y, couleur="or", rayon=4.0, force=1.0):
+        """lampe d'intérieur : un halo dans la carte des salles (scripts/lumieres.py)"""
+        gx, gz = self.monde(x, y)
+        lumiere(gx, gz, couleur, rayon, force, salle=self.id)
+
+    def lum_dehors(self, x, y, couleur="or", rayon=4.5, force=0.9):
+        """lumière qui sort d'une fenêtre ou d'une enseigne : un halo sur le parvis, la nuit"""
+        gx, gz = self.monde(x, y)
+        lumiere(gx, gz, couleur, rayon, force)
+
+    def presentoir(self, kit, P, rz=FACE, lum=None):
+        """pose un présentoir (mobilier.presentoir_*) : ses pièces, ses collisions et ses plans d'image"""
+        parts, cols, images = kit
+        self.add((parts, cols), P, rz)
+        P3 = (P[0], P[1], P[2] if len(P) > 2 else F)
+        for nom, w, h, loc, rot in images:
+            o = image_plane(f"image{nom}__{self.id}", w, h, loc, rot)
+            put([o], P3, rz)
+            self.images.append(o)
+        if lum:
+            self.lum(P[0], P[1], *lum)
 
     # ---------- ajout
     def add(self, kit, P=(0, 0, 0), rz=0.0, ou="bas"):
@@ -155,6 +190,7 @@ class Bat:
             self.bas.append(sphere("poignee", 0.04, (sx * (DW / 2 - 0.1), -hd + T + DW / 2 - 0.1, F + 1.05), "or", subdiv=1))
         self.haut.append(box("chambranle", (DW + 0.32, T + 0.14, 0.18), (0, -hd + T / 2, F + DH + 0.09), porte, bevel=0.02))
         self.bas.append(box("paillasson", (DW, 0.6, 0.02), (0, -hd - 0.3, F + 0.01), "cuir"))
+        self.lum_dehors(0, -hd - 1.0, "or", 3.6, 0.7)
 
     def window(self, face, u, zc, ww, wh, cadre="blanc", verre="emissiveOrangeRadialGradient", arc=False, croisillon=True, appui=True):
         p = [box("cadre", (ww + 0.24, T + 0.1, wh + 0.24), (0, 0, 0), cadre, bevel=0.025),
@@ -173,6 +209,8 @@ class Bat:
         P, rz = self.face(face, u, zc)
         put(p, P, rz)
         self.haut.extend(p)
+        teinte = {"emissiveOrangeRadialGradient": "or", "emissivePurpleRadialGradient": "rose", "emissiveBlueRadialGradient": "cyan"}.get(verre, "or")
+        self.lum_dehors(P[0] + math.sin(rz) * 1.5, P[1] - math.cos(rz) * 1.5, teinte, 3.2 + ww * 0.6, 0.6)
 
     def roof_flat(self, col, bord, h=0.25, parapet=0.45, debord=0.25):
         w, d, H = self.w, self.d, self.H
@@ -186,15 +224,17 @@ class Bat:
         return H + h
 
     def sign(self, txt, size, z, plaque="bleuNuit", lettres="or", pw=None, ph=None, y=None, mat=None, face="front", u=0.0):
-        """enseigne ; txt peut être (français, anglais)"""
+        """enseigne ; txt peut être (français, anglais). lettres : une clé de LUMINEUX (blanc, or, rose, cyan,
+        rouge, vert) : les lettres sont lumineuses et unies, donc lisibles de nuit comme de jour."""
         hd = self.d / 2
         fr, en = txt if isinstance(txt, tuple) else (txt, txt)
-        pw = pw or max(len(fr), len(en)) * size * 0.72 + 0.6
+        pw = pw or max(len(fr), len(en)) * size * 0.78 + 0.7
         ph = ph or size * 1.7
         parts = []
         if plaque:
             parts.append(box("enseigne", (pw, 0.14, ph), (0, -0.07, 0), plaque, bevel=0.03))
-        parts += texte2("lettres", fr, en, size, (0, -0.16, 0), col=None if mat else lettres, mat=mat, depth=0.07)
+        mat = mat or LUMINEUX.get(lettres)
+        parts += texte2("lettres", fr, en, size, (0, -0.17, 0), col=None if mat else lettres, mat=mat, depth=0.08)
         P, rz = self.face(face, u, z)
         P = (P[0], P[1] if y is None else y, P[2])
         put(parts, P, rz)
@@ -208,10 +248,11 @@ class Bat:
         root["largeur"], root["profondeur"], root["hauteur"] = self.w, self.d, self.H
         root["sol"], root["mur"] = F, T
         rot = Matrix.Rotation(-math.radians(self.angle), 4, "Z")
-        textes = langues([self.haut, self.bas])
+        textes = langues([self.haut])
+        textes_bas = langues([self.bas, self.dehors])
         bas = merge(f"basPhysicalFixed__{self.id}", self.bas)
         for size, loc, rz in self.cols:
-            collider(bas, size, loc, (0, 0, rz))
+            collider(bas, size, loc, rz if isinstance(rz, tuple) else (0, 0, rz))
         # plafond réel : le bas de la plus basse pièce du haut qui couvre le milieu de la salle
         # (un rayon vertical tiré depuis quelques points de la salle)
         plafond = self.H
@@ -234,6 +275,11 @@ class Bat:
             o.matrix_parent_inverse.identity()
         stats = (tris(bas), tris(haut))
         tops = [bas, haut] + self.images + self.dyn
+        for k, o in enumerate(textes_bas):
+            o.name = f"langue{o['langue']}Bas{k}__{self.id}"
+            tops.append(o)
+        if self.dehors:
+            tops.append(merge(f"refDehors__{self.id}", self.dehors))
         rb = min(self.w, self.d) / 2 - 0.5
         tops.append(empty(f"refZoneBounding__{self.id}", (0, 0, 1), (rb, rb, rb)))
         rf = math.hypot(self.w, self.d) / 2 + 6
@@ -263,11 +309,11 @@ def column(B, x, y, r, h0, h1, col, base="pierre"):
 
 
 def planter(B, x, y, w=1.0, d=0.5, col="boisFonce", fleurs=True):
-    B.bas.append(box("bac", (w, d, 0.45), (x, y, F + 0.225), col, bevel=0.03))
+    B.dehors.append(box("bac", (w, d, 0.45), (x, y, F + 0.225), col, bevel=0.03))
     for k in range(int(w / 0.25)):
-        B.bas.append(sphere("buis", R.uniform(0.17, 0.23), (x - w / 2 + 0.15 + k * 0.25, y + R.uniform(-0.05, 0.05), F + 0.55), "vert", subdiv=1, smooth=False))
+        B.dehors.append(sphere("buis", R.uniform(0.17, 0.23), (x - w / 2 + 0.15 + k * 0.25, y + R.uniform(-0.05, 0.05), F + 0.55), "vert", subdiv=1, smooth=False))
         if fleurs and k % 2 == 0:
-            B.bas.append(sphere("fleur", 0.07, (x - w / 2 + 0.15 + k * 0.25, y - 0.12, F + 0.68), R.choice(["rose", "jaune", "rouge", "blanc"]), subdiv=1))
+            B.dehors.append(sphere("fleur", 0.07, (x - w / 2 + 0.15 + k * 0.25, y - 0.12, F + 0.68), R.choice(["rose", "jaune", "rouge", "blanc"]), subdiv=1))
     B.solid((w, d, 0.9), (x, y, F + 0.45))
 
 
@@ -278,6 +324,31 @@ def wall_lamp(B, face, u, z, mat="emissiveOrangeRadialGradient"):
     P, rz = B.face(face, u, z)
     put(p, P, rz)
     B.haut.extend(p)
+    if face == "front":
+        B.lum_dehors(u, -B.d / 2 - 0.9, "chaud", 4.0, 0.9)
+
+
+GAUCHE, DROITE, FOND, AVANT = PI / 2, -PI / 2, 0.0, PI   # rotation d'un meuble adossé à ce mur (il regarde la pièce)
+
+
+def devant(P, rz=FACE, d=1.0):
+    """le point à d mètres devant un meuble posé en P avec la rotation rz (sa face avant est -y)"""
+    return (P[0] + math.sin(rz) * d, P[1] - math.cos(rz) * d)
+
+
+def applique(B, mur, u, z=F + 1.15, mat="emissiveOrangeRadialGradient", couleur="chaud", rayon=3.2, force=0.9):
+    """applique sous la coupe des murs (donc visible dans la salle) ; mur = "gauche", "fond" ou "droite" """
+    hw, hd = B.w / 2 - T, B.d / 2 - T
+    P, rz = {"gauche": ((-hw + 0.01, u, z), GAUCHE), "droite": ((hw - 0.01, u, z), DROITE), "fond": ((u, hd - 0.01, z), FOND)}[mur]
+    parts = M.applique(mat)
+    put(parts, P, rz)
+    B.bas.extend(parts)
+    B.lum(P[0] + math.sin(rz) * 0.5, P[1] - math.cos(rz) * 0.5, couleur, rayon, force)
+
+
+def lampe(B, x, y, abat="creme", couleur="or", rayon=3.8, force=1.0):
+    B.add(M.lampadaire_salon(abat), (x, y))
+    B.lum(x, y, couleur, rayon, force)
 
 
 # =================================================================== bâtiments
@@ -298,7 +369,7 @@ def biblio():
         B.window("back", u, 2.6, 1.1, 1.5, cadre="pierre", arc=True)
     top = B.roof_flat("bleuPierre", "pierre", parapet=0.5)
     B.haut.extend(ceinture("corniche", w + 0.7, d + 0.7, 0.22, (0, 0, H - 0.05), "pierre", ep=0.75, bevel=0.04))
-    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.3, F + DH + 0.62, plaque="bleuNuit", lettres="or")
+    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.34, F + DH + 0.66, plaque="nuit", lettres="or")
     wall_lamp(B, "front", -1.45, 2.65)
     wall_lamp(B, "front", 1.45, 2.65)
     # le livre géant ouvert sur le toit
@@ -330,11 +401,15 @@ def biblio():
     for sy in (-1, 1):
         for x in (-2.6, 2.2):
             B.add(M.etagere(2.3, 2.5, 0.45, 5), (sy * (hw - T - 0.25), x), sy * -PI / 2 if sy > 0 else PI / 2)
+    # présentoir du classement : le podium, avec la vraie couverture sur chacun des trois livres
     B.add(M.podium(), (0, 1.9))
+    for k, (x, h) in enumerate(((0, 0.9), (-1.05, 0.6), (1.05, 0.4))):
+        B.image(f"Podium{k}", 0.56, 0.76, (x, 1.9 - 0.11, F + h + 0.4))
     B.add(M.potelets(3, 1.4), (0, 0.8))
     for sx in (-1, 1):
         B.add(M.table(2.2, 1.0), (sx * 3.4, -1.0))
         B.add(M.lampe_bureau(), (sx * 3.4 + 0.6, -1.0, F + 0.78))
+        B.lum(sx * 3.4 + 0.6, -1.0, "or", 3.4, 1.0)
         for dx in (-0.55, 0.55):
             B.add(M.chaise(assise="vertFonce"), (sx * 3.4 + dx, -1.75), PI)
             B.add(M.chaise(assise="vertFonce"), (sx * 3.4 + dx, -0.25), 0)
@@ -344,12 +419,20 @@ def biblio():
     B.add(M.tapis(3.0, 2.0, "rouge", "or"), (-4.6, -3.2))
     B.add(M.fauteuil(), (-5.3, -3.1), PI / 2 + 0.3)
     B.add(M.fauteuil(), (-3.9, -3.6), -0.2)
+    lampe(B, -5.9, -2.1, "vertFonce")
     B.add(M.globe(), (4.9, -3.4))
-    B.add(M.plante(1.3), (5.8, -0.6))
+    B.add(M.plante(1.5, "bleuPierre", "vertFonce"), (5.9, -0.6))
     B.add(M.echelle(), (-3.0, iy - 0.55, F), 0)
     B.bas[-1].rotation_euler.x = -0.22
+    # présentoir des étagères : un lutrin au grand livre ouvert, tourné vers la caméra
+    Pl = (3.3, 2.5)
+    B.presentoir(M.presentoir_biblio(), Pl, lum=("or", 3.4, 1.0))
+    for u in (-5.2, 5.2):
+        applique(B, "fond", u, F + 1.2)
+    applique(B, "gauche", 1.9)
+    B.lum(0, 1.6, "or", 4.5, 0.7)
     B.point("Classement", 0, 0.4)
-    B.point("Etageres", -3.2, 2.9)
+    B.point("Etageres", *devant(Pl, FACE, 1.05))
     return B
 
 
@@ -378,42 +461,84 @@ def cine():
     for sx in (-1, 1):
         B.haut.append(glow("neon", (0.08, 0.1, 4.0), (sx * 0.8, -hd - 0.27, tz + 1.7), "emissivePurpleRadialGradient"))
     for k, ch in enumerate("CINÉ"):
-        B.haut.append(texte("lettre", ch, 0.75, (0, -hd - 0.27, tz + 3.2 - k * 0.92), mat="emissiveOrangeRadialGradient", depth=0.1))
+        B.haut.append(texte("lettre", ch, 0.8, (0, -hd - 0.28, tz + 3.2 - k * 0.92), mat=LUMINEUX["or"], depth=0.1))
     # marquise
     mz = F + DH + 0.5
     B.haut.append(box("marquise", (4.6, 1.8, 0.5), (0, -hd - 0.75, mz), "saumon", bevel=0.05))
-    B.haut.append(box("panneau", (4.2, 0.1, 0.42), (0, -hd - 1.68, mz + 0.05), "creme"))
-    B.haut += texte2("programme", "CE SOIR", "TONIGHT", 0.26, (0, -hd - 1.76, mz + 0.05), col="nuit", depth=0.04)
+    # le programme : un caisson sombre aux lettres lumineuses, cerné d'ampoules (lisible de nuit)
+    B.haut.append(box("panneau", (4.2, 0.1, 0.46), (0, -hd - 1.68, mz + 0.03), "nuit"))
+    B.haut += texte2("programme", "CE SOIR", "TONIGHT", 0.32, (0, -hd - 1.77, mz + 0.03), mat=LUMINEUX["blanc"], depth=0.06)
     for k in range(13):
-        B.haut.append(sphere("ampoule", 0.06, (-2.2 + k * 0.366, -hd - 1.7, mz - 0.3), mat="emissiveWhiteRadialGradient", subdiv=1))
+        B.haut.append(sphere("ampoule", 0.06, (-2.2 + k * 0.366, -hd - 1.7, mz - 0.3), mat="emissiveOrangeRadialGradient", subdiv=1))
+    for sx in (-1, 1):
+        for k in range(5):
+            B.haut.append(sphere("ampoule", 0.05, (sx * 2.32, -hd - 0.1 - k * 0.38, mz - 0.3), mat="emissiveOrangeRadialGradient", subdiv=1))
+    B.lum_dehors(0, -hd - 1.6, "or", 6.0, 1.0)
+    for sx in (-1, 1):
+        B.lum_dehors(sx * 0.8, -hd - 0.8, "rose", 4.0, 0.5)
+    # tapis rouge et potelets dorés devant la porte
+    B.dehors.append(box("tapisRouge", (DW + 0.5, 2.6, 0.03), (0, -hd - 1.5, 0.165), "rouge"))
+    for sx in (-1, 1):
+        for y in (-hd - 0.9, -hd - 2.5):
+            B.dehors.append(cyl("potelet", 0.035, 0.85, (sx * 1.35, y, 0.57), "or", verts=8))
+            B.dehors.append(cyl("piedPotelet", 0.13, 0.04, (sx * 1.35, y, 0.17), "or", verts=10))
+            B.dehors.append(sphere("pommeau", 0.06, (sx * 1.35, y, 1.02), "or", subdiv=1))
+        B.dehors.append(box("cordon", (0.04, 1.6, 0.04), (sx * 1.35, -hd - 1.7, 0.88), "rouge"))
     # vitrines d'affiches dehors
     for sx in (-1, 1):
-        B.bas.append(box("vitrineAffiche", (1.2, 0.2, 1.75), (sx * 3.2, -hd - 0.3, F + 1.05), "rouge", bevel=0.03))
+        B.dehors.append(box("vitrineAffiche", (1.2, 0.2, 1.75), (sx * 3.2, -hd - 0.3, F + 1.05), "rouge", bevel=0.03))
+        B.dehors.append(box("vitrineCadre", (1.06, 0.06, 1.56), (sx * 3.2, -hd - 0.39, F + 1.05), "or"))
+        for k in range(5):
+            B.dehors.append(sphere("ampoule", 0.04, (sx * 3.2 - 0.5 + k * 0.25, -hd - 0.42, F + 1.98), mat="emissiveOrangeRadialGradient", subdiv=1))
         B.image(f"Affiche{0 if sx < 0 else 1}", 0.95, 1.45, (sx * 3.2, -hd - 0.41, F + 1.05))
         B.solid((1.2, 0.2, 1.75), (sx * 3.2, -hd - 0.3, F + 1.05))
-    # intérieur : scène, écran, rideaux
+    # intérieur : une salle obscure. Scène basse, écran entier, rideaux et lambrequin, gradins de 15 cm
     sy = hd - T - 0.75
-    B.bas.append(box("scene", (w - 1.0, 1.4, 0.45), (0, sy, F + 0.225), "boisFonce", bevel=0.03))
-    B.solid((w - 1.0, 1.4, 0.45), (0, sy, F + 0.225))
-    B.bas.append(box("ecranCadre", (8.0, 0.2, 3.6), (0, sy + 0.4, F + 0.45 + 1.95), "nuit"))
-    B.image("Ecran", 7.6, 3.2, (0, sy + 0.29, F + 0.45 + 1.95))
-    B.solid((8.0, 0.3, 3.6), (0, sy + 0.4, F + 0.45 + 1.95))
-    for sx in (-1, 1):
-        B.add(M.rideaux(3.9), (sx * 4.9 - (0.4 if sx > 0 else -0.4) * 0 - (0.8 if sx > 0 else 0), sy + 0.1, F + 0.45))
-    for i, y in enumerate((0.8, -0.6, -2.0)):
-        lift = (2 - i) * 0.0 + i * 0.18
-        if i:
-            B.bas.append(box("gradin", (w - 1.6, 1.3, lift), (0, y, F + lift / 2), "bleuNuit"))
-            B.solid((w - 1.6, 1.3, lift), (0, y, F + lift / 2))
+    hs = 0.3                                   # hauteur de la scène
+    B.bas.append(box("scene", (w - 1.0, 1.4, hs), (0, sy, F + hs / 2), "boisFonce", bevel=0.03))
+    B.solid((w - 1.0, 1.4, hs), (0, sy, F + hs / 2))
+    ew, eh = 6.6, 2.8
+    ze = F + hs + 0.25 + eh / 2
+    B.bas.append(box("ecranCadre", (ew + 0.4, 0.2, eh + 0.4), (0, sy + 0.4, ze), "nuit"))
+    B.image("Ecran", ew, eh, (0, sy + 0.29, ze))
+    B.solid((ew + 0.4, 0.3, eh + 0.4), (0, sy + 0.4, ze))
+    for x0 in (-4.55, 3.75):
+        B.add(M.rideaux(3.5), (x0, sy + 0.1, F + hs))
+    B.bas.append(box("lambrequin", (9.6, 0.34, 0.5), (0, sy + 0.1, F + hs + 3.55), "rouge", bevel=0.05))
+    for k in range(12):
+        B.bas.append(box("frange", (0.5, 0.36, 0.14), (-4.4 + k * 0.8, sy + 0.1, F + hs + 3.25), "or", bevel=0.03))
+    # rampe lumineuse au pied de la scène
+    for k in range(7):
+        B.bas.append(glow("rampe", (0.5, 0.08, 0.05), (-3.6 + k * 1.2, sy - 0.74, F + 0.03), "emissiveOrangeRadialGradient"))
+    # trois rangées ; les deux du fond montent de 15 cm chacune : on les gravit en marchant, sans sauter
+    lg = w - 2 * T - 0.1
+    for (y0, y1, h) in ((-0.9, 0.5, 0.15), (-2.3, -0.9, 0.30), (-2.9, -2.3, 0.15)):
+        B.bas.append(box("gradin", (lg, y1 - y0, h), (0, (y0 + y1) / 2, F + h / 2), "bleuNuit"))
+        B.solid((lg, y1 - y0, h), (0, (y0 + y1) / 2, F + h / 2))
+    for y_, h in ((0.5, 0.15), (-0.9, 0.30), (-2.3, 0.30), (-2.9, 0.15)):
+        # nez de marche lumineux : on voit où poser le pied dans le noir
+        B.bas.append(glow("nez", (lg - 0.4, 0.06, 0.03), (0, y_ + (0.04 if y_ > -1 else -0.04) * (-1), F + h + 0.016), "emissiveOrangeRadialGradient"))
+    B.bas.append(box("alleeTapis", (1.5, 5.4, 0.02), (0, -0.2, F + 0.011), "rouge"))
+    for i, (y, lift) in enumerate(((1.2, 0.0), (-0.2, 0.15), (-1.6, 0.30))):
         for sx in (-1, 1):
-            B.add(M.rangee_sieges(4), (sx * 2.55, y, F + lift), PI)
-    B.add(M.stand_popcorn(), (-hw + T + 1.3, -hd + T + 0.65), PI)
-    B.add(M.plante(1.2, "rouge"), (hw - T - 0.5, -hd + T + 0.6))
+            B.add(M.rangee_sieges(4), (sx * 2.75, y, F + lift), PI)
+    # appliques sur le mur gauche et de part et d'autre de l'écran
+    for u in (-3.6, -0.6, 2.4):
+        applique(B, "gauche", u, F + 1.2, couleur="chaud", rayon=3.0, force=0.8)
+    B.lum(0, sy - 1.6, "ecran", 7.5, 1.0)
+    for sx in (-1, 1):
+        B.lum(sx * 2.6, sy - 1.0, "ecran", 5.0, 0.6)
+    B.add(M.stand_popcorn(), (hw - T - 1.4, -hd + T + 0.7), PI)
+    B.lum(hw - T - 1.4, -hd + T + 1.2, "chaud", 3.0, 0.8)
+    B.add(M.plante(1.3, "rouge", "vertFonce"), (-hw + T + 0.5, -hd + T + 0.55))
     for k in range(3):
         B.dynamic("popcorn", [cyl("seau", 0.09, 0.22, (0, 0, 0.11), "rouge", r2=0.12, verts=10),
                               cyl("rayure", 0.1, 0.06, (0, 0, 0.12), "blanc", r2=0.11, verts=10)], (0.22, 0.22, 0.22),
-                  (-1.0 + k * 0.6, -3.4), 0, mass=0.1)
-    B.point("Films", 0, -0.0 + 2.0)
+                  (2.2 + k * 0.5, -3.9), 0, mass=0.1)
+    # présentoir : le totem « à l'affiche », près de l'entrée, tourné vers la caméra
+    Pt = (-3.3, -3.75)
+    B.presentoir(M.presentoir_cine(), Pt, lum=("or", 3.8, 1.0))
+    B.point("Films", *devant(Pt, FACE, 1.05))
     return B
 
 
@@ -436,7 +561,7 @@ def disques():
     for f in ("left", "right"):
         B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair", croisillon=False)
     top = B.roof_flat("saumon", "boisClair", parapet=0.3)
-    B.sign(("DISQUES", "RECORDS"), 0.42, H - 0.35, plaque=None, lettres="nuit", y=-hd - 0.06)
+    B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, plaque="nuit", lettres="or", pw=4.2, ph=0.62, y=-hd - 0.06)
     # platine géante sur le toit
     s = 6.0
     tt = M.platine(s, "boisClair")[0]
@@ -449,40 +574,51 @@ def disques():
         B.haut.append(cyl("bouton", 0.18, 0.15, (1.9 + k * 0.5, -1.6, top + 0.9), "creme", verts=12))
     # caisses dehors
     for sx in (-1, 1):
-        B.bas.append(box("caisse", (0.9, 0.55, 0.5), (sx * 3.0, -hd - 0.75, F + 0.25), "bois", bevel=0.02))
+        B.dehors.append(box("caisse", (0.9, 0.55, 0.5), (sx * 3.0, -hd - 0.75, F + 0.25), "bois", bevel=0.02))
         for k in range(6):
             o = box("pochette", (0.8, 0.02, 0.32), (sx * 3.0, -hd - 0.95 + k * 0.07, F + 0.6), R.choice(M.LIVRES))
             o.rotation_euler.x = -0.3
-            B.bas.append(o)
+            B.dehors.append(o)
         B.solid((0.9, 0.55, 0.8), (sx * 3.0, -hd - 0.75, F + 0.4))
     # intérieur
-    for x in (-2.3, 2.3):
-        B.add(M.table_bacs(), (x, -0.6))
-    B.add(M.tapis(3.0, 2.0, "turquoise", "saumon"), (0, 1.8))
+    for x, y in ((-2.6, 1.1), (0.2, 1.1)):
+        B.add(M.table_bacs(), (x, y))
+    B.add(M.tapis(3.4, 2.2, "turquoise", "saumon"), (1.2, -1.5))
     # mur de pochettes
     wy = hd - T - 0.2
-    B.bas.append(box("panneau", (5.2, 0.12, 2.6), (0, wy, F + 1.3), "boisFonce", bevel=0.02))
-    B.solid((5.2, 0.2, 2.6), (0, wy, F + 1.3))
+    B.bas.append(box("panneau", (5.2, 0.12, 2.6), (-0.6, wy, F + 1.3), "boisFonce", bevel=0.02))
+    B.solid((5.2, 0.2, 2.6), (-0.6, wy, F + 1.3))
     k = 0
     for row in range(3):
         for col in range(6):
-            B.image(f"Pochette{k}", 0.62, 0.62, (-2.1 + col * 0.84, wy - 0.07, F + 0.65 + row * 0.8))
+            B.image(f"Pochette{k}", 0.62, 0.62, (-2.7 + col * 0.84, wy - 0.07, F + 0.65 + row * 0.8))
             k += 1
-    B.add(M.table(2.2, 0.7, 1.0, "boisClair", "boisFonce"), (hw - T - 0.45, 0.6), PI / 2)
+    for u in (-3.6, 2.4):
+        B.bas.append(glow("spotMur", (0.3, 0.1, 0.06), (u * 0.0 + (-3.3 if u < 0 else 2.1), wy - 0.12, F + 2.72), "emissiveOrangeRadialGradient"))
+    B.lum(-0.6, wy - 1.0, "or", 5.0, 0.9)
+    # coin écoute : la platine sur son meuble, le casque, deux enceintes, adossés au mur gauche
+    B.add(M.table(2.2, 0.7, 1.0, "boisClair", "boisFonce"), (-hw + T + 0.45, -1.2), GAUCHE)
     tt = M.platine(0.9)[0]
-    B.add((tt, []), (hw - T - 0.45, 0.3, F + 1.0), PI / 2)
+    B.add((tt, []), (-hw + T + 0.45, -0.9, F + 1.0), GAUCHE)
     B.add(([torus("casque", 0.14, 0.03, (0, 0, 0.14), "noir", rot=(PI / 2, 0, 0), major=16, minor=5),
             sphere("ecouteur", 0.07, (-0.14, 0, 0.05), "rouge", subdiv=1), sphere("ecouteur", 0.07, (0.14, 0, 0.05), "rouge", subdiv=1)], []),
-          (hw - T - 0.45, 1.3, F + 1.0), PI / 2)
-    for y in (-1.6, 2.6):
-        B.add(M.enceinte(1.1), (hw - T - 0.4, y), PI / 2)
-    B.add(M.jukebox(), (-hw + T + 0.5, 1.6), -PI / 2)
-    B.add(M.plante(1.2, "saumon"), (-hw + T + 0.45, -hd + T + 0.5))
+          (-hw + T + 0.45, -1.9, F + 1.0), GAUCHE)
+    for y in (-2.9, 0.4):
+        B.add(M.enceinte(1.1), (-hw + T + 0.4, y), GAUCHE)
+    applique(B, "gauche", -1.2, F + 1.3)
+    B.add(M.jukebox(), (hw - T - 1.0, hd - T - 0.55), FOND)
+    B.lum(hw - T - 1.0, hd - T - 1.2, "rose", 3.6, 0.9)
+    B.add(M.plante(1.3, "saumon", "vertFonce"), (hw - T - 0.5, -hd + T + 0.5))
+    B.add(M.fauteuil("saumon", "creme"), (3.6, -0.3), DROITE - 0.3)
+    lampe(B, 4.4, 1.1, "saumon")
     for k in range(2):
         B.dynamic("vinyle", [cyl("disque", 0.16, 0.012, (0, 0, 0.006), "noir", verts=18), cyl("label", 0.05, 0.014, (0, 0, 0.007), "jaune", verts=10)],
-                  (0.32, 0.32, 0.02), (-1.0 + k * 1.6, 1.6, F + 0.03), 0, mass=0.05)
-    B.point("Bacs", 0, -0.6)
-    B.point("Platine", hw - T - 1.5, 0.6)
+                  (0.32, 0.32, 0.02), (0.6 + k * 1.2, -1.5, F + 0.03), 0, mass=0.05)
+    # présentoir : le bac des coups de cœur, près de l'entrée, tourné vers la caméra
+    Pb = (-2.3, -2.7)
+    B.presentoir(M.presentoir_disques(), Pb, lum=("or", 3.4, 1.0))
+    B.point("Bacs", *devant(Pb, FACE, 1.0))
+    B.point("Platine", *devant((-hw + T + 0.45, -0.9), GAUCHE, 1.1))
     return B
 
 
@@ -515,13 +651,15 @@ def musee():
                sphere("soleil", 0.25, (0.7, fy - 0.0, fz + 0.4), "jaune", subdiv=1, scale=(1, 0.2, 1)),
                sphere("colline", 1.0, (-0.6, fy - 0.0, fz - 0.95), "vert", subdiv=2, scale=(1.2, 0.08, 0.6)),
                sphere("colline", 0.9, (0.8, fy + 0.01, fz - 1.0), "vertFonce", subdiv=2, scale=(1.1, 0.08, 0.55))]
-    B.sign(("MUSÉE", "MUSEUM"), 0.4, H + 0.27, plaque=None, lettres="ardoise", y=-hd - 2.67)
+    B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, plaque="nuit", lettres="or", pw=3.4, ph=0.5, y=-hd - 2.6)
     # statues dehors
+    # sur le parvis, de part et d'autre des marches (les lanternes du parvis sont plus loin, aux angles)
     for sx in (-1, 1):
-        B.bas += [box("piedestal", (0.7, 0.7, 1.1), (sx * 5.9, -hd - 3.1, 0.55), "pierre", bevel=0.03),
-                  box("buste", (0.5, 0.32, 0.45), (sx * 5.9, -hd - 3.1, 1.32), "blanc", bevel=0.08, seg=3),
-                  sphere("tete", 0.2, (sx * 5.9, -hd - 3.1, 1.72), "blanc", subdiv=2)]
-        B.solid((0.7, 0.7, 1.9), (sx * 5.9, -hd - 3.1, 0.95))
+        B.dehors += [box("piedestal", (0.7, 0.7, 0.9), (sx * 4.5, -hd - 1.95, F + 0.45), "pierre", bevel=0.03),
+                     box("tailloir", (0.84, 0.84, 0.1), (sx * 4.5, -hd - 1.95, F + 0.93), "pierreFonce", bevel=0.02),
+                     box("buste", (0.5, 0.32, 0.45), (sx * 4.5, -hd - 1.95, F + 1.2), "blanc", bevel=0.08, seg=3),
+                     sphere("tete", 0.2, (sx * 4.5, -hd - 1.95, F + 1.6), "blanc", subdiv=2)]
+        B.solid((0.7, 0.7, 1.8), (sx * 4.5, -hd - 1.95, F + 0.9))
     # intérieur
     B.add(M.cimaise(4.2, 2.5), (0, hd - T - 1.0))
     for k, x in enumerate((-1.05, 1.05)):
@@ -544,14 +682,32 @@ def musee():
         B.add(M.socle_sculpture(kind, col), (x, -0.6))
     B.add(M.potelets(4, 1.3), (0, hd - T - 2.1))
     B.add(M.banc_musee(2.2), (0, -2.4))
-    B.add(M.chevalet(), (-4.8, -3.1), 0.5)
-    B.image("Toile6", 0.85, 0.65, (-4.8, -3.1 - 0.05, F + 1.0), 0.5)
-    B.add(M.chevalet(), (4.8, -3.1), -0.5)
-    B.image("Toile7", 0.85, 0.65, (4.8, -3.1 - 0.05, F + 1.0), -0.5)
-    B.add(M.plante(1.4, "pierreFonce"), (-hw + T + 0.5, -hd + T + 0.5))
-    B.add(M.plante(1.4, "pierreFonce"), (hw - T - 0.5, -hd + T + 0.5))
-    B.dynamic("boule", [sphere("boule", 0.25, (0, 0, 0.25), "or", subdiv=3)], (0.5, 0.5, 0.5), (1.4, -1.6), 0, mass=0.6, shape="ball")
-    B.point("Dessins", 0, 0.6)
+    # deux petits chevalets tournés vers la caméra
+    for k, P in enumerate(((-5.0, -1.0), (1.4, -3.6))):
+        B.add(M.chevalet(), P, FACE)
+        B.image(f"Toile{6 + k}", 0.85, 0.65, (P[0], P[1], F + 1.0), FACE, lift=0.05)
+    B.add(M.plante(1.5, "pierreFonce", "vertFonce"), (-hw + T + 0.5, -hd + T + 0.5))
+    B.add(M.plante(1.2, "pierreFonce"), (hw - T - 0.5, -hd + T + 0.5))
+    # la boule dorée qu'on peut pousser n'est plus orpheline : elle a son socle bas et son coussin, comme une
+    # pièce de la collection (elle en tombe si on la bouscule)
+    B.bas += [cyl("socleBoule", 0.42, 0.16, (3.9, -2.6, F + 0.08), "pierre", verts=16, bevel=0.02),
+              cyl("coussin", 0.3, 0.07, (3.9, -2.6, F + 0.19), "rouge", verts=14, bevel=0.02)]
+    B.solid((0.75, 0.75, 0.2), (3.9, -2.6, F + 0.1))
+    B.dynamic("boule", [sphere("boule", 0.25, (0, 0, 0.25), "or", subdiv=3)], (0.5, 0.5, 0.5), (3.9, -2.6, F + 0.23), 0, mass=0.6, shape="ball")
+    # éclairage de galerie : une rampe au pied de chaque cimaise, un spot sur chaque sculpture
+    for x in (-1.05, 1.05):
+        B.bas.append(glow("rampe", (1.3, 0.1, 0.05), (x, hd - T - 1.25, F + 0.03), "emissiveWhiteRadialGradient"))
+    B.lum(0, hd - T - 1.8, "blanc", 4.2, 0.9)
+    for sx in (-1, 1):
+        for y in (-0.9, 1.7):
+            B.bas.append(glow("rampe", (0.1, 1.3, 0.05), (sx * (hw - T - 0.75), y, F + 0.03), "emissiveWhiteRadialGradient"))
+            B.lum(sx * (hw - T - 1.3), y, "blanc", 3.4, 0.8)
+    for x in (-2.8, 0, 2.8):
+        B.lum(x, -0.6, "or", 2.6, 0.7)
+    # présentoir : le chevalet d'atelier avec le dessin du moment, près de l'entrée
+    Pc = (-2.6, -2.9)
+    B.presentoir(M.presentoir_musee(), Pc, lum=("or", 3.4, 1.0))
+    B.point("Dessins", *devant(Pc, FACE, 1.05))
     return B
 
 
@@ -587,19 +743,37 @@ def gym():
     B.add(M.banc_developpe(), (-3.8, 1.9), PI)
     B.add(M.rack_squat(), (-0.2, 2.6), PI)
     B.add(M.rack_halteres(), (3.4, 3.4), 0)
-    for k, x in enumerate((hw - T - 0.6, hw - T - 1.7)):
-        B.add(M.tapis_course(), (x, -1.6), 0)
-    B.add(M.tableau_noir(1.6, 1.1, "nuit"), (-hw + T + 0.5, -0.6), PI / 2)
-    B.image("Records", 1.45, 0.95, (-hw + T + 0.5 + 0.05, -0.6, F + 0.75 + 0.55), -PI / 2)
+    for k, y in enumerate((-0.2, 1.3)):
+        B.add(M.tapis_course(), (-hw + T + 1.1, y), GAUCHE)
+    # tableau des records, adossé au mur gauche : il regarde la salle, son image aussi
+    B.add(M.tableau_noir(1.6, 1.1, "nuit"), (-hw + T + 0.5, -1.7), GAUCHE)
+    B.image("Records", 1.45, 0.95, (-hw + T + 0.5, -1.7, F + 0.75 + 0.55), GAUCHE, lift=0.05)
     for k in range(4):
-        B.bas.append(box("tapisSol", (1.0, 2.0, 0.04), (-2.6 + k * 1.05, -1.4, F + 0.02), "vertFonce" if k % 2 else "bleuNuit"))
+        B.bas.append(box("tapisSol", (1.0, 2.0, 0.04), (0.4 + k * 1.05, -1.0, F + 0.02), "vertFonce" if k % 2 else "bleuNuit"))
     for k in range(3):
-        B.dynamic("kettlebell", M.kettlebell(["noir", "rouge", "jaune"][k]), (0.26, 0.26, 0.32), (-1.0 + k * 0.5, -3.0), 0, mass=1.2)
+        B.dynamic("kettlebell", M.kettlebell(["noir", "rouge", "jaune"][k]), (0.26, 0.26, 0.32), (0.8 + k * 0.5, -2.6), 0, mass=1.2)
     for k in range(2):
-        B.dynamic("medecine", [sphere("ballon", 0.2, (0, 0, 0.2), "orange" if k else "vert", subdiv=2)], (0.4, 0.4, 0.4), (1.2 + k * 0.6, -0.4), 0, mass=0.6, shape="ball")
-        B.dynamic("haltere", M.haltere(0.09, "noir"), (0.42, 0.18, 0.18), (1.2 + k * 0.5, 1.4, F + 0.09), 0.4, mass=0.8)
-    B.point("Machines", -1.6, 0.4)
-    B.point("Records", -hw + T + 1.6, -0.6)
+        B.dynamic("medecine", [sphere("ballon", 0.2, (0, 0, 0.2), "orange" if k else "vert", subdiv=2)], (0.4, 0.4, 0.4), (3.6 + k * 0.6, -0.4), 0, mass=0.6, shape="ball")
+        B.dynamic("haltere", M.haltere(0.09, "noir"), (0.42, 0.18, 0.18), (2.2 + k * 0.5, 1.4, F + 0.09), 0.4, mass=0.8)
+    # banc bas et fontaine à eau le long du mur droit (vus de dos : des meubles bas)
+    B.bas += [box("bancVestiaire", (0.45, 2.0, 0.08), (hw - T - 0.4, 1.0, F + 0.45), "boisClair", bevel=0.02),
+              box("piedBanc", (0.4, 0.08, 0.42), (hw - T - 0.4, 0.2, F + 0.21), "ardoise"),
+              box("piedBanc", (0.4, 0.08, 0.42), (hw - T - 0.4, 1.8, F + 0.21), "ardoise"),
+              box("serviette", (0.3, 0.5, 0.06), (hw - T - 0.4, 1.3, F + 0.52), "blanc", bevel=0.02),
+              cyl("gourde", 0.05, 0.24, (hw - T - 0.4, 0.5, F + 0.61), "turquoise", verts=8)]
+    B.solid((0.45, 2.0, 0.5), (hw - T - 0.4, 1.0, F + 0.25))
+    B.add(M.plante(1.2, "ardoise", "vert"), (hw - T - 0.5, -hd + T + 0.5))
+    # rampes de néon blanc au pied des miroirs : la lumière franche d'une salle de sport
+    for x in (-2.6, 2.6):
+        B.bas.append(glow("rampe", (4.6, 0.08, 0.05), (x, hd - T - 0.22, F + 0.035), "emissiveWhiteRadialGradient"))
+        B.lum(x, hd - T - 1.2, "blanc", 5.0, 0.8)
+    applique(B, "gauche", 2.6, F + 1.25, mat="emissiveWhiteRadialGradient", couleur="blanc", rayon=3.4, force=0.8)
+    B.lum(0.5, -1.0, "blanc", 5.0, 0.5)
+    # présentoir : le tableau de scores à l'haltère, près de l'entrée, tourné vers la caméra
+    Pg = (-1.9, -3.2)
+    B.presentoir(M.presentoir_gym(), Pg, lum=("or", 3.4, 0.9))
+    B.point("Machines", *devant(Pg, FACE, 1.05))
+    B.point("Records", *devant((-hw + T + 0.5, -1.7), GAUCHE, 1.3))
     return B
 
 
@@ -651,27 +825,70 @@ def ecrits():
         o.matrix_basis = Matrix.Rotation(-0.25, 4, "Y") @ o.matrix_basis
     put(pen, (0.6, -1.6, H + 1.75), 0.32)
     B.haut.extend(pen)
+    # enseigne de bois suspendue à une potence, au-dessus de la porte
+    B.haut += [box("potence", (0.1, 1.0, 0.1), (1.9, -hd - 0.5, 3.05), "boisFonce"),
+               box("jambeDeForce", (0.08, 0.7, 0.08), (1.9, -hd - 0.35, 2.75), "boisFonce", rot=(0.75, 0, 0)),
+               box("planche", (1.7, 0.08, 0.56), (1.9, -hd - 0.85, 2.6), "boisFonce", bevel=0.02)]
+    for sx in (-1, 1):
+        B.haut.append(box("chaine", (0.03, 0.03, 0.2), (1.9 + sx * 0.7, -hd - 0.85, 2.95), "noir"))
+    for sy_, rot_ in ((-1, (PI / 2, 0, 0)), (1, (PI / 2, 0, PI))):
+        B.haut += texte2("enseigne", "ÉCRITS", "WRITING", 0.3, (1.9, -hd - 0.85 + sy_ * 0.05, 2.6), rot=rot_, mat=LUMINEUX["or"], depth=0.04)
+    wall_lamp(B, "front", -1.4, 2.5)
     # boîte aux lettres
-    B.bas += [box("poteau", (0.1, 0.1, 1.0), (2.6, -hd - 1.3, 0.5), "bois"),
-              box("boite", (0.35, 0.5, 0.35), (2.6, -hd - 1.3, 1.15), "rouge", bevel=0.05)]
+    B.dehors += [box("poteau", (0.1, 0.1, 1.0), (2.6, -hd - 1.3, 0.5), "bois"),
+                 box("boite", (0.35, 0.5, 0.35), (2.6, -hd - 1.3, 1.15), "rouge", bevel=0.05)]
     B.solid((0.4, 0.5, 1.3), (2.6, -hd - 1.3, 0.65))
-    # intérieur
-    B.add(M.table(1.7, 0.85, 0.78, "boisFonce", "boisFonce"), (-1.4, hd - T - 0.7))
-    B.add(M.machine_a_ecrire(), (-1.4, hd - T - 0.75, F + 0.78))
-    B.add(M.lampe_bureau("bleuNuit"), (-2.0, hd - T - 0.5, F + 0.78))
+    # intérieur : le cabinet d'un écrivain, plein et chaud. Bureau au fond, cheminée et coin lecture à gauche
+    # (ils regardent la pièce, donc la caméra), grande table de travail au centre
+    B.add(M.table(1.7, 0.85, 0.78, "boisFonce", "boisFonce"), (-1.2, hd - T - 0.7))
+    B.add(M.machine_a_ecrire(), (-1.2, hd - T - 0.75, F + 0.78))
+    B.add(M.lampe_bureau("bleuNuit"), (-1.8, hd - T - 0.5, F + 0.78))
+    B.lum(-1.6, hd - T - 0.9, "or", 3.4, 1.0)
     for k in range(5):
-        B.bas.append(box("feuille", (0.22, 0.3, 0.012), (-0.8, hd - T - 0.6, F + 0.79 + k * 0.012), "papier", rot=(0, 0, R.uniform(-0.2, 0.2))))
-    B.add(M.chaise(assise="cuir"), (-1.4, hd - T - 1.45), PI)
-    B.add(M.cheminee(), (hw - T - 0.3, 0.3), PI / 2)
-    B.add(M.tapis(2.2, 1.6, "rouge", "boisClair"), (2.2, 0.3))
-    B.add(M.fauteuil("vertFonce", "creme"), (1.6, -0.7), PI / 2 + 0.6)
-    B.add(M.etagere(2.4, 2.2, 0.4, 5), (-hw + T + 0.22, -0.4), PI / 2)
-    B.add(M.tableau_noir(1.3, 0.9, "cuir"), (0.9, hd - T - 0.5), 0)
-    B.image("Tableau", 1.15, 0.78, (0.9, hd - T - 0.5 - 0.05, F + 0.75 + 0.45))
-    B.add(([cyl("corbeille", 0.18, 0.35, (0, 0, 0.175), "boisClair", r2=0.22, verts=12)], [((0.4, 0.4, 0.35), (0, 0, 0.175))]), (-0.2, hd - T - 0.8))
+        B.bas.append(box("feuille", (0.22, 0.3, 0.012), (-0.6, hd - T - 0.6, F + 0.79 + k * 0.012), "papier", rot=(0, 0, R.uniform(-0.2, 0.2))))
+    B.add(M.chaise(assise="cuir"), (-1.2, hd - T - 1.45), PI)
+    B.add(M.etagere(2.6, 2.3, 0.4, 5), (2.6, hd - T - 0.22), FOND)
+    B.add(M.tableau_noir(1.3, 0.9, "cuir"), (0.55, hd - T - 0.4), 0)
+    B.image("Tableau", 1.15, 0.78, (0.55, hd - T - 0.4 - 0.05, F + 0.75 + 0.45))
+    # cheminée sur le mur gauche, deux fauteuils et un guéridon devant le feu
+    B.add(M.cheminee(), (-hw + T + 0.3, 0.2), GAUCHE)
+    B.lum(-hw + T + 1.2, 0.2, "chaud", 4.6, 1.0)
+    B.add(M.tapis(2.6, 2.0, "rouge", "boisClair"), (-2.6, 0.2), PI / 2)
+    B.add(M.fauteuil("vertFonce", "creme"), (-2.3, 1.2), PI + 0.5)
+    B.add(M.fauteuil("cuir", "rouge"), (-2.2, -0.9), -0.5)
+    B.add(([cyl("gueridon", 0.3, 0.05, (0, 0, 0.5), "boisFonce", verts=14), cyl("pied", 0.04, 0.5, (0, 0, 0.25), "boisFonce", verts=8),
+            cyl("pietement", 0.2, 0.04, (0, 0, 0.02), "boisFonce", verts=10),
+            cyl("tasse", 0.05, 0.08, (0.08, 0.05, 0.565), "creme", verts=10),
+            box("carnet", (0.2, 0.15, 0.03), (-0.08, -0.05, 0.54), "bleuNuit", rot=(0, 0, 0.4))], [((0.6, 0.6, 0.55), (0, 0, 0.275))]), (-2.9, 0.15))
+    for part in M.bougie(0.2):
+        part.location = (part.location.x - hw + T + 0.3, part.location.y - 0.5, part.location.z + F + 1.38)
+        B.bas.append(part)
+    # grande table de travail au centre : manuscrits, livres empilés, une bougie
+    B.add(M.table(2.2, 1.1, 0.78, "bois", "boisFonce"), (1.6, -0.6), 0.12)
+    for k in range(3):
+        B.bas.append(box("pile", (0.26, 0.2, 0.05), (1.0 + 0.02 * k, -0.5, F + 0.805 + k * 0.05), M.LIVRES[(k * 4) % len(M.LIVRES)], rot=(0, 0, 0.2 * k)))
+    for k in range(4):
+        B.bas.append(box("page", (0.21, 0.29, 0.008), (1.7 + k * 0.16, -0.7 + 0.05 * (k % 2), F + 0.785 + k * 0.004), "papier", rot=(0, 0, 0.25 * (k - 1.5))))
+    for part in M.bougie(0.16):
+        part.location = (part.location.x + 2.4, part.location.y - 0.3, part.location.z + F + 0.78)
+        B.bas.append(part)
+    B.lum(1.8, -0.5, "chaud", 3.2, 0.9)
+    B.add(M.chaise(assise="cuir"), (1.5, -1.5), PI + 0.12)
+    B.add(M.chaise(assise="rouge"), (1.8, 0.3), 0.12)
+    # le long du mur droit : une malle et un porte-revues bas (vus de dos)
+    B.bas += [box("malle", (0.6, 1.1, 0.5), (hw - T - 0.4, 1.6, F + 0.25), "cuir", bevel=0.04),
+              box("ferrure", (0.62, 0.08, 0.52), (hw - T - 0.4, 1.3, F + 0.25), "or"),
+              box("ferrure", (0.62, 0.08, 0.52), (hw - T - 0.4, 1.9, F + 0.25), "or")]
+    B.solid((0.6, 1.1, 0.5), (hw - T - 0.4, 1.6, F + 0.25))
+    B.add(M.plante(1.3, "pierreFonce", "vertFonce"), (hw - T - 0.5, -hd + T + 0.5))
+    B.add(M.globe(), (hw - T - 0.6, 3.2))
+    B.add(([cyl("corbeille", 0.18, 0.35, (0, 0, 0.175), "boisClair", r2=0.22, verts=12)], [((0.4, 0.4, 0.35), (0, 0, 0.175))]), (0.1, hd - T - 0.8))
     for k in range(6):
-        B.dynamic("boulette", M.boule_papier(), (0.18, 0.18, 0.18), (R.uniform(-2.5, 0.8), R.uniform(-1.8, 1.8)), 0, mass=0.03, shape="ball")
-    B.point("Textes", -1.4, 1.6)
+        B.dynamic("boulette", M.boule_papier(), (0.18, 0.18, 0.18), (R.uniform(-0.6, 0.6), R.uniform(1.4, 2.6)), 0, mass=0.03, shape="ball")
+    # présentoir : le pupitre au manuscrit, près de l'entrée, tourné vers la caméra
+    Pp = (-2.3, -2.9)
+    B.presentoir(M.presentoir_ecrits(), Pp, lum=("chaud", 3.2, 1.0))
+    B.point("Textes", *devant(Pp, FACE, 1.0))
     return B
 
 
@@ -710,11 +927,19 @@ def anime():
     # noren
     for k in range(3):
         B.haut.append(box("noren", (DW / 3 - 0.04, 0.03, 0.7), (-DW / 3 + k * DW / 3, -hd - 0.05, F + DH - 0.35), "bleuNuit"))
-    B.sign("ANIME & MANGA", 0.28, 3.55, plaque="boisFonce", lettres="creme", y=-hd - 0.95)
+    B.sign("ANIME & MANGA", 0.32, 3.55, plaque="nuit", lettres="blanc", y=-hd - 0.95)
+    for x in (-4.5, -2.5, 2.5, 4.5):
+        B.lum_dehors(x, -hd - 1.2, "chaud", 3.4, 0.6)
     for sx in (-1, 1):
-        B.add(M.toro(), (sx * 2.4, -hd - 1.3, F))
+        parts, cols = M.toro()
+        put(parts, (sx * 2.4, -hd - 1.3, F), 0)
+        B.dehors.extend(parts)
+        B.solid(cols[0][0], (sx * 2.4, -hd - 1.3, F + cols[0][1][2]))
     for k, c in enumerate(("rouge", "bleu", "jaune")):
-        B.add(M.gachapon(c), (-5.0 + k * 0.6, -hd - 0.8, F))
+        parts, cols = M.gachapon(c)
+        put(parts, (-5.0 + k * 0.6, -hd - 0.8, F), 0)
+        B.dehors.extend(parts)
+        B.solid(cols[0][0], (-5.0 + k * 0.6, -hd - 0.8, F + cols[0][1][2]))
     # intérieur
     for i in range(6):
         x = -4.6 + (i % 3) * 1.85 + 0.92 - 0.92
@@ -722,17 +947,37 @@ def anime():
         B.add(M.tatami(1.8, 0.9), (-1.85 + (i % 3) * 1.85, -0.5 + (i // 3) * 0.92), 0)
     for x in (-3.9, -1.3, 1.3):
         B.add(M.etagere(2.5, 2.2, 0.38, 6, M.MANGAS, "boisFonce"), (x, hd - T - 0.22))
-    B.add(M.vitrine_figurines(), (hw - T - 0.3, 1.2), PI / 2)
-    B.add(M.tele(), (-hw + T + 0.3, 0.2), -PI / 2 * -1 if False else PI / 2)
-    B.add(M.table_basse_ronde(), (-0.1, 0.0))
+    # vitrine de figurines et télévision adossées au mur gauche : elles regardent la pièce
+    B.add(M.vitrine_figurines(), (-hw + T + 0.3, 2.0), GAUCHE)
+    B.add(M.tele(), (-hw + T + 0.3, -0.4), GAUCHE)
+    # l'écran de la télé montre l'anime du moment
+    B.image("Tele", 1.2, 0.68, (-hw + T + 0.3, -0.4, F + 0.95), GAUCHE, lift=0.045)
+    B.lum(-hw + T + 1.2, -0.4, "ecran", 3.6, 0.9)
+    B.add(M.table_basse_ronde(), (-2.6, -0.4))
     for k in range(4):
         a = k * PI / 2 + PI / 4
         B.dynamic("coussin", [box("zabuton", (0.55, 0.55, 0.1), (0, 0, 0.05), ["rouge", "bleuNuit", "orange", "violet"][k], bevel=0.04)],
-                  (0.55, 0.55, 0.1), (-0.1 + math.cos(a) * 0.95, 0.0 + math.sin(a) * 0.95), a, mass=0.1)
-    B.add(M.tableau_noir(2.0, 1.4, "nuit"), (3.6, -2.3), -0.5)
-    B.image("Tierlist", 1.85, 1.28, (3.6 + 0.05 * math.sin(-0.5) * 0, -2.3 - 0.05, F + 0.75 + 0.7), -0.5)
-    B.add(M.plante(1.3, "boisFonce", "vertFonce"), (-hw + T + 0.5, -hd + T + 0.5))
-    B.point("Tierlist", 2.6, -1.4)
+                  (0.55, 0.55, 0.1), (-2.6 + math.cos(a) * 0.95, -0.4 + math.sin(a) * 0.95), a, mass=0.1)
+    # coin manga le long du mur droit : une banquette basse, des piles de tomes (vus de dos)
+    B.bas += [box("banquette", (0.6, 2.4, 0.3), (hw - T - 0.4, 0.8, F + 0.15), "boisFonce", bevel=0.03),
+              box("matelas", (0.56, 2.3, 0.12), (hw - T - 0.4, 0.8, F + 0.36), "rouge", bevel=0.04)]
+    B.solid((0.6, 2.4, 0.42), (hw - T - 0.4, 0.8, F + 0.21))
+    for k in range(7):
+        B.bas.append(box("tome", (0.2, 0.14, 0.035), (hw - T - 0.4 + 0.02 * (k % 2), -0.9 + 0.01 * k, F + 0.02 + k * 0.035), M.MANGAS[k % len(M.MANGAS)], rot=(0, 0, 0.15 * (k % 3))))
+    for k in range(4):
+        B.bas.append(box("tome", (0.2, 0.14, 0.035), (hw - T - 0.9, 2.6, F + 0.02 + k * 0.035), M.MANGAS[(k + 3) % len(M.MANGAS)], rot=(0, 0, 0.2 * k)))
+    # lanternes de papier posées au sol, et une plante
+    for x, y in ((-hw + T + 0.5, 3.4), (hw - T - 0.5, 3.4), (2.2, -3.2)):
+        lt = M.lanterne_papier(r=0.22)
+        put(lt, (x, y, F + 0.3), 0)
+        B.bas.extend(lt)
+        B.lum(x, y, "chaud", 3.2, 0.9)
+    B.lum(-1.3, hd - T - 1.2, "chaud", 4.5, 0.6)
+    B.add(M.plante(1.3, "boisFonce", "vertFonce"), (hw - T - 0.5, -hd + T + 0.5))
+    # présentoir : le panneau de sanctuaire qui porte la tier list, face à la caméra près de l'entrée
+    Pa = (-3.4, -2.9)
+    B.presentoir(M.presentoir_anime(), Pa, lum=("chaud", 3.6, 1.0))
+    B.point("Tierlist", *devant(Pa, FACE, 1.05))
     B.point("Mangas", -1.3, 2.4)
     return B
 
@@ -761,32 +1006,64 @@ def bureau():
         o = box("solaire", (1.4, 0.9, 0.06), (-hw * 0.32 - 1.6 + k * 1.6, 0.6, top + 2.45), "bleuNuit", rot=(0.4, 0, 0))
         B.haut.append(o)
         B.haut.append(box("pied", (0.08, 0.08, 0.35), (-hw * 0.32 - 1.6 + k * 1.6, 0.8, top + 2.3), "metal"))
-    B.sign(("BUREAU", "OFFICE"), 0.36, H - 0.3, plaque="ardoise", lettres="menthe", y=-hd - 0.05, u=2.8)
+    B.sign(("BUREAU", "OFFICE"), 0.38, H - 0.3, plaque="nuit", lettres="cyan", y=-hd - 0.05, u=2.8)
     # écran de statut géant dehors
     sx_, sy_ = -hw + 0.4, -hd - 2.0
-    B.bas += [box("pied", (0.3, 0.3, 2.5), (sx_, sy_ + 0.3, 1.25), "ardoise"),
-              box("semelle", (1.6, 1.0, 0.2), (sx_, sy_ + 0.3, 0.1), "ardoise", bevel=0.03),
-              box("ecranCadre", (3.4, 0.3, 2.0), (sx_, sy_, 3.3), "noir", bevel=0.05)]
+    B.dehors += [box("pied", (0.3, 0.3, 2.5), (sx_, sy_ + 0.3, 1.25), "ardoise"),
+                 box("semelle", (1.6, 1.0, 0.2), (sx_, sy_ + 0.3, 0.1), "ardoise", bevel=0.03)]
+    B.haut.append(box("ecranCadre", (3.4, 0.3, 2.0), (sx_, sy_, 3.3), "noir", bevel=0.05))
+    B.lum_dehors(sx_, sy_ - 1.4, "ecran", 5.0, 0.8)
     B.image("Statut", 3.1, 1.75, (sx_, sy_ - 0.16, 3.3))
     B.solid((1.6, 1.0, 2.5), (sx_, sy_ + 0.3, 1.25))
-    for k in range(2):
-        B.bas.append(box("bac", (0.6, 0.6, 0.5), (hw - 0.7 - k * 4.4 + 4.4 * 0, -hd - 0.8, F + 0.25), "ardoise", bevel=0.03) if k == 0 else
-                     box("bac", (0.6, 0.6, 0.5), (1.7, -hd - 0.8, F + 0.25), "ardoise", bevel=0.03))
     for x in (hw - 0.7, 1.7):
-        B.bas.append(cyl("tronc", 0.06, 1.0, (x, -hd - 0.8, F + 1.0), "ecorce", verts=6))
-        B.bas.append(sphere("arbuste", 0.45, (x, -hd - 0.8, F + 1.65), "vert", subdiv=1, smooth=False))
+        B.dehors.append(box("bac", (0.6, 0.6, 0.5), (x, -hd - 0.8, F + 0.25), "ardoise", bevel=0.03))
+        B.dehors.append(cyl("tronc", 0.06, 1.0, (x, -hd - 0.8, F + 1.0), "ecorce", verts=6))
+        B.dehors.append(sphere("arbuste", 0.45, (x, -hd - 0.8, F + 1.65), "vert", subdiv=1, smooth=False))
         B.solid((0.6, 0.6, 1.5), (x, -hd - 0.8, F + 0.75))
-    # intérieur
+    # intérieur : un espace de travail habité. Poste double au fond, baie de serveurs et bibliothèque à gauche,
+    # table de réunion au centre, salon bas près de l'entrée
     B.add(M.bureau_double(), (-1.6, hd - T - 0.6))
+    # les deux moniteurs affichent du code
+    for k, x in enumerate((-0.42, 0.42)):
+        B.image(f"Moniteur{k}", 0.66, 0.36, (-1.6 + x * 0.99, hd - T - 0.6 + 0.19, F + 1.18), 0.18 if x < 0 else -0.18, lift=0.012)
+    B.lum(-1.6, hd - T - 1.3, "ecran", 3.6, 1.0)
     B.add(M.chaise_bureau(), (-1.6, hd - T - 1.4), PI)
-    B.add(M.tableau_noir(1.8, 1.2, "blanc"), (2.4, hd - T - 0.6), 0)
-    B.image("Tableau", 1.7, 1.1, (2.4, hd - T - 0.6 - 0.05, F + 0.75 + 0.6))
-    B.add(M.etagere(2.0, 2.2, 0.4, 5), (-hw + T + 0.22, -1.2), PI / 2)
-    B.add(M.machine_cafe(), (hw - T - 0.35, -1.6), -PI / 2)
-    B.add(M.plante(1.5, "blanc", "vertFonce", 0.5), (hw - T - 0.5, 1.2))
-    B.add(M.canape(1.9, "bleuNuit", "bleu"), (0.4, -2.4), 0)
-    B.dynamic("pouf", M.pouf("orange"), (0.8, 0.8, 0.55), (-1.6, -1.3), 0, mass=0.3)
-    B.point("Statut", -1.6, 1.4)
+    B.add(M.tableau_noir(1.8, 1.2, "blanc"), (1.6, hd - T - 0.5), 0)
+    B.image("Tableau", 1.7, 1.1, (1.6, hd - T - 0.5 - 0.05, F + 0.75 + 0.6))
+    B.add(M.etagere(2.0, 2.2, 0.4, 5), (-hw + T + 0.22, 1.9), GAUCHE)
+    # baie de serveurs : une armoire sombre piquée de voyants
+    bx, by = -hw + T + 0.4, -0.3
+    B.bas += [box("baie", (0.7, 1.1, 1.9), (bx, by, F + 0.95), "nuit", bevel=0.03),
+              box("porteBaie", (0.04, 0.95, 1.7), (bx + 0.36, by, F + 0.97), "ardoise")]
+    for i in range(6):
+        for j in range(4):
+            mat = ["emissiveGreenRadialGradient", "emissiveBlueRadialGradient", "emissiveGreenRadialGradient", "emissiveOrangeRadialGradient"][(i * 3 + j) % 4]
+            B.bas.append(glow("voyant", (0.02, 0.06, 0.04), (bx + 0.385, by - 0.33 + j * 0.22, F + 0.3 + i * 0.27), mat))
+    B.solid((0.7, 1.1, 1.9), (bx, by, F + 0.95))
+    B.lum(bx + 0.9, by, "vert", 2.8, 0.7)
+    # table de réunion au centre, sur un tapis : ordinateur portable, carnets, tasses
+    B.add(M.tapis(3.4, 2.4, "bleuNuit", "menthe"), (0.5, -0.3))
+    B.add(M.table(2.2, 1.1, 0.76, "blanc", "metal"), (0.5, -0.3))
+    B.bas += [box("portable", (0.36, 0.26, 0.02), (0.2, -0.35, F + 0.775), "ardoise", bevel=0.005),
+              box("portableEcran", (0.36, 0.02, 0.24), (0.2, -0.21, F + 0.9), "ardoise", rot=(-0.25, 0, 0)),
+              glow("portableImage", (0.32, 0.012, 0.2), (0.2, -0.222, F + 0.9), LUMINEUX["ecran"], rot=(-0.25, 0, 0)),
+              box("carnet", (0.2, 0.28, 0.02), (0.95, -0.2, F + 0.775), "rouge", rot=(0, 0, 0.3)),
+              cyl("tasse", 0.045, 0.09, (-0.3, -0.05, F + 0.81), "menthe", verts=10),
+              cyl("tasse", 0.045, 0.09, (1.25, -0.55, F + 0.81), "orange", verts=10)]
+    for x, y, rz in ((-0.1, -1.15, PI), (1.1, -1.15, PI), (-0.1, 0.55, 0), (1.1, 0.55, 0)):
+        B.add(M.chaise_bureau("menthe" if y > 0 else "bleuNuit"), (x, y), rz)
+    B.add(M.machine_cafe(), (hw - T - 0.35, 2.4), DROITE)
+    B.add(M.plante(1.5, "blanc", "vertFonce", 0.5), (hw - T - 0.5, 0.9))
+    B.add(M.canape(1.9, "bleuNuit", "bleu"), (3.0, -2.9), DROITE)
+    B.dynamic("pouf", M.pouf("orange"), (0.8, 0.8, 0.55), (1.9, -3.0), 0, mass=0.3)
+    lampe(B, hw - T - 0.5, -1.6, "menthe")
+    for u in (-3.2, 3.6):
+        applique(B, "fond", u, F + 1.25, mat="emissiveWhiteRadialGradient", couleur="blanc", rayon=3.4, force=0.7)
+    B.lum(0.5, -0.3, "or", 4.0, 0.6)
+    # présentoir : le poste de contrôle qui affiche mon statut, près de l'entrée, tourné vers la caméra
+    Pb = (-2.4, -2.9)
+    B.presentoir(M.presentoir_bureau(), Pb, lum=("ecran", 3.4, 1.0))
+    B.point("Statut", *devant(Pb, FACE, 1.05))
     return B
 
 
@@ -809,7 +1086,10 @@ def arcade():
     for f in ("left", "right"):
         B.window(f, 0, 2.5, 2.4, 1.2, cadre="nuit", verre="emissiveBlueRadialGradient", croisillon=False)
     top = B.roof_flat("nuit", "violet", parapet=0.3)
-    B.sign("ARCADE", 0.55, H + 0.75, plaque="nuit", mat="emissiveBlueRadialGradient", pw=4.2, ph=0.95, y=-hd - 0.1)
+    B.sign("ARCADE", 0.6, H + 0.75, plaque="nuit", lettres="cyan", pw=4.2, ph=0.95, y=-hd - 0.1)
+    B.lum_dehors(0, -hd - 1.6, "cyan", 6.0, 0.8)
+    for sx in (-1, 1):
+        B.lum_dehors(sx * (hw + 0.6), -hd - 0.6, "cyan", 3.5, 0.7)
     # formes néon sur la façade
     sy0 = -hd - 0.06
     B.haut.append(torus("rond", 0.35, 0.05, (-3.3, sy0, 3.75), mat="emissivePurpleRadialGradient", rot=(PI / 2, 0, 0), major=24, minor=6))
@@ -825,24 +1105,57 @@ def arcade():
                sphere("boule", 0.65, (-0.5, 0.6, top + 3.0), "rouge", subdiv=3),
                cyl("bouton", 0.32, 0.2, (0.9, 0.3, top + 0.78), "jaune", verts=16),
                cyl("bouton", 0.32, 0.2, (0.95, 1.2, top + 0.78), "turquoise", verts=16)]
-    # intérieur
-    colors = [("violet", "emissiveBlueRadialGradient"), ("rouge", "emissiveGreenRadialGradient"), ("bleu", "emissivePurpleRadialGradient")]
-    for k, y in enumerate((-2.2, -0.8, 0.6)):
-        c, e = colors[k % 3]
-        B.add(M.borne(c, e), (-hw + T + 0.55, y), -PI / 2)
-        c, e = colors[(k + 1) % 3]
-        B.add(M.borne(c, e), (hw - T - 0.55, y + 0.6), PI / 2)
-    B.add(M.pince(), (-2.6, hd - T - 0.7))
-    B.add(M.tapis_danse(), (1.6, hd - T - 1.0))
-    B.add(M.borne("bleuNuit", "emissiveGreenRadialGradient"), (1.6, hd - T - 0.15 + 0.1), 0)
+    # intérieur : une salle sombre éclairée par ses écrans et ses néons. Toutes les bornes sont adossées au
+    # mur du fond ou au mur gauche : elles montrent leur écran à la caméra, plus aucune ne tourne le dos
+    colors = [("violet", "emissiveBlueRadialGradient"), ("rouge", "emissiveGreenRadialGradient"), ("bleu", "emissivePurpleRadialGradient"),
+              ("turquoise", "emissiveOrangeRadialGradient")]
+    teintes = ["cyan", "vert", "rose", "chaud"]
+    for k, y in enumerate((-1.9, -0.6, 0.7, 2.0)):
+        c, e = colors[k % 4]
+        B.add(M.borne(c, e), (-hw + T + 0.55, y), GAUCHE)
+        B.lum(-hw + T + 1.3, y, teintes[k % 4], 2.6, 0.9)
+    for k, x in enumerate((-1.6, -0.5, 0.6)):
+        c, e = colors[(k + 2) % 4]
+        B.add(M.borne(c, e), (x, hd - T - 0.55), FOND)
+        B.lum(x, hd - T - 1.3, teintes[(k + 2) % 4], 2.6, 0.9)
+    B.add(M.pince(), (-3.6, hd - T - 0.75))
+    B.lum(-3.6, hd - T - 1.5, "rose", 3.0, 0.9)
+    B.add(M.tapis_danse(), (2.9, 1.9))
+    B.lum(2.9, 1.9, "cyan", 3.4, 0.9)
+    # néons accrochés au mur du fond, à droite des bornes
+    for forme, mat, x, z in (("etoile", LUMINEUX["or"], 2.3, F + 0.95), ("eclair", LUMINEUX["cyan"], 3.3, F + 0.85), ("coeur", LUMINEUX["rose"], 4.3, F + 0.95)):
+        tubes = M.neon(forme, mat, 0.85)
+        put(tubes, (x, hd - T - 0.04, z), 0)
+        B.bas.extend(tubes)
+    B.lum(3.3, hd - T - 1.0, "rose", 4.0, 0.7)
+    # table de hockey sur coussin d'air le long du mur droit (basse : elle ne cache rien), tabourets, néons au sol
+    hx, hy = hw - T - 0.8, -0.6
+    B.bas += [box("hockey", (1.1, 2.2, 0.18), (hx, hy, F + 0.72), "bleuNuit", bevel=0.04),
+              box("hockeyPlateau", (0.9, 2.0, 0.03), (hx, hy, F + 0.82), "blanc"),
+              glow("hockeyLigne", (0.9, 0.04, 0.02), (hx, hy, F + 0.84), "emissiveRedRadialGradient"),
+              cyl("palet", 0.06, 0.03, (hx + 0.1, hy + 0.5, F + 0.85), "rouge", verts=10),
+              cyl("maillet", 0.08, 0.06, (hx - 0.2, hy - 0.8, F + 0.87), "jaune", verts=10),
+              cyl("maillet", 0.08, 0.06, (hx + 0.15, hy + 0.85, F + 0.87), "turquoise", verts=10)]
+    for sy_ in (-0.8, 0.8):
+        for sx_ in (-0.4, 0.4):
+            B.bas.append(box("pied", (0.08, 0.08, 0.64), (hx + sx_, hy + sy_, F + 0.32), "noir"))
+    B.solid((1.1, 2.2, 0.9), (hx, hy, F + 0.45))
+    B.lum(hx - 0.6, hy, "cyan", 3.0, 0.8)
+    for x, y, c in ((1.4, -0.9, "rose"), (2.2, -2.2, "jaune")):
+        B.add(([cyl("assise", 0.22, 0.08, (0, 0, 0.6), c, verts=12, bevel=0.02), cyl("pied", 0.04, 0.56, (0, 0, 0.28), "chrome", verts=8),
+                cyl("embase", 0.2, 0.03, (0, 0, 0.015), "chrome", verts=12)], [((0.44, 0.44, 0.64), (0, 0, 0.32))]), (x, y))
     for k in range(5):
-        B.bas.append(glow("neonSol", (0.08, 3.2, 0.02), (-2.0 + k * 1.0, -1.0, F + 0.035), "emissivePurpleRadialGradient"))
+        B.bas.append(glow("neonSol", (0.08, 4.4, 0.02), (-2.6 + k * 1.2, 0.0, F + 0.035), "emissivePurpleRadialGradient" if k % 2 == 0 else "emissiveBlueRadialGradient"))
+    B.lum(0, 0, "violet", 6.0, 0.6)
     for k in range(3):
         B.dynamic("peluche", [sphere("peluche", 0.18, (0, 0, 0.18), ["jaune", "rose", "turquoise"][k], subdiv=2),
                               sphere("oreille", 0.07, (-0.11, 0, 0.33), ["jaune", "rose", "turquoise"][k], subdiv=1),
                               sphere("oreille", 0.07, (0.11, 0, 0.33), ["jaune", "rose", "turquoise"][k], subdiv=1)],
-                  (0.36, 0.36, 0.38), (-1.4 + k * 0.5, 1.2), 0, mass=0.1, shape="ball")
-    B.point("Jeux", 0, -0.6)
+                  (0.36, 0.36, 0.38), (-3.0 + k * 0.5, 2.4), 0, mass=0.1, shape="ball")
+    # présentoir : le tableau des scores aux néons, près de l'entrée, tourné vers la caméra
+    Pj = (-2.4, -2.9)
+    B.presentoir(M.presentoir_arcade(), Pj, lum=("rose", 3.6, 1.0))
+    B.point("Jeux", *devant(Pj, FACE, 1.05))
     return B
 
 
@@ -853,6 +1166,7 @@ def main():
     for fn in (biblio, cine, disques, musee, gym, ecrits, anime, bureau, arcade):
         roots.append(fn().build())
     export(os.path.join(ROOT, "static", "yani", "batiments.glb"), roots)
+    ecrire_lumieres("batiments")
 
 
 main()

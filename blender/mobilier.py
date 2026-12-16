@@ -5,7 +5,7 @@ la face avant tournée vers -y, et renvoie (pièces, collisions) où collisions 
 import math
 import random
 
-from lib import box, cyl, sphere, torus, glow, texte, image_plane
+from lib import LUMINEUX, box, cyl, sphere, torus, glow, texte, texte2, image_plane
 
 R = random.Random(5)
 PI = math.pi
@@ -95,15 +95,44 @@ def tapis(w, d, col="rouge", bord="or"):
             box("tapis", (w - 0.2, d - 0.2, 0.025), (0, 0, 0.0125), col)], []
 
 
-def plante(h=1.1, pot="brique", feuille="vert", r=0.42):
-    p = [cyl("pot", 0.2 * r / 0.42 + 0.06, 0.36, (0, 0, 0.18), pot, r2=0.26 * r / 0.42 + 0.06, verts=12, bevel=0.02)]
-    p.append(cyl("terre", 0.2 * r / 0.42 + 0.03, 0.03, (0, 0, 0.35), "boisFonce", verts=12))
-    p.append(cyl("tige", 0.03, h - 0.4, (0, 0, 0.2 + (h - 0.4) / 2), "ecorce", verts=6))
-    for k in range(5):
-        a = k / 5 * 2 * PI + R.random()
-        rr = r * R.uniform(0.55, 0.8)
-        p.append(sphere("feuilles", rr, (math.cos(a) * r * 0.45, math.sin(a) * r * 0.45, h - 0.15 + R.uniform(-0.15, 0.15)), feuille, subdiv=1, smooth=False))
-    p.append(sphere("feuilles", r * 0.75, (0, 0, h + 0.1), feuille, subdiv=1, smooth=False))
+def plante(h=1.1, pot="brique", feuille="vert", r=0.42, genre=None):
+    """plante d'intérieur en pot, dessinée pour les salles : ce n'est pas un buisson du dehors.
+    genre : "lames" (sansevière aux feuilles dressées), "palmes" (monstera aux larges feuilles sur tiges)
+    ou "ficus" (tronc fin, bouquets de petites feuilles). Par défaut, le genre dépend de la taille."""
+    genre = genre or ("lames" if h < 1.25 else "palmes" if h < 1.45 else "ficus")
+    rp = 0.2 * r / 0.42 + 0.05
+    p = [cyl("pot", rp, 0.34, (0, 0, 0.19), pot, r2=rp + 0.07, verts=12, bevel=0.02),
+         cyl("col", rp + 0.09, 0.06, (0, 0, 0.37), pot, verts=12, bevel=0.015),
+         cyl("soucoupe", rp + 0.1, 0.03, (0, 0, 0.015), "creme", verts=12),
+         cyl("terre", rp + 0.04, 0.03, (0, 0, 0.385), "ecorce", verts=12)]
+    clair = "vertClair" if feuille != "vertClair" else "vert"
+    if genre == "lames":
+        for k in range(7):
+            a = k / 7 * 2 * PI + 0.3
+            hh = (h - 0.4) * (0.65 + 0.35 * ((k * 3) % 7) / 6)
+            d = 0.09 + 0.03 * (k % 2)
+            o = box("lame", (0.13, 0.03, hh), (math.cos(a) * d, math.sin(a) * d, 0.4 + hh / 2), feuille if k % 2 else clair)
+            o.rotation_euler = (0.16 * math.sin(a), -0.16 * math.cos(a), a + PI / 2)
+            p.append(o)
+    elif genre == "palmes":
+        for k in range(6):
+            a = k / 6 * 2 * PI + 0.5
+            hh = (h - 0.45) * (0.6 + 0.4 * ((k * 5) % 6) / 5)
+            port = r * (0.5 + 0.35 * (k % 3) / 2)
+            tige = cyl("tige", 0.018, hh, (math.cos(a) * port * 0.5, math.sin(a) * port * 0.5, 0.4 + hh / 2), "vertFonce", verts=5)
+            tige.rotation_euler = (0.3 * math.sin(a), -0.3 * math.cos(a), 0)
+            p.append(tige)
+            f = sphere("feuille", 0.24 + 0.05 * (k % 2), (math.cos(a) * port, math.sin(a) * port, 0.42 + hh), feuille if k % 2 else clair, subdiv=1, scale=(1.0, 0.72, 0.1), smooth=False)
+            f.rotation_euler = (0.5 * math.sin(a), -0.5 * math.cos(a), a)
+            p.append(f)
+    else:
+        p.append(cyl("tronc", 0.035, h - 0.55, (0, 0, 0.4 + (h - 0.55) / 2), "ecorce", verts=6))
+        for k in range(7):
+            a = k / 7 * 2 * PI
+            zz = h - 0.35 + 0.22 * ((k * 3) % 7) / 6
+            rr = r * (0.5 if k else 0.0)
+            f = sphere("bouquet", r * 0.42, (math.cos(a) * rr, math.sin(a) * rr, zz + (0.25 if k == 0 else 0)), feuille if k % 2 else clair, subdiv=1, scale=(1, 1, 0.62), smooth=False)
+            p.append(f)
     return p, [((0.5, 0.5, h), (0, 0, h / 2))]
 
 
@@ -601,3 +630,270 @@ def tapis_danse():
     p += [box("barre", (0.05, 0.05, 1.0), (-0.7, 0.7, 0.6), "noir"), box("barre", (0.05, 0.05, 1.0), (0.7, 0.7, 0.6), "noir"),
           box("barre", (1.45, 0.05, 0.05), (0, 0.7, 1.1), "noir")]
     return p, [((1.5, 1.5, 0.12), (0, 0, 0.06))]
+
+
+# =================================================================== lumières d'intérieur
+
+def applique(col="emissiveOrangeRadialGradient"):
+    """applique murale : une coupe de laiton qui éclaire vers le haut (dos au mur, face -y)"""
+    return [box("platine", (0.16, 0.04, 0.3), (0, 0.02, 0), "or", bevel=0.01),
+            box("bras", (0.05, 0.16, 0.05), (0, -0.08, -0.05), "or"),
+            cyl("coupe", 0.07, 0.16, (0, -0.17, 0.02), "or", r2=0.16, verts=10),
+            glow("flamme", (0.2, 0.2, 0.05), (0, -0.17, 0.12), col)]
+
+
+def lampadaire_salon(abat="creme", h=1.75):
+    """lampe sur pied à abat-jour, lumière chaude"""
+    p = [cyl("pied", 0.18, 0.04, (0, 0, 0.02), "or", verts=12),
+         cyl("tige", 0.02, h - 0.3, (0, 0, (h - 0.3) / 2 + 0.03), "or", verts=6),
+         cyl("abat", 0.2, 0.34, (0, 0, h - 0.17), abat, r2=0.32, verts=14),
+         glow("ampoule", (0.34, 0.34, 0.05), (0, 0, h - 0.345), "emissiveOrangeRadialGradient"),
+         glow("ampouleHaut", (0.18, 0.18, 0.04), (0, 0, h + 0.005), "emissiveOrangeRadialGradient")]
+    return p, [((0.4, 0.4, h), (0, 0, h / 2))]
+
+
+def bougie(h=0.22):
+    return [cyl("bougeoir", 0.07, 0.03, (0, 0, 0.015), "or", verts=10),
+            cyl("cire", 0.03, h, (0, 0, 0.03 + h / 2), "papier", verts=8),
+            sphere("flamme", 0.035, (0, 0, 0.07 + h), mat="emissiveOrangeRadialGradient", subdiv=1, scale=(1, 1, 1.6))]
+
+
+def neon(forme, mat, taille=1.0):
+    """tube néon accroché au mur (face -y) : "etoile", "eclair", "coeur", "cercle", "manette" """
+    p = []
+    e = 0.05 * taille
+
+    def trait(x0, z0, x1, z1):
+        L = math.hypot(x1 - x0, z1 - z0)
+        a = math.atan2(z1 - z0, x1 - x0)
+        p.append(box("tube", (L + e, e, e), ((x0 + x1) / 2 * taille, 0, (z0 + z1) / 2 * taille), mat=mat, rot=(0, -a, 0)))
+
+    if forme == "etoile":
+        pts = [(math.cos(PI / 2 + k * PI / 5) * (0.5 if k % 2 == 0 else 0.21), math.sin(PI / 2 + k * PI / 5) * (0.5 if k % 2 == 0 else 0.21)) for k in range(10)]
+    elif forme == "eclair":
+        pts = [(0.12, 0.55), (-0.22, 0.02), (0.02, 0.02), (-0.14, -0.55), (0.26, 0.1), (0.02, 0.1)]
+    elif forme == "coeur":
+        pts = [(0, -0.45), (-0.42, 0.02), (-0.42, 0.3), (-0.22, 0.45), (0, 0.28), (0.22, 0.45), (0.42, 0.3), (0.42, 0.02)]
+    elif forme == "manette":
+        pts = [(-0.6, 0.22), (0.6, 0.22), (0.72, -0.25), (0.42, -0.3), (0.26, -0.08), (-0.26, -0.08), (-0.42, -0.3), (-0.72, -0.25)]
+    else:
+        pts = [(math.cos(k * PI / 6) * 0.42, math.sin(k * PI / 6) * 0.42) for k in range(12)]
+    for k in range(len(pts)):
+        trait(*pts[k], *pts[(k + 1) % len(pts)])
+    return p
+
+
+# =================================================================== présentoirs
+# Un présentoir par salle, posé au point d'interaction : on reconnaît ce qu'il présente sans lire son
+# étiquette, et il montre le vrai contenu (plans « image… » remplis par sources/yani/Affiches.js).
+# Chaque fonction renvoie (pièces, collisions, images) ; images = [(nom, largeur, hauteur, position, rotation)].
+
+def ampoules(x0, x1, y, z, n, r=0.04):
+    return [sphere("ampoule", r, (x0 + (x1 - x0) * k / (n - 1), y, z), mat="emissiveOrangeRadialGradient", subdiv=1) for k in range(n)]
+
+
+def presentoir_cine():
+    """totem « à l'affiche » : trois affiches rétroéclairées sous un fronton à ampoules, bobine et clap"""
+    p = [box("socle", (2.7, 0.55, 0.3), (0, 0, 0.15), "rouge", bevel=0.04),
+         box("plinthe", (2.8, 0.62, 0.08), (0, 0, 0.04), "or", bevel=0.02),
+         box("fond", (2.5, 0.14, 1.36), (0, 0.06, 1.0), "nuit", bevel=0.02),
+         box("fronton", (2.8, 0.32, 0.42), (0, 0.02, 1.92), "nuit", bevel=0.04),
+         box("liseré", (2.86, 0.36, 0.06), (0, 0.02, 1.7), "or"),
+         box("liseré", (2.86, 0.36, 0.06), (0, 0.02, 2.14), "or")]
+    for sx in (-1, 1):
+        p.append(box("colonne", (0.14, 0.2, 1.4), (sx * 1.3, 0.03, 1.0), "or", bevel=0.02))
+    p += texte2("affiche", "À L'AFFICHE", "NOW SHOWING", 0.24, (0, -0.16, 1.92), mat=LUMINEUX["or"], depth=0.04)
+    p += ampoules(-1.3, 1.3, -0.17, 1.7, 12)
+    # bobine de film et clap posés sur le fronton
+    p.append(torus("bobine", 0.25, 0.05, (-0.85, 0.02, 2.44), "ardoise", rot=(PI / 2, 0, 0), major=18, minor=6))
+    p.append(cyl("moyeu", 0.07, 0.1, (-0.85, 0.02, 2.44), "metal", axis="Y", verts=10))
+    for k in range(3):
+        p.append(box("rayon", (0.46, 0.05, 0.05), (-0.85, 0.02, 2.44), "ardoise", rot=(0, k * PI / 3, 0)))
+    p.append(box("clap", (0.5, 0.08, 0.34), (0.85, 0.02, 2.34), "noir", bevel=0.02))
+    p.append(box("clapHaut", (0.52, 0.09, 0.09), (0.83, 0.02, 2.58), "noir", rot=(0, -0.22, 0)))
+    for k in range(4):
+        p.append(box("rayure", (0.06, 0.1, 0.09), (0.66 + k * 0.125, 0.02, 2.545 + k * 0.027), "blanc", rot=(0, -0.22, 0)))
+    images = [(f"Film{k}", 0.68, 1.02, ((k - 1) * 0.79, -0.02, 1.0), (0, 0, 0)) for k in range(3)]
+    return p, [((2.8, 0.6, 2.2), (0, 0, 1.1))], images
+
+
+def presentoir_disques():
+    """bac de disquaire sur tréteaux : pochettes debout qu'on feuillette, un vinyle qui dépasse"""
+    p = [box("bac", (1.5, 0.8, 0.34), (0, 0, 0.92), "bois", bevel=0.02),
+         box("fondBac", (1.4, 0.7, 0.04), (0, 0, 0.78), "boisFonce"),
+         box("etiquette", (0.9, 0.03, 0.2), (0, -0.41, 0.92), "nuit", bevel=0.01)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            o = box("pied", (0.07, 0.07, 0.82), (sx * 0.62, sy * 0.28, 0.4), "boisFonce")
+            o.rotation_euler.y = sx * 0.08
+            p.append(o)
+        p.append(box("entretoise", (0.05, 0.6, 0.05), (sx * 0.6, 0, 0.3), "boisFonce"))
+    p += texte2("coups", "COUPS DE CŒUR", "FAVOURITES", 0.11, (0, -0.435, 0.92), mat=LUMINEUX["or"], depth=0.02)
+    # pochettes de remplissage, debout dans le bac
+    for k in range(9):
+        y = 0.3 - k * 0.055
+        p.append(box("pochette", (0.62, 0.012, 0.5), (0.4 * (-1) ** k * 0.9, y, 1.2), LIVRES[(k * 5) % len(LIVRES)], rot=(-0.16, 0, 0)))
+    # le vinyle noir qui sort de la pochette de droite
+    p.append(cyl("vinyle", 0.29, 0.012, (0.42, -0.2, 1.52), "noir", axis="Y", verts=20, rot=(-0.16, 0, 0)))
+    p.append(cyl("label", 0.09, 0.016, (0.42, -0.2, 1.52), "rouge", axis="Y", verts=12, rot=(-0.16, 0, 0)))
+    images = [("Vedette0", 0.62, 0.62, (-0.36, -0.27, 1.27), (-0.16, 0, 0)),
+              ("Vedette1", 0.62, 0.62, (0.42, -0.24, 1.25), (-0.16, 0, 0))]
+    return p, [((1.5, 0.8, 1.5), (0, 0, 0.75))], images
+
+
+def presentoir_musee():
+    """chevalet d'atelier : la toile dans son cadre doré, la palette et le pot de pinceaux"""
+    p = []
+    for sx in (-1, 1):
+        o = box("montant", (0.07, 0.07, 2.1), (sx * 0.46, 0.04, 1.05), "bois")
+        o.rotation_euler.y = -sx * 0.06
+        p.append(o)
+    o = box("bequille", (0.07, 0.07, 2.0), (0, 0.48, 0.98), "bois")
+    o.rotation_euler.x = -0.26
+    p.append(o)
+    p += [box("tablette", (1.3, 0.2, 0.06), (0, -0.06, 0.74), "boisFonce", bevel=0.01),
+          box("traverse", (0.9, 0.06, 0.07), (0, 0.04, 1.95), "bois"),
+          box("pince", (0.16, 0.1, 0.12), (0, -0.02, 1.86), "boisFonce")]
+    for part in cadre_dore(1.1, 0.84, 0.1):
+        part.location.y -= 0.05
+        part.location.z += 1.3
+        p.append(part)
+    # palette et pinceaux
+    p.append(cyl("palette", 0.2, 0.02, (0.42, -0.1, 0.785), "boisClair", verts=12))
+    for k, c in enumerate(("rouge", "jaune", "bleu", "vert")):
+        p.append(sphere("touche", 0.035, (0.34 + k * 0.055, -0.14 + 0.03 * (k % 2), 0.8), c, subdiv=1, scale=(1, 1, 0.5)))
+    p.append(cyl("pot", 0.06, 0.14, (-0.45, -0.08, 0.84), "bleuPierre", verts=10))
+    for k, c in enumerate(("rouge", "bleu", "jaune")):
+        p.append(cyl("pinceau", 0.012, 0.3, (-0.47 + k * 0.025, -0.08, 0.98), c, verts=5, rot=(0.1 * (k - 1), 0.12 * (k - 1), 0)))
+    images = [("Vedette", 1.1, 0.84, (0, -0.075, 1.3), (0, 0, 0))]
+    return p, [((1.3, 0.7, 2.1), (0, 0.15, 1.05))], images
+
+
+def presentoir_gym():
+    """tableau de scores de salle de sport : cadre d'acier sur pieds, haltère en fronton, chrono"""
+    p = [box("tableau", (1.9, 0.1, 1.2), (0, 0, 1.45), "nuit", bevel=0.02),
+         box("cadreHaut", (2.06, 0.14, 0.09), (0, 0, 2.09), "rouge", bevel=0.015),
+         box("cadreBas", (2.06, 0.14, 0.09), (0, 0, 0.81), "rouge", bevel=0.015)]
+    for sx in (-1, 1):
+        p += [box("montant", (0.09, 0.14, 2.14), (sx * 0.99, 0, 1.07), "rouge", bevel=0.015),
+              box("semelle", (0.12, 0.8, 0.07), (sx * 0.99, 0, 0.035), "ardoise", bevel=0.01),
+              cyl("disque", 0.2, 0.07, (sx * 0.62, 0, 2.34), "noir", axis="X", verts=14),
+              cyl("disquePetit", 0.14, 0.06, (sx * 0.71, 0, 2.34), "rouge", axis="X", verts=12)]
+    p.append(cyl("barre", 0.035, 1.7, (0, 0, 2.34), "chrome", axis="X", verts=8))
+    for sx in (-0.4, 0.4):
+        p.append(box("support", (0.06, 0.08, 0.22), (sx, 0, 2.22), "ardoise"))
+    # chrono accroché au montant
+    p.append(cyl("chrono", 0.11, 0.05, (1.2, -0.03, 1.75), "jaune", axis="Y", verts=14))
+    p.append(cyl("cadran", 0.085, 0.055, (1.2, -0.035, 1.75), "blanc", axis="Y", verts=14))
+    p.append(box("poussoir", (0.04, 0.04, 0.06), (1.2, -0.03, 1.88), "chrome"))
+    images = [("Machines", 1.78, 1.08, (0, -0.06, 1.45), (0, 0, 0))]
+    return p, [((2.1, 0.8, 2.3), (0, 0, 1.15))], images
+
+
+def presentoir_biblio():
+    """lutrin de bibliothèque : grand livre ouvert incliné, marque-page, lampe de lecture en laiton"""
+    p = [cyl("pied", 0.3, 0.06, (0, 0, 0.03), "boisFonce", verts=14),
+         cyl("fut", 0.07, 0.95, (0, 0, 0.53), "boisFonce", verts=10),
+         cyl("bague", 0.1, 0.06, (0, 0, 0.3), "or", verts=10),
+         box("plateau", (1.2, 0.72, 0.06), (0, 0, 1.06), "bois", bevel=0.015, rot=(0.6, 0, 0)),
+         box("butee", (1.2, 0.06, 0.08), (0, -0.3, 0.88), "boisFonce", rot=(0.6, 0, 0))]
+    for sx in (-1, 1):
+        p.append(box("pagesBloc", (0.5, 0.6, 0.05), (sx * 0.27, -0.02, 1.11), "papier", rot=(0.6, 0, 0)))
+    p.append(box("signet", (0.05, 0.5, 0.012), (0.0, -0.1, 1.105), "rouge", rot=(0.6, 0, 0)))
+    # lampe de lecture
+    p.append(cyl("tigeLampe", 0.015, 0.5, (0.52, 0.3, 1.5), "or", verts=6))
+    p.append(cyl("abat", 0.05, 0.1, (0.44, 0.22, 1.74), "vertFonce", r2=0.12, verts=10, rot=(0.5, 0, 0.6)))
+    p.append(glow("ampoule", (0.1, 0.1, 0.03), (0.42, 0.19, 1.69), "emissiveOrangeRadialGradient"))
+    images = [("Lutrin", 1.02, 0.58, (0, -0.045, 1.147), (0.6 - PI / 2, 0, 0))]
+    return p, [((1.2, 0.8, 1.4), (0, 0, 0.7))], images
+
+
+def presentoir_ecrits():
+    """pupitre d'écrivain : le manuscrit sur la tablette inclinée, l'encrier, la plume et une bougie"""
+    p = [box("caisse", (1.15, 0.6, 0.86), (0, 0.05, 0.43), "boisFonce", bevel=0.02),
+         box("porte", (0.46, 0.03, 0.56), (-0.26, -0.26, 0.42), "bois", bevel=0.01),
+         box("porte", (0.46, 0.03, 0.56), (0.26, -0.26, 0.42), "bois", bevel=0.01),
+         sphere("bouton", 0.025, (-0.06, -0.29, 0.45), "or", subdiv=1),
+         sphere("bouton", 0.025, (0.06, -0.29, 0.45), "or", subdiv=1),
+         box("tablette", (1.3, 0.78, 0.06), (0, 0.0, 1.03), "bois", bevel=0.015, rot=(0.5, 0, 0)),
+         box("butee", (1.3, 0.05, 0.07), (0, -0.33, 0.87), "boisFonce", rot=(0.5, 0, 0)),
+         box("etagereHaute", (1.3, 0.2, 0.05), (0, 0.38, 1.3), "boisFonce")]
+    # encrier, plume, bougie sur l'étagère haute
+    p.append(cyl("encrier", 0.06, 0.09, (-0.42, 0.38, 1.37), "bleuNuit", verts=10))
+    o = cyl("plume", 0.012, 0.42, (-0.36, 0.38, 1.6), "blanc", verts=5, r2=0.03)
+    o.rotation_euler = (0, 0.35, 0)
+    p.append(o)
+    for part in bougie(0.2):
+        part.location.x += 0.42
+        part.location.y += 0.38
+        part.location.z += 1.325
+        p.append(part)
+    for k in range(3):
+        p.append(box("livre", (0.24, 0.17, 0.05), (0.05, 0.38, 1.35 + k * 0.05), LIVRES[(k * 3 + 1) % len(LIVRES)], rot=(0, 0, 0.2 * (k - 1))))
+    images = [("Manuscrit", 0.96, 0.66, (0, -0.045, 1.085), (0.5 - PI / 2, 0, 0))]
+    return p, [((1.3, 0.8, 1.5), (0, 0.05, 0.75))], images
+
+
+def presentoir_anime():
+    """panneau de sanctuaire : montants rouges, petit toit d'ardoise, corde et plaquettes votives"""
+    p = [box("fond", (2.2, 0.1, 1.5), (0, 0, 1.55), "boisFonce", bevel=0.02),
+         box("linteau", (2.9, 0.2, 0.16), (0, 0, 2.5), "rouge", bevel=0.02),
+         box("toit", (3.1, 0.7, 0.1), (0, 0, 2.66), "ardoise", bevel=0.02),
+         box("faite", (2.6, 0.2, 0.1), (0, 0, 2.76), "nuit", bevel=0.02),
+         box("traverseBasse", (2.5, 0.12, 0.1), (0, 0, 0.7), "rouge")]
+    for sx in (-1, 1):
+        p += [box("montant", (0.16, 0.16, 2.5), (sx * 1.22, 0, 1.25), "rouge", bevel=0.02),
+              box("sabot", (0.26, 0.26, 0.2), (sx * 1.22, 0, 0.1), "nuit", bevel=0.02),
+              box("corne", (0.5, 0.2, 0.12), (sx * 1.6, 0, 2.72), "ardoise", rot=(0, -sx * 0.4, 0))]
+        lt = lanterne_papier(r=0.16)
+        for part in lt:
+            part.location.x += sx * 1.5
+            part.location.y -= 0.05
+            part.location.z += 2.05
+        p += lt
+    # plaquettes votives suspendues sous le panneau
+    for k in range(5):
+        p.append(box("ema", (0.24, 0.03, 0.18), (-0.8 + k * 0.4, -0.04, 0.58), ["boisClair", "bois"][k % 2], rot=(0, 0.1 * (k % 3 - 1), 0)))
+        p.append(box("cordon", (0.015, 0.015, 0.1), (-0.8 + k * 0.4, -0.04, 0.7), "rouge"))
+    images = [("Tierlist", 2.02, 1.34, (0, -0.06, 1.55), (0, 0, 0))]
+    return p, [((2.6, 0.6, 2.6), (0, 0, 1.3))], images
+
+
+def presentoir_bureau():
+    """poste de contrôle : grand écran sur pied à roulettes, voyant « en direct », petit clavier"""
+    p = [box("ecranCadre", (1.9, 0.1, 1.14), (0, 0, 1.55), "noir", bevel=0.03),
+         box("menton", (1.9, 0.12, 0.1), (0, -0.01, 0.95), "ardoise", bevel=0.02),
+         box("colonne", (0.14, 0.1, 1.0), (0, 0.08, 0.6), "ardoise", bevel=0.02),
+         box("base", (1.2, 0.7, 0.07), (0, 0.05, 0.1), "ardoise", bevel=0.02),
+         box("tablette", (0.9, 0.36, 0.04), (0, -0.2, 0.86), "blanc", bevel=0.01),
+         box("clavier", (0.5, 0.17, 0.025), (-0.08, -0.22, 0.89), "ardoise", bevel=0.008),
+         cyl("tasse", 0.045, 0.1, (0.32, -0.2, 0.93), "menthe", verts=10),
+         sphere("voyant", 0.05, (0.86, -0.07, 0.95), mat="emissiveRedRadialGradient", subdiv=1)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(sphere("roulette", 0.05, (sx * 0.52, 0.05 + sy * 0.28, 0.05), "noir", subdiv=1))
+    images = [("Ecran", 1.78, 1.0, (0, -0.06, 1.57), (0, 0, 0))]
+    return p, [((1.9, 0.7, 2.1), (0, 0.05, 1.05))], images
+
+
+def presentoir_arcade():
+    """tableau des scores d'arcade : écran dans une caisse à néons, manette géante au fronton"""
+    p = [box("caisse", (1.7, 0.4, 1.3), (0, 0.08, 1.5), "nuit", bevel=0.04),
+         box("pied", (0.5, 0.36, 0.86), (0, 0.08, 0.43), "violet", bevel=0.03),
+         box("base", (1.2, 0.7, 0.1), (0, 0.05, 0.05), "nuit", bevel=0.03),
+         box("pupitre", (1.0, 0.36, 0.08), (0, -0.2, 0.84), "noir", rot=(0.2, 0, 0)),
+         cyl("stick", 0.02, 0.14, (-0.25, -0.22, 0.95), "chrome", verts=6),
+         sphere("boule", 0.05, (-0.25, -0.22, 1.04), "rouge", subdiv=1)]
+    for k, c in enumerate(("jaune", "turquoise", "rose")):
+        p.append(cyl("bouton", 0.04, 0.04, (0.08 + k * 0.14, -0.22, 0.9), c, verts=8))
+    # cadre de néons
+    for sx in (-1, 1):
+        p.append(glow("neonCote", (0.05, 0.05, 1.3), (sx * 0.86, -0.13, 1.5), "emissivePurpleRadialGradient"))
+    p.append(glow("neonHaut", (1.72, 0.05, 0.05), (0, -0.13, 2.16), "emissiveBlueRadialGradient"))
+    p.append(glow("neonBas", (1.72, 0.05, 0.05), (0, -0.13, 0.84), "emissiveBlueRadialGradient"))
+    for part in neon("manette", LUMINEUX["rose"], 0.6):
+        part.location.y -= 0.05
+        part.location.z += 2.5
+        p.append(part)
+    images = [("Scores", 1.5, 1.1, (0, -0.125, 1.5), (0, 0, 0))]
+    return p, [((1.7, 0.7, 2.3), (0, 0.05, 1.15))], images

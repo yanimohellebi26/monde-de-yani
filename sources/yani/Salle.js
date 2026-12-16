@@ -12,20 +12,26 @@ import { t } from './langue.js'
  * trouve dans l'emprise du bâtiment (murs, meubles, objets, présentoirs), le personnage et la
  * lumière. Les ombres suivent les calques de la caméra (ShadowNode), donc les arbres du dehors
  * n'en projettent plus dans la pièce.
+ *
+ * Chaque salle a sa lumière : couleur et force de l'éclairage général, couleur des ombres, et force
+ * des halos peints autour de ses lampes, écrans et néons (Halos.js, moitié « salles » de la carte).
+ * Une salle obscure (cinéma, arcade) baisse l'éclairage général et laisse ses sources faire l'image.
  */
 
 const CALQUE = 7
 
+// haut, bas : dégradé du fond. lumiere, intensite, ombre : éclairage général de la pièce.
+// halos : force de la lumière peinte autour des lampes de la salle.
 const SALLES = {
-    biblio: { nom: t({ fr: 'Bibliothèque', en: 'Library' }), haut: '#4a3128', bas: '#1d1210' },
-    cine: { nom: t({ fr: 'Cinéma', en: 'Cinema' }), haut: '#3a1d3f', bas: '#120914' },
-    disques: { nom: t({ fr: 'Disquaire', en: 'Record shop' }), haut: '#164a4a', bas: '#081a1c' },
-    musee: { nom: t({ fr: 'Musée', en: 'Museum' }), haut: '#3a3c4c', bas: '#14151c' },
-    gym: { nom: t({ fr: 'Salle de sport', en: 'Gym' }), haut: '#4a2c16', bas: '#1a0f08' },
-    bureau: { nom: t({ fr: 'Bureau', en: 'Office' }), haut: '#22345a', bas: '#0b1222' },
-    ecrits: { nom: t({ fr: 'Écrits', en: 'Writing' }), haut: '#4a3e22', bas: '#1a160b' },
-    anime: { nom: 'Anime & manga', haut: '#4c1f2c', bas: '#1a0a0f' },
-    arcade: { nom: 'Arcade', haut: '#2c1a5a', bas: '#0d0820' },
+    biblio: { nom: t({ fr: 'Bibliothèque', en: 'Library' }), haut: '#4a3128', bas: '#1d1210', lumiere: '#ffe1b4', intensite: 1.0, ombre: '#5b3a2e', halos: 0.75 },
+    cine: { nom: t({ fr: 'Cinéma', en: 'Cinema' }), haut: '#2a1530', bas: '#0c060f', lumiere: '#9a86d8', intensite: 0.55, ombre: '#1b1040', halos: 1.15 },
+    disques: { nom: t({ fr: 'Disquaire', en: 'Record shop' }), haut: '#164a4a', bas: '#081a1c', lumiere: '#ffe8cc', intensite: 1.05, ombre: '#2a5660', halos: 0.65 },
+    musee: { nom: t({ fr: 'Musée', en: 'Museum' }), haut: '#3a3c4c', bas: '#14151c', lumiere: '#fff3e2', intensite: 1.1, ombre: '#4b5070', halos: 0.6 },
+    gym: { nom: t({ fr: 'Salle de sport', en: 'Gym' }), haut: '#4a2c16', bas: '#1a0f08', lumiere: '#f3f6ff', intensite: 1.15, ombre: '#474a68', halos: 0.5 },
+    bureau: { nom: t({ fr: 'Bureau', en: 'Office' }), haut: '#22345a', bas: '#0b1222', lumiere: '#e4ecff', intensite: 1.0, ombre: '#32457c', halos: 0.7 },
+    ecrits: { nom: t({ fr: 'Écrits', en: 'Writing' }), haut: '#4a3e22', bas: '#1a160b', lumiere: '#ffd8a4', intensite: 0.85, ombre: '#4a2d1e', halos: 0.95 },
+    anime: { nom: 'Anime & manga', haut: '#4c1f2c', bas: '#1a0a0f', lumiere: '#ffd5be', intensite: 0.9, ombre: '#5a2539', halos: 0.85 },
+    arcade: { nom: 'Arcade', haut: '#22124a', bas: '#090518', lumiere: '#8273ff', intensite: 0.55, ombre: '#180b48', halos: 1.2 },
 }
 
 export class Salle
@@ -143,6 +149,9 @@ export class Salle
         const vv = game.world.visualVehicle
         for(const racine of [ vv?.parts?.chassis, vv?.antenna?.head ])
             racine?.traverse((o) => voiture.add(o))
+        // pas de vent dans une pièce : les traits de vent restent sur le calque du dehors
+        for(const trait of game.world.windLines?.pool ?? [])
+            voiture.add(trait.mesh)
         // l'icône de la touche passe d'un point à l'autre : elle doit toujours être visible dans la pièce
         const touche = game.interactivePoints.keyIcon
         if(touche)
@@ -182,9 +191,9 @@ export class Salle
             const v = Math.abs(rel.dot(info.axeZ))
             if(u >= info.demiL + d.mur + 0.4 || v >= info.demiP + d.mur + 0.4 || centre.y >= info.plafond + 6 || centre.y <= -2)
                 return
-            // dehors, contre la façade (enseignes, panneaux, bacs) : seulement ce qui ne dépasse pas les murs coupés
-            const dehors = u > info.demiL + d.mur - 0.05 || v > info.demiP + d.mur - 0.05
-            if(dehors && boite.max.y > info.coupe + 0.25)
+            // rien de ce qui est dehors, même contre la façade : bancs, lanternes, caisses et bacs flottaient
+            // dans le vide autour de la pièce
+            if(u > info.demiL + d.mur - 0.05 || v > info.demiP + d.mur - 0.05)
                 return
             ajouter(o)
         })
@@ -200,6 +209,9 @@ export class Salle
 
         if(batiment.haut)
             batiment.haut.visible = false
+        // les pièces basses du bâtiment posées dehors (bacs, vitrines, statues du parvis)
+        if(batiment.dehors)
+            batiment.dehors.visible = false
 
         const ambiance = SALLES[batiment.id] ?? {}
         this.couleurHaut.value.set(ambiance.haut ?? '#22345a')
@@ -207,10 +219,27 @@ export class Salle
         this.fondDehors = scene.backgroundNode
         scene.backgroundNode = this.fond
 
-        // dedans, il fait toujours jour : la nuit bleue de l'île rendait les pièces illisibles
+        // dedans, l'heure ne compte plus : chaque pièce a sa lumière (la nuit bleue de l'île les rendait illisibles)
         const cycle = game.dayCycles
         this.cycleAvant = { strength: cycle.override.strength, progress: cycle.override.progress }
-        cycle.override.start({ progress: 0.06 }, 0)
+        const lumiere = { progress: 0.06 }
+        if(ambiance.lumiere)
+            lumiere.lightColor = new THREE.Color(ambiance.lumiere)
+        if(ambiance.intensite !== undefined)
+            lumiere.lightIntensity = ambiance.intensite
+        if(ambiance.ombre)
+            lumiere.shadowColor = new THREE.Color(ambiance.ombre)
+        cycle.override.start(lumiere, 0)
+        game.halos?.entrer(ambiance.halos ?? 0.8)
+
+        // pas de flou en haut et en bas de l'écran : la pièce tient entière dans l'image, tout doit être net
+        const flou = game.rendering.cheapDOFPass
+        if(flou?.start && flou?.end)
+        {
+            this.flouAvant = { start: flou.start.value, end: flou.end.value }
+            flou.start.value = 0.6
+            flou.end.value = 0.7
+        }
 
         this.bandeau.querySelector('.nom').textContent = ambiance.nom ?? batiment.id
         this.bandeau.classList.add('visible')
@@ -234,11 +263,26 @@ export class Salle
         }
         if(this.batiment?.haut)
             this.batiment.haut.visible = true
+        if(this.batiment?.dehors)
+            this.batiment.dehors.visible = true
+        if(this.flouAvant)
+        {
+            const flou = game.rendering.cheapDOFPass
+            flou.start.value = this.flouAvant.start
+            flou.end.value = this.flouAvant.end
+            this.flouAvant = null
+        }
+        game.halos?.sortir()
         if(this.fondDehors)
             game.scene.backgroundNode = this.fondDehors
         if(this.cycleAvant)
         {
             const cycle = game.dayCycles
+            for(const cle of [ 'lightColor', 'lightIntensity', 'shadowColor' ])
+            {
+                if(cycle.properties[cle])
+                    cycle.properties[cle].overrideValue = null
+            }
             cycle.override.progress = this.cycleAvant.progress
             if(this.cycleAvant.strength > 0)
                 cycle.override.strength = this.cycleAvant.strength

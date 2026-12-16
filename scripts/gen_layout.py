@@ -1,6 +1,6 @@
 """génère blender/layout.json (v3) : à modifier ici puis relancer"""
 import json, os
-ROOT = "/home/yani/Projets/Jeux/monde-yani-v2"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 old = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 dims = {b["id"]: (b["w"], b["d"]) for b in old["buildings"]}
 
@@ -34,12 +34,22 @@ L = {
    [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]]},
  "place": {"x": 4, "z": 6, "r": 7, "fountainR": 2.6},
  "bowling": {"x": 21, "z0": -53, "z1": -33, "w": 3},
- "affiches": {"cv": {"x": -7.5, "z": 11.5, "angle": 160},
-              "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -52},
-                          {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 62},
-                          {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -43},
-                          {"id": "xai-graph", "x": -37.1, "z": 46.6, "angle": 169},
-                          {"id": "ais", "x": 19.7, "z": 56.4, "angle": -31}]},
+ # angle 148 = face à la caméra par défaut (View.js : theta = 0,82 π) ; −32 = dos à la caméra (l'affiche a deux faces)
+ "affiches": {"cv": {"x": -5.4, "z": 16.6, "angle": 148},
+              "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
+                          {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 140},
+                          {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -36},
+                          {"id": "xai-graph", "x": -37.1, "z": 46.6, "angle": 156},
+                          {"id": "ais", "x": 19.7, "z": 56.4, "angle": -28}]},
+ # poteaux indicateurs : flèches (texte, couleur, sens : 1 = pointe à droite vue de la caméra)
+ "panneaux": [{"x": 25.6, "z": -5.2, "fleches": [["BOWLING", "violet", 1], ["CIRCUIT", "rouge", 1]]},
+              {"x": 13.2, "z": -30.5, "fleches": [["BOWLING", "violet", 1]]}],
+ # boucle du circuit : belvédère des étoiles sur la lagune (rive = distance du centre du ponton à la rive nord,
+ # flottantes = lanternes sur l'eau, en mètres depuis le centre, +y vers le nord) et bivouac dans le pré
+ "observatoire": {"x": 45, "z": -51, "rive": 8.6,
+                  "flottantes": [[-5.6, 1.4], [5.9, 2.0], [-6.6, -4.2], [6.9, -3.6], [-3.4, -7.6], [3.2, -8.6],
+                                 [0.4, -12.2], [-7.0, -10.6], [8.0, -9.6]]},
+ "bivouac": {"x": 12, "z": -53},
  "peche": {"x0": 16.5, "x1": 8.6, "z": 34, "w": 2.4},
  "portal": {"x": 4, "z": 18, "rot": 0},
  "spawn": {"x": 4, "z": 13, "angle": 180},

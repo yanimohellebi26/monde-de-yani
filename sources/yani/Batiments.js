@@ -118,6 +118,8 @@ class Batiment extends Area
             return
 
         this.haut = haut
+        // pièces basses posées dehors contre la façade (blender/batiments.py, B.dehors) : cachées en salle
+        this.dehors = this.references.items.get('dehors')?.[0] ?? null
         const info = {
             centre: this.centre.clone().setY(0),
             axeX: this.axeX,
@@ -153,6 +155,17 @@ class Batiment extends Area
             else if(!dedans && ici)
                 salle.sortir()
         }, 9)
+
+        // quand la zone rentre dans le champ, le moteur réaffiche tout ce qu'elle contient : si on est dans
+        // la pièce à ce moment-là (arrivée par téléportation), le toit et le parvis restent cachés
+        this.events.on('frustumIn', () =>
+        {
+            if(this.game.salle?.batiment !== this)
+                return
+            this.haut.visible = false
+            if(this.dehors)
+                this.dehors.visible = false
+        })
 
         this.setOcclusion(info)
     }

@@ -21,8 +21,9 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (ROOT, box, collider, colorize, cyl, empty, export, glow, image_plane, langues, merge,  # noqa: E402
-                 new_object, place, polar, put, reset, sphere, texte, texte2, torus, tris, tube)
+from lib import (LUMINEUX, ROOT, VERS_CAMERA, box, collider, colorize, cyl, ecrire_lumieres, empty, export, gable,  # noqa: E402
+                 glow, image_plane, langues, lumiere, merge, new_object, place, polar, put, reset, sphere, texte,
+                 texte2, torus, tris, tube)
 
 import json  # noqa: E402
 
@@ -47,6 +48,10 @@ class Zone:
     def solide(self, size, loc, rz=0.0):
         self.cols.append((size, loc, rz))
 
+    def lum(self, x, y, couleur="chaud", rayon=5.0, force=1.0):
+        """source de lumière en coordonnées locales (Blender) de la zone : un halo au sol la nuit"""
+        lumiere(self.gx + x, self.gz - y, couleur, rayon, force)
+
     def build(self, rayon_vue, rayon_zone=None):
         root = empty(self.nom, (self.gx, -self.gz, 0))
         tops = []
@@ -56,7 +61,7 @@ class Zone:
         if self.dur:
             dur = merge(f"{self.nom}PhysicalFixed__{self.nom}", self.dur)
             for size, loc, rz in self.cols:
-                collider(dur, size, loc, (0, 0, rz))
+                collider(dur, size, loc, rz if isinstance(rz, tuple) else (0, 0, rz))
             for r, h, loc in self.tubes:
                 tube(dur, r, h, loc)
             tops.append(dur)
@@ -127,6 +132,11 @@ def stade(nom, rho0, rho1, z, col, a, n_arc=20, mat=None):
     return ob
 
 
+def tourne(x, y, rz):
+    """point local (Blender) tourné autour de z"""
+    return (math.cos(rz) * x - math.sin(rz) * y, math.sin(rz) * x + math.cos(rz) * y)
+
+
 def lanterne(x, y, z=0.0, h=2.6):
     """lampadaire : une cage ajourée (quatre montants), le feu se voit de tous les côtés"""
     p = [cyl("mat", 0.07, h, (x, y, z + h / 2), "noir", verts=8),
@@ -151,10 +161,13 @@ def fontaine():
     # vasques
     Z.dur.append(cyl("pied", 0.36, 1.1, (0, 0, 0.95), "pierre", verts=14))
     Z.dur.append(cyl("vasque", 0.45, 0.32, (0, 0, 1.55), "blanc", r2=1.15, verts=24))
-    Z.dur.append(cyl("eauHaute", 1.05, 0.05, (0, 0, 1.69), "eau", verts=24))
-    Z.dur.append(cyl("colonne", 0.18, 0.7, (0, 0, 2.0), "pierre", verts=12))
+    # l'eau dépasse nettement le fond de la vasque (4 cm) et reste sous une lèvre : plus de scintillement
+    Z.dur += anneau("levre", 1.04, 1.2, 0.1, 1.75, "blanc", n=24)
+    Z.dur.append(cyl("eauHaute", 1.06, 0.05, (0, 0, 1.73), "eau", verts=24))
+    Z.dur.append(cyl("colonne", 0.18, 0.7, (0, 0, 2.05), "pierre", verts=12))
     Z.dur.append(cyl("coupe", 0.22, 0.2, (0, 0, 2.42), "blanc", r2=0.6, verts=18))
-    Z.dur.append(cyl("eauCoupe", 0.54, 0.04, (0, 0, 2.5), "eau", verts=18))
+    Z.dur += anneau("levreHaute", 0.5, 0.64, 0.08, 2.555, "blanc", n=18)
+    Z.dur.append(cyl("eauCoupe", 0.52, 0.04, (0, 0, 2.545), "eau", verts=18))
     Z.dur.append(sphere("pomme", 0.16, (0, 0, 2.7), "or", subdiv=2))
     # filets d'eau qui tombent des vasques (plutôt que deux cylindres pleins qui ressemblaient à des lampes)
     def filets(r_haut, z_haut, z_bas, n, nom):
@@ -170,8 +183,8 @@ def fontaine():
             # éclaboussure là où le filet touche l'eau
             rr = r_haut + 0.16
             Z.plat.append(cyl("ecume", 0.11, 0.012, (ca * rr, sa * rr, z_bas + 0.006), "blanc", verts=8))
-    filets(1.15, 1.67, 0.45, 14, "filet")
-    filets(0.6, 2.49, 1.71, 9, "filetHaut")
+    filets(1.2, 1.72, 0.45, 14, "filet")
+    filets(0.64, 2.53, 1.76, 9, "filetHaut")
     # quatre jets en arc depuis les bouches, vers la vasque
     for k in range(4):
         a = k * math.pi / 2 + math.pi / 4
@@ -197,6 +210,7 @@ def fontaine():
         x, y = math.cos(a) * (rf - 0.2), math.sin(a) * (rf - 0.2)
         Z.dur.append(box("jet", (0.18, 0.18, 0.3), (x, y, 0.75), "bleuPierre", bevel=0.04, rot=(0, 0, a)))
         Z.dur.append(box("bouche", (0.1, 0.1, 0.06), (x - math.cos(a) * 0.1, y - math.sin(a) * 0.1, 0.84), "ardoise", rot=(0, 0, a)))
+    Z.lum(0, 0, "cyan", 6.5, 0.9)
     Z.tubes.append((rf + 0.06, 0.65, (0, 0, 0.325)))
     Z.tubes.append((0.5, 2.8, (0, 0, 1.4)))
     return Z.build(8)
@@ -239,13 +253,16 @@ def portail():
         Z.solide((0.8, 0.8, h + 0.3), (x, 0, (h + 0.3) / 2))
     Z.dur.append(box("linteau", (ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55), "bleuNuit", bevel=0.06))
     # bandeau sombre et lettres lumineuses : lisibles de jour comme de nuit
-    Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.46), (0, -0.37, h + 0.55), "ardoise", bevel=0.03))
-    # texte des deux côtés (la caméra regarde vers le nord, mais on passe dans les deux sens)
-    Z.dur += texte2("nom", "LE MONDE DE YANI", "YANI'S WORLD", 0.34, (0, -0.44, h + 0.41), mat="emissiveWhiteRadialGradient", depth=0.05)
-    Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.46), (0, 0.37, h + 0.55), "ardoise", bevel=0.03))
-    Z.dur += texte2("nomNord", "LE MONDE DE YANI", "YANI'S WORLD", 0.34, (0, 0.44, h + 0.41), rot=(math.pi / 2, 0, math.pi), mat="emissiveWhiteRadialGradient", depth=0.05)
+    Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.62), (0, -0.37, h + 0.55), "nuit", bevel=0.03))
+    # texte des deux côtés (la caméra regarde vers le nord, mais on passe dans les deux sens) : lettres
+    # épaisses d'une seule couleur lumineuse, en relief franc de 6 cm devant le bandeau
+    Z.dur += texte2("nom", "LE MONDE DE YANI", "YANI'S WORLD", 0.5, (0, -0.47, h + 0.55), mat=LUMINEUX["blanc"], depth=0.1)
+    Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.62), (0, 0.37, h + 0.55), "nuit", bevel=0.03))
+    Z.dur += texte2("nomNord", "LE MONDE DE YANI", "YANI'S WORLD", 0.5, (0, 0.47, h + 0.55), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["blanc"], depth=0.1)
+    for s in (-1, 1):
+        Z.lum(s * (ecart + 0.9), -0.2, "chaud", 5.0, 1.0)
     # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
-    Z.dur.append(etoile("etoile", 0.55, 0.23, 0.16, (0, 0, h + 1.25), "emissiveOrangeRadialGradient"))
+    Z.dur.append(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]))
     Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
     Z.solide((ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55))
     rz = math.radians(LAYOUT["portal"].get("rot", 0))
@@ -281,19 +298,21 @@ def sport():
     a = t["straight"] / 2
     R0, R1 = t["r"] - t["w"] / 2, t["r"] + t["w"] / 2
     # -------- piste : trois couloirs
-    Z.plat.append(stade("piste", R0, R1, 0.04, "piste", a))
+    # couloirs et lignes côte à côte, au même niveau : rien ne se superpose, rien ne scintille
     for k in range(4):
         rho = R0 + k * t["w"] / 3
-        Z.plat.append(stade("ligne", rho - 0.04, rho + 0.04, 0.05, "ligne", a))
+        Z.plat.append(stade("ligne", rho - 0.05, rho + 0.05, 0.045, "ligne", a))
+        if k < 3:
+            Z.plat.append(stade("piste", rho + 0.05, rho + t["w"] / 3 - 0.05, 0.045, "piste", a))
     # ligne d'arrivée sur la droite nord, à x = +4 (on court dans le sens inverse des aiguilles)
     xa = 4.0
-    Z.deco.append(box("arrivee", (0.18, t["w"], 0.012), (xa, t["r"], 0.052), "ligne"))
+    Z.deco.append(box("arrivee", (0.18, t["w"], 0.03), (xa, t["r"], 0.06), "ligne"))
     for k in range(6):
         for j in range(2):
             if (k + j) % 2 == 0:
-                Z.deco.append(box("damier", (0.18, t["w"] / 6, 0.013), (xa + 0.18 + j * 0.18, R0 + (k + 0.5) * t["w"] / 6, 0.053), "noir"))
+                Z.deco.append(box("damier", (0.18, t["w"] / 6, 0.03), (xa + 0.18 + j * 0.18, R0 + (k + 0.5) * t["w"] / 6, 0.061), "noir"))
     for k in range(3):
-        n = texte("couloir", str(k + 1), 0.55, (xa - 1.0, R0 + (k + 0.5) * t["w"] / 3, 0.055), rot=(0, 0, -math.pi / 2), col="ligne", depth=0.01)
+        n = texte("couloir", str(k + 1), 0.55, (xa - 1.0, R0 + (k + 0.5) * t["w"] / 3, 0.07), rot=(0, 0, -math.pi / 2), col="ligne", depth=0.02)
         Z.deco.append(n)
     # arche d'arrivée au-dessus de la piste
     ha = 3.3
@@ -302,15 +321,15 @@ def sport():
                   box("pied", (0.5, 0.5, 0.2), (xa, y, 0.1), "gris")]
         Z.solide((0.32, 0.32, ha), (xa, y, ha / 2))
     Z.dur.append(box("traverse", (0.32, R1 - R0 + 1.3, 0.75), (xa, t["r"], ha + 0.2), "bleuNuit", bevel=0.04))
-    Z.dur += texte2("ARRIVEE", "ARRIVÉE", "FINISH", 0.42, (xa + 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, math.pi / 2), col="jaune", depth=0.03)
-    Z.dur += texte2("ARRIVEE2", "ARRIVÉE", "FINISH", 0.42, (xa - 0.17, t["r"], ha + 0.12), rot=(math.pi / 2, 0, -math.pi / 2), col="jaune", depth=0.03)
+    Z.dur += texte2("ARRIVEE", "ARRIVÉE", "FINISH", 0.46, (xa + 0.18, t["r"], ha + 0.2), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["or"], depth=0.06)
+    Z.dur += texte2("ARRIVEE2", "ARRIVÉE", "FINISH", 0.46, (xa - 0.18, t["r"], ha + 0.2), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["or"], depth=0.06)
     # tableau d'affichage derrière la tribune est, tourné vers le sud (vers la caméra)
     sx, sy = 6.7, R1 + 3.9
     for dx in (-1.5, 1.5):
         Z.dur.append(box("mat", (0.22, 0.22, 3.2), (sx + dx, sy + 0.1, 1.6), "gris"))
         Z.solide((0.26, 0.26, 3.2), (sx + dx, sy + 0.1, 1.6))
     Z.dur.append(box("cadre", (3.4, 0.25, 1.55), (sx, sy + 0.1, 3.6), "bleuNuit", bevel=0.05))
-    Z.dur += texte2("CHRONO", "CHRONO", "TIMER", 0.28, (sx, sy - 0.04, 4.55), col="jaune", depth=0.04)
+    Z.dur += texte2("CHRONO", "CHRONO", "TIMER", 0.3, (sx, sy - 0.02, 4.6), mat=LUMINEUX["or"], depth=0.06)
     Z.dur.append(box("fronton", (1.9, 0.2, 0.45), (sx, sy + 0.1, 4.6), "bleuNuit", bevel=0.04))
     Z.images.append(put_image("imageChrono__sport", 3.1, 1.25, (sx, sy - 0.04, 3.6), 0.0))
     # tribunes au nord, de part et d'autre du chemin d'accès
@@ -339,6 +358,20 @@ def sport():
         Z.solide((sx, sy, -fond), (x, y, fond / 2))
     Z.dur.append(box("fond", (pw, pd, 0.1), (0, 0, fond - 0.05), "ciel"))
     Z.solide((pw, pd, 0.1), (0, 0, fond - 0.05))
+    # plage dallée tout autour : le terrain se creuse avant le bord du bassin (grille de 1,5 m), on marche
+    # donc sur ces dalles, au niveau de la margelle, et la tranchée disparaît
+    lp_ = 2.4
+    for x, y, sx, sy in ((0, hd + 0.5 + lp_ / 2, pw + 1.0 + 2 * lp_, lp_), (0, -hd - 0.5 - lp_ / 2, pw + 1.0 + 2 * lp_, lp_),
+                         (hw + 0.5 + lp_ / 2, 0, lp_, pd + 1.0), (-hw - 0.5 - lp_ / 2, 0, lp_, pd + 1.0)):
+        Z.dur.append(box("plage", (sx, sy, 0.5), (x, y, -0.225), "pierre", bevel=0.02))
+        Z.solide((sx, sy, 0.5), (x, y, -0.225))
+    for k in range(-4, 5):
+        Z.plat.append(box("joint", (0.05, pd + 1.0 + 2 * lp_ - 0.3, 0.01), (k * 2.2, 0, 0.03), "pierreFonce"))
+    # l'eau : une surface translucide à la hauteur de flottaison (−0,3), animée par le jeu
+    Z.deco.append(box("eauPiscine", (pw, pd, 0.02), (0, 0, -0.31), mat=LUMINEUX["eau"]))
+    for k in range(4):
+        Z.dur.append(glow("spotBassin", (0.3, 0.06, 0.2), (-hw + (k + 0.5) * pw / 4, hd - 0.04, -0.85), "emissiveWhiteRadialGradient"))
+    Z.lum(0, 0, "cyan", 9.0, 0.8)
     for k in range(4):
         y = -hd + (k + 0.5) * pd / 4
         Z.dur.append(box("repere", (pw - 2, 0.16, 0.01), (0, y, fond + 0.006), "bleuNuit"))
@@ -375,12 +408,18 @@ def sport():
               cyl("toile", 0.9, 0.3, (cx, cy + 0.2, 3.1), "rouge", r2=0.05, verts=10)]
     Z.solide((0.9, 0.8, 1.7), (cx, cy, 0.85))
     # panneau de la piscine (point natation)
-    Z.dur += [box("panneau", (0.1, 1.6, 1.0), (-hw - 1.6, 0, 1.4), "bleuNuit", bevel=0.03),
-              cyl("poteauP", 0.05, 1.0, (-hw - 1.6, -0.6, 0.5), "metal", verts=6),
-              cyl("poteauP", 0.05, 1.0, (-hw - 1.6, 0.6, 0.5), "metal", verts=6),
-              *texte2("PISCINE", "PISCINE", "POOL", 0.3, (-hw - 1.54, 0, 1.55), rot=(math.pi / 2, 0, math.pi / 2), col="blanc", depth=0.02),
-              texte("bassin", f"{int(pw)} m", 0.2, (-hw - 1.54, 0, 1.15), rot=(math.pi / 2, 0, math.pi / 2), col="ciel", depth=0.02)]
-    Z.solide((0.2, 1.6, 1.9), (-hw - 1.6, 0, 0.95))
+    # tourné vers la caméra par défaut, écrit des deux côtés ; son repère est devant, jamais caché derrière
+    px_, py_ = -hw - 2.3, hd + 1.6
+    pan = [box("panneau", (1.7, 0.1, 1.05), (0, 0, 1.55), "bleuNuit", bevel=0.03),
+           box("filetP", (1.7, 0.12, 0.06), (0, 0, 1.0), "ciel"),
+           cyl("poteauP", 0.05, 1.1, (-0.65, 0, 0.55), "metal", verts=6),
+           cyl("poteauP", 0.05, 1.1, (0.65, 0, 0.55), "metal", verts=6)]
+    for sy_, rot_ in ((-1, (math.pi / 2, 0, 0)), (1, (math.pi / 2, 0, math.pi))):
+        pan += texte2("PISCINE", "PISCINE", "POOL", 0.34, (0, sy_ * 0.07, 1.68), rot=rot_, mat=LUMINEUX["blanc"], depth=0.04)
+        pan.append(texte("bassin", f"{int(pw)} m", 0.22, (0, sy_ * 0.07, 1.27), rot=rot_, mat=LUMINEUX["cyan"], depth=0.04))
+    put(pan, (px_, py_, 0), VERS_CAMERA)
+    Z.dur += pan
+    Z.solide((1.7, 0.2, 2.1), (px_, py_, 1.05), VERS_CAMERA)
     # range-vélos près de l'entrée nord
     bx, by = -5.2, R1 + 5.6
     for i in range(4):
@@ -391,8 +430,9 @@ def sport():
     for x, y in ((-a - 1, R1 + 1.4), (a + 1, R1 + 1.4), (-a - 1, -R1 - 1.4), (a + 1, -R1 - 1.4)):
         Z.dur += lanterne(x, y, 0, 3.0)
         Z.solide((0.35, 0.35, 3.4), (x, y, 1.7))
+        Z.lum(x, y, "chaud", 6.5, 1.0)
     # points d'interaction
-    Z.points += [("Course", (xa + 1.2, R1 + 0.7, 0.4)), ("Velo", (bx + 1.0, by - 0.9, 0.4)), ("Natation", (-hw - 1.0, -1.4, 0.4))]
+    Z.points += [("Course", (xa + 1.2, R1 + 0.7, 0.4)), ("Velo", (bx + 1.0, by - 0.9, 0.4)), ("Natation", (px_ + 0.9, py_ + 1.3, 0.4))]
     # le chrono lit ces deux valeurs : demi-longueur des droites et rayon de la piste
     return Z.build(26)
 
@@ -450,6 +490,35 @@ def ruban(Z, nom, pts, d0, d1, h, col, ferme=False, norms=None, mat=None):
     return _maillage(nom, verts, faces, col, mat)
 
 
+def bandes(Z, nom, pts, norms, limites, cols, h, ferme=False):
+    """bandes côte à côte en travers d'une polyligne du jeu. limites = décalages latéraux croissants ;
+    cols = couleur de chaque intervalle, ou une fonction de l'indice du segment. Tout est au même
+    niveau et bord à bord : rien ne se superpose, donc rien ne scintille (lignes de route, de circuit)."""
+    n, m = len(pts), len(limites)
+    par_col = {}
+    for i in range(n if ferme else n - 1):
+        j = (i + 1) % n
+        for b in range(m - 1):
+            c = cols[b](i) if callable(cols[b]) else cols[b]
+            coins = []
+            for q, d in ((i, limites[b]), (j, limites[b]), (j, limites[b + 1]), (i, limites[b + 1])):
+                (x, z), (nx, nz) = pts[q], norms[q]
+                coins.append(Z.loc(x + nx * d, z + nz * d, h))
+            verts, faces = par_col.setdefault(c, ([], []))
+            faces.append(tuple(range(len(verts), len(verts) + 4)))
+            verts.extend(coins)
+    sortie = []
+    for c, (verts, faces) in par_col.items():
+        ob = _maillage(nom, verts, faces, c)
+        bm = bmesh.new()
+        bm.from_mesh(ob.data)
+        bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.0005)
+        bm.to_mesh(ob.data)
+        bm.free()
+        sortie.append(ob)
+    return sortie
+
+
 def troncons_libres(pts, libre):
     """découpe une polyligne en morceaux continus là où libre[i] est vrai"""
     out, cur = [], []
@@ -503,20 +572,28 @@ def routes():
         pts = [tuple(p) for p in t["pts"]]
         ferme = bool(t.get("ferme"))
         w = t["w"]
-        h = 0.02 + 0.005 * (k % 3)
-        Z.plat.append(ruban(Z, "goudron", pts, -w / 2, w / 2, h, "asphalte", ferme))
+        # chaque tronçon a son niveau (1 cm d'écart) : aux carrefours, deux goudrons de même couleur se croisent
+        h = 0.035 + 0.01 * (k % 3)
         # lignes interrompues aux carrefours (près d'une autre route ou du circuit)
         autres = [(tuple(p), o["w"]) for o in tr if o["route"] != t["route"] for p in o["pts"]]
         autres += [(p, GEN["circuit"]["w"]) for p in circuit_pts]
         libre = [all((x - ox) ** 2 + (z - oz) ** 2 > (ow / 2 + w / 2 + 1.2) ** 2 for (ox, oz), ow in autres) for x, z in pts]
         norms = normales(pts, ferme)
-        for morceau in troncons_libres(pts, libre):
-            nm = normales(morceau, False)
-            for cote in (-1, 1):
-                d = cote * (w / 2 - 0.35)
-                Z.plat.append(ruban(Z, "bord", morceau, d - 0.08, d + 0.08, h + 0.004, "asphalteBord", norms=nm))
-            for tiret in pointilles(morceau, 2.0, 2.5):
-                Z.plat.append(ruban(Z, "tiret", tiret, -0.08, 0.08, h + 0.004, "asphalteBord"))
+        n = len(pts)
+        absc = [0.0]
+        for i in range(1, n):
+            absc.append(absc[-1] + math.dist(pts[i - 1], pts[i]))
+
+        def bord(i):
+            return "asphalteBord" if libre[i] and libre[(i + 1) % n] else "asphalte"
+
+        def tiret(i):
+            return "asphalteBord" if bord(i) == "asphalteBord" and (absc[i] % 4.5) < 2.0 else "asphalte"
+
+        e0, e1 = w / 2 - 0.45, w / 2 - 0.27
+        # le goudron, ses deux lignes de rive et ses tirets : sept bandes dans le même plan
+        Z.plat += bandes(Z, "goudron", pts, norms, [-w / 2, -e1, -e0, -0.09, 0.09, e0, e1, w / 2],
+                         ["asphalte", bord, "asphalte", tiret, "asphalte", bord, "asphalte"], h, ferme)
     return Z.build(140)
 
 
@@ -543,10 +620,8 @@ def circuit():
     Z = Zone("circuit", gx, gz)
 
     # goudron et lignes de bord
-    Z.plat.append(ruban(Z, "piste", pts, -w / 2, w / 2, 0.035, "asphalte", True, norms))
-    for cote in (-1, 1):
-        d = cote * (w / 2 - 0.3)
-        Z.plat.append(ruban(Z, "bord", pts, d - 0.12, d + 0.12, 0.04, "blanc", True, norms))
+    Z.plat += bandes(Z, "piste", pts, norms, [-w / 2, -(w / 2 - 0.18), -(w / 2 - 0.42), w / 2 - 0.42, w / 2 - 0.18, w / 2],
+                     ["asphalte", "blanc", "asphalte", "blanc", "asphalte"], 0.04, True)
 
     # vibreurs rouges et blancs dans les virages, des deux côtés
     virage = [abs(k) > 1 / 36 for k in C["courb"]]
@@ -591,14 +666,14 @@ def circuit():
             col = "noir" if (a + b) % 2 else "blanc"
             cx = x0 + tx * (b - 0.5) * 0.9 + nx * (a - 3.5) * w / 8
             cz = z0 + tz * (b - 0.5) * 0.9 + nz * (a - 3.5) * w / 8
-            Z.plat.append(rectangle_plat(Z, "damier", cx, cz, tx, tz, 0.9, w / 8, 0.045, col))
+            Z.plat.append(rectangle_plat(Z, "damier", cx, cz, tx, tz, 0.9, w / 8, 0.07, col))
     for k in range(4):
         recul = 5 + k * 4.5
         lat = (1 if k % 2 == 0 else -1) * w / 4
         cx, cz = x0 - tx * recul + nx * lat, z0 - tz * recul + nz * lat
-        Z.plat.append(rectangle_plat(Z, "grille", cx, cz, tx, tz, 0.22, 2.2, 0.045, "blanc"))
+        Z.plat.append(rectangle_plat(Z, "grille", cx, cz, tx, tz, 0.22, 2.2, 0.07, "blanc"))
         for s_ in (-1, 1):
-            Z.plat.append(rectangle_plat(Z, "grille", cx - tx * 0.6 + nx * s_ * 1.0, cz - tz * 0.6 + nz * s_ * 1.0, tx, tz, 1.2, 0.2, 0.045, "blanc"))
+            Z.plat.append(rectangle_plat(Z, "grille", cx - tx * 0.6 + nx * s_ * 1.0, cz - tz * 0.6 + nz * s_ * 1.0, tx, tz, 1.2, 0.2, 0.07, "blanc"))
 
     # portique de départ, feux vers les voitures qui arrivent
     rz = angle_blender(tx, tz)
@@ -612,13 +687,16 @@ def circuit():
     port += [box("poutre", (0.6, 2 * ecart + 0.6, 0.9), (0, 0, hp), "bleuNuit", bevel=0.05),
              box("bandeau", (0.08, 2 * ecart - 0.4, 0.6), (-0.33, 0, hp), "jaune", bevel=0.02),
              box("bandeauDos", (0.08, 2 * ecart - 0.4, 0.6), (0.33, 0, hp), "jaune", bevel=0.02),
-             texte("CIRCUIT", "CIRCUIT", 0.4, (-0.38, 0, hp - 0.16), rot=(math.pi / 2, 0, -math.pi / 2), col="bleuNuit", depth=0.03),
-             texte("CIRCUIT2", "CIRCUIT", 0.4, (0.38, 0, hp - 0.16), rot=(math.pi / 2, 0, math.pi / 2), col="bleuNuit", depth=0.03),
+             box("plaque", (0.1, 3.4, 0.62), (-0.35, 0, hp), "nuit", bevel=0.02),
+             box("plaqueDos", (0.1, 3.4, 0.62), (0.35, 0, hp), "nuit", bevel=0.02),
+             texte("CIRCUIT", "CIRCUIT", 0.46, (-0.42, 0, hp), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
+             texte("CIRCUIT2", "CIRCUIT", 0.46, (0.42, 0, hp), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
              box("panneauFeux", (0.2, 3.2, 0.7), (-0.2, 0, hp - 0.85), "noir", bevel=0.04)]
     for k in range(5):
         port.append(glow("feu", (0.12, 0.42, 0.42), (-0.32, (k - 2) * 0.62, hp - 0.85), "emissiveRedRadialGradient"))
     put(port, P, rz)
     Z.dur += port
+    Z.lum(P[0], P[1], "rouge", 8.0, 0.7)
     for s_ in (-1, 1):
         lx, ly = -math.sin(rz) * s_ * ecart, math.cos(rz) * s_ * ecart
         Z.solide((0.5, 0.5, hp), (P[0] + lx, P[1] + ly, hp / 2), rz)
@@ -660,7 +738,7 @@ def ponts():
         Z = Zone(f"pont{k}", mx, mz)
         rz = angle_blender(tx, tz)
         w = pt["w"]
-        parts = []
+        parts, lumieres, culees = [], [], []
         # tablier : poutres et planches en travers
         for s_ in (-1, 1):
             parts.append(box("longeron", (L_, 0.35, 0.4), (0, s_ * (w / 2 - 0.3), -0.18), "boisFonce"))
@@ -677,9 +755,17 @@ def ponts():
                 parts.append(box("poteau", (0.18, 0.18, 1.15), (x, y, 0.62), "boisFonce", bevel=0.02))
             parts.append(box("lisse", (L_, 0.12, 0.12), (0, y, 1.12), "bois", bevel=0.02))
             parts.append(box("lisseBasse", (L_, 0.08, 0.08), (0, y, 0.6), "bois"))
-            # lanternes aux quatre coins
+            # culées de pierre aux quatre coins, une lanterne sur chacune
             for ex in (-1, 1):
-                parts += lanterne(ex * (L_ / 2 - 0.2), y + s_ * 0.05, 1.15, 0.6)
+                cx_, cy_ = ex * (L_ / 2 + 0.2), s_ * (w / 2 + 0.2)
+                parts.append(box("culee", (1.6, 1.0, 1.5), (cx_, cy_, 0.2), "pierre", bevel=0.05))
+                parts.append(box("couronne", (1.8, 1.2, 0.14), (cx_, cy_, 1.0), "pierreFonce", bevel=0.03))
+                parts += lanterne(cx_, cy_, 1.07, 0.75)
+                lumieres.append((cx_, cy_))
+                culees.append((cx_, cy_))
+        # seuil de pierre en travers à chaque bout : le goudron vient mourir contre lui, sous les planches
+        for ex in (-1, 1):
+            parts.append(box("seuil", (0.6, w - 0.7, 0.16), (ex * (L_ / 2 + 0.2), 0, 0.0), "pierreFonce", bevel=0.02))
         # piles dans l'eau
         for ex in (-0.3, 0.3):
             for s_ in (-1, 1):
@@ -691,6 +777,10 @@ def ponts():
         for s_ in (-1, 1):
             ly = s_ * (w / 2 - 0.15)
             Z.solide((L_, 0.2, 1.3), (-math.sin(rz) * ly, math.cos(rz) * ly, 0.65), rz)
+        for cx_, cy_ in culees:
+            Z.solide((1.6, 1.0, 1.5), (*tourne(cx_, cy_, rz), 0.35), rz)
+        for cx_, cy_ in lumieres:
+            Z.lum(*tourne(cx_, cy_, rz), "chaud", 5.0, 0.9)
         zones.append(Z.build(L_ / 2 + 8))
     return zones
 
@@ -773,9 +863,10 @@ def bowling():
         Z.dur.append(box("pilier", (0.35, 0.35, hf), Z.loc(x + s_ * (w / 2 + 0.75), zq - 0.6, hf / 2), "bleuNuit", bevel=0.03))
         Z.solide((0.35, 0.35, hf), Z.loc(x + s_ * (w / 2 + 0.75), zq - 0.6, hf / 2))
     Z.dur.append(box("fronton", (w + 2.0, 0.5, 1.1), Z.loc(x, zq - 0.6, hf + 0.3), "bleuNuit", bevel=0.05))
-    Z.dur.append(box("liseré", (w + 1.7, 0.06, 0.82), Z.loc(x, zq - 0.87, hf + 0.3), "jaune", bevel=0.02))
+    Z.dur.append(box("liseré", (w + 1.7, 0.06, 0.82), Z.loc(x, zq - 0.87, hf + 0.3), "nuit", bevel=0.02))
     # le texte regarde vers le lanceur (vers −z du jeu, donc +y de Blender)
-    Z.dur.append(texte("BOWLING", "BOWLING", 0.42, Z.loc(x, zq - 0.92, hf + 0.13), rot=(math.pi / 2, 0, math.pi), col="bleuNuit", depth=0.03))
+    Z.dur.append(texte("BOWLING", "BOWLING", 0.5, Z.loc(x, zq - 0.93, hf + 0.3), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["rose"], depth=0.06))
+    Z.lum(*Z.loc(x, zq - 1.5)[:2], "violet", 7.0, 0.8)
     for k in range(6):
         Z.dur.append(glow("ampoule", (0.14, 0.14, 0.14), Z.loc(x + (k - 2.5) * 0.75, zq - 0.9, hf + 0.85), "emissivePurpleRadialGradient"))
     # retour de boules et deux boules de décor
@@ -810,71 +901,97 @@ def bowling():
 
 # ------------------------------------------------------------------ affiches : mon CV, cinq projets
 
-def tourne(x, y, rz):
-    """point local (Blender) tourné autour de z"""
-    return (math.cos(rz) * x - math.sin(rz) * y, math.sin(rz) * x + math.cos(rz) * y)
+def jardiniere(x, y, long_=0.9, rz=0.0):
+    """bac de bois garni de feuillage et de quelques fleurs, au pied d'un panneau"""
+    p = [box("bac", (long_, 0.34, 0.3), (0, 0, 0.15), "boisFonce", bevel=0.02),
+         box("terre", (long_ - 0.08, 0.26, 0.04), (0, 0, 0.3), "ecorce")]
+    n = max(2, int(long_ / 0.3))
+    for k in range(n):
+        u = (k + 0.5) / n - 0.5
+        p.append(sphere("touffe", 0.17 + 0.03 * (k % 2), (u * (long_ - 0.2), 0.02 * (-1) ** k, 0.4), "vert" if k % 2 else "vertFonce", subdiv=1, scale=(1, 0.9, 0.8)))
+        if k % 2 == 0:
+            p.append(sphere("fleur", 0.06, (u * (long_ - 0.2) + 0.08, -0.08, 0.55), ["rose", "jaune", "lavande"][k % 3], subdiv=1))
+    put(p, (x, y, 0), rz)
+    return p
 
 
 def affiche_cv():
-    """grand panneau publicitaire, deux faces, à côté de l'arche : on le voit dès l'arrivée"""
+    """panneau de mon CV, deux faces, à côté de l'arche : tourné vers la caméra, il se lit dès l'arrivée
+    et depuis son point d'interaction"""
     a = LAYOUT["affiches"]["cv"]
     Z = Zone("cv", a["x"], a["z"])
     rz = math.radians(a["angle"])
-    W, H, zc = 6.4, 6.4 / 1.5, 3.25
-    hp = zc + H / 2 + 0.55             # les poteaux dépassent un peu du toit
+    W, H, zc = 4.2, 4.2 / 1.5, 2.45
+    hp = zc + H / 2 + 0.45             # les poteaux dépassent un peu du toit
     dur, deco = [], []
+    # dalle de pierre et marche : le panneau a un vrai pied, plus de poteaux plantés dans l'herbe
+    dur.append(box("dalle", (W + 2.4, 2.2, 0.16), (0, -0.35, 0.05), "pierre", bevel=0.04))
+    dur.append(box("marche", (W + 1.2, 0.5, 0.1), (0, -1.6, 0.03), "pierreFonce", bevel=0.03))
     for sx in (-1, 1):
-        x = sx * (W / 2 + 0.5)
-        dur.append(box("mat", (0.36, 0.36, hp), (x, 0, hp / 2), "ardoise", bevel=0.04))
-        dur.append(box("socle", (0.8, 0.8, 0.4), (x, 0, 0.2), "pierre", bevel=0.05))
-        for zz in (zc - 1.4, zc + 1.4):
-            deco.append(box("bras", (0.5, 0.16, 0.16), (sx * (W / 2 + 0.22), 0, zz), "ardoise"))
+        x = sx * (W / 2 + 0.42)
+        dur.append(box("mat", (0.3, 0.3, hp), (x, 0, hp / 2), "ardoise", bevel=0.04))
+        dur.append(box("socle", (0.7, 0.7, 0.55), (x, 0, 0.3), "pierreFonce", bevel=0.05))
+        deco.append(box("coiffe", (0.42, 0.42, 0.1), (x, 0, hp + 0.05), "or", bevel=0.02))
+        for zz in (zc - 0.9, zc + 0.9):
+            deco.append(box("bras", (0.42, 0.14, 0.14), (sx * (W / 2 + 0.2), 0, zz), "ardoise"))
+        deco += jardiniere(sx * (W / 2 - 0.55), 0.55, 1.5)
     # cadre : fond nuit, filet or des deux côtés
-    deco.append(box("cadre", (W + 0.3, 0.24, H + 0.3), (0, 0, zc), "bleuNuit", bevel=0.03))
+    deco.append(box("cadre", (W + 0.28, 0.22, H + 0.28), (0, 0, zc), "bleuNuit", bevel=0.03))
     for sy in (-1, 1):
-        y = sy * 0.135
-        for zz in (zc - H / 2 - 0.08, zc + H / 2 + 0.08):
-            deco.append(box("filet", (W + 0.3, 0.05, 0.1), (0, y, zz), "or"))
-        for xx in (-W / 2 - 0.08, W / 2 + 0.08):
-            deco.append(box("filet", (0.1, 0.05, H + 0.3), (xx, y, zc), "or"))
-    # toit et rampe de projecteurs (côté face) : la nuit, l'affiche reste éclairée
-    deco.append(box("toit", (W + 1.5, 1.0, 0.14), (0, 0, zc + H / 2 + 0.42), "ardoise", bevel=0.03))
-    for xx in (-W / 3, 0, W / 3):
-        deco.append(cyl("tige", 0.035, 0.9, (xx, -0.75, zc + H / 2 + 0.42), "noir", axis="Y", verts=6))
-        deco.append(box("projecteur", (0.42, 0.26, 0.2), (xx, -1.15, zc + H / 2 + 0.36), "noir", bevel=0.03))
-        deco.append(glow("feu", (0.34, 0.06, 0.14), (xx, -1.15, zc + H / 2 + 0.24), "emissiveWhiteRadialGradient"))
-    images = [image_plane("imageAffiche__cv", W, H, (0, -0.125, zc)),
-              image_plane("imageDos__cv", W, H, (0, 0.125, zc), rot=(0, 0, math.pi))]
+        y = sy * 0.125
+        for zz in (zc - H / 2 - 0.07, zc + H / 2 + 0.07):
+            deco.append(box("filet", (W + 0.28, 0.05, 0.08), (0, y, zz), "or"))
+        for xx in (-W / 2 - 0.07, W / 2 + 0.07):
+            deco.append(box("filet", (0.08, 0.05, H + 0.28), (xx, y, zc), "or"))
+    # auvent et deux projecteurs (côté face) : la nuit, l'affiche reste éclairée
+    deco.append(box("toit", (W + 1.3, 0.9, 0.12), (0, 0, zc + H / 2 + 0.36), "ardoise", bevel=0.03))
+    for xx in (-W / 4, W / 4):
+        deco.append(cyl("tige", 0.03, 0.8, (xx, -0.7, zc + H / 2 + 0.36), "noir", axis="Y", verts=6))
+        deco.append(box("projecteur", (0.36, 0.24, 0.18), (xx, -1.05, zc + H / 2 + 0.3), "noir", bevel=0.03))
+        deco.append(glow("feu", (0.28, 0.06, 0.12), (xx, -1.05, zc + H / 2 + 0.2), "emissiveWhiteRadialGradient"))
+    images = [image_plane("imageAffiche__cv", W, H, (0, -0.115, zc)),
+              image_plane("imageDos__cv", W, H, (0, 0.115, zc), rot=(0, 0, math.pi))]
     put(dur + deco + images, (0, 0, 0), rz)
     Z.dur += dur
     Z.deco += deco
     Z.images += images
     for sx in (-1, 1):
-        Z.solide((0.45, 0.45, hp), (*tourne(sx * (W / 2 + 0.5), 0, rz), hp / 2), rz)
+        Z.solide((0.6, 0.6, hp), (*tourne(sx * (W / 2 + 0.42), 0, rz), hp / 2), rz)
     Z.solide((W + 0.3, 0.3, H + 0.3), (*tourne(0, 0, rz), zc), rz)
-    Z.points.append(("Cv", (*tourne(0, -3.2, rz), 0.4)))
-    return Z.build(16, 9)
+    Z.solide((W + 2.4, 2.2, 0.16), (*tourne(0, -0.35, rz), 0.05), rz)
+    Z.lum(*tourne(0, -1.6, rz), "blanc", 5.5, 0.9)
+    Z.points.append(("Cv", (*tourne(0, -3.0, rz), 0.4)))
+    return Z.build(12, 7)
 
 
 def affiche_projet(p):
-    """petite affiche sur deux piquets, au bord d'une route : discrète, on tombe dessus en roulant"""
+    """kiosque d'affichage au bord d'une route : socle de pierre, deux montants de bois, un petit toit
+    de tuiles bleues et une lampe ; l'affiche se lit des deux côtés"""
     Z = Zone(f"projet-{p['id']}", p["x"], p["z"])
     rz = math.radians(p["angle"])
-    W, H, zc = 1.8, 1.2, 2.3
+    W, H, zc = 1.8, 1.2, 2.0
     dur, deco = [], []
+    dur.append(box("socle", (2.9, 1.0, 0.2), (0, 0, 0.07), "pierre", bevel=0.04))
     for sx in (-1, 1):
-        dur.append(cyl("piquet", 0.06, 2.95, (sx * 0.78, 0, 1.475), "noir", verts=8))
+        dur.append(box("montant", (0.15, 0.15, 2.85), (sx * 1.06, 0, 1.52), "boisFonce", bevel=0.02))
+        deco.append(box("sabot", (0.26, 0.26, 0.16), (sx * 1.06, 0, 0.25), "ardoise", bevel=0.02))
+        deco.append(box("jambe", (0.09, 0.09, 0.7), (sx * 0.86, 0, 2.86), "boisFonce", rot=(0, sx * 0.75, 0)))
+    deco.append(box("traverse", (2.3, 0.12, 0.12), (0, 0, 2.9), "boisFonce"))
     deco.append(box("cadre", (W + 0.16, 0.1, H + 0.16), (0, 0, zc), "bleuNuit", bevel=0.02))
-    deco.append(box("chapeau", (W + 0.4, 0.36, 0.07), (0, 0, zc + H / 2 + 0.16), "ardoise", bevel=0.02))
     for sy in (-1, 1):
-        deco.append(box("filet", (W + 0.16, 0.03, 0.05), (0, sy * 0.055, zc - H / 2 - 0.05), "or"))
+        for zz in (zc - H / 2 - 0.05, zc + H / 2 + 0.05):
+            deco.append(box("filet", (W + 0.16, 0.03, 0.05), (0, sy * 0.055, zz), "or"))
+        deco.append(glow("lampe", (0.5, 0.08, 0.07), (0, sy * 0.2, 2.8), "emissiveOrangeRadialGradient"))
+    deco.append(gable("toit", 0.75, 2.7, 0.34, (0, 0, 2.98), "tuileBleue", overhang=0.08, rot=(0, 0, math.pi / 2)))
+    deco += jardiniere(-0.55, 0.0, 0.8) + jardiniere(0.55, 0.0, 0.8)
     images = [image_plane(f"imageAffiche__{Z.nom}", W, H, (0, -0.055, zc)),
               image_plane(f"imageDos__{Z.nom}", W, H, (0, 0.055, zc), rot=(0, 0, math.pi))]
     put(dur + deco + images, (0, 0, 0), rz)
     Z.dur += dur
     Z.deco += deco
     Z.images += images
-    Z.solide((1.75, 0.25, 2.95), (*tourne(0, 0, rz), 1.475), rz)
+    Z.solide((2.5, 0.4, 2.95), (*tourne(0, 0, rz), 1.475), rz)
+    Z.lum(0, 0, "chaud", 4.5, 0.9)
     Z.points.append(("Projet", (*tourne(0, -1.7, rz), 0.4)))
     return Z.build(7, 4)
 
@@ -924,6 +1041,7 @@ def peche():
         deco.append(box("bandeBouee", (0.1, 0.2, 0.2), tuple(v + d for v, d in zip(Z.loc(bx, by_ - 0.12, 0.55), (math.cos(a) * 0.32, 0, math.sin(a) * 0.32))), "blanc"))
     lx, lz = xp - 0.2, zc - lp / 2 + 0.2
     deco += lanterne(*Z.loc(lx, lz)[:2], 0.72, 0.7)
+    Z.lum(*Z.loc(lx, lz)[:2], "chaud", 5.0, 0.9)
     for sx_ in (-0.5, 0.5):
         deco.append(box("pied", (0.1, 0.36, 0.42), Z.loc(xp - 0.75 + sx_ * 0.9, zc + 0.9, dessus + 0.21), "boisFonce"))
     deco.append(box("assise", (1.4, 0.42, 0.07), Z.loc(xp - 0.75, zc + 0.9, dessus + 0.45), "bois", bevel=0.02))
@@ -957,6 +1075,403 @@ def peche():
     Z.points.append(("Peche", Z.loc(x1 + 1.0, zc, dessus + 0.4)))
     return Z.build(14, 8)
 
+# ------------------------------------------------------------------ observatoire et bivouac (boucle du circuit)
+
+def fanions(a, b, h, n=9, fleche_=0.35):
+    """guirlande de fanions tendue entre deux poteaux : (x, y) de chaque pied, hauteur d'accroche"""
+    p = []
+    cols = ["rouge", "jaune", "turquoise", "blanc", "orange", "lavande"]
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    rz = math.atan2(dy, dx)
+    for pied in (a, b):
+        p.append(cyl("mat", 0.045, h + 0.15, (pied[0], pied[1], (h + 0.15) / 2), "boisFonce", verts=6))
+    L = math.hypot(dx, dy)
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n
+        tm = (t0 + t1) / 2
+        z0, z1 = h - fleche_ * 4 * t0 * (1 - t0), h - fleche_ * 4 * t1 * (1 - t1)
+        zm = (z0 + z1) / 2
+        p.append(box("fil", (L / n * 1.03, 0.015, 0.015), (a[0] + dx * tm, a[1] + dy * tm, zm), "noir", rot=(0, -math.atan2(z1 - z0, L / n), rz)))
+        # un prisme triangulaire, pointe en bas
+        p.append(gable("fanion", 0.3, 0.02, 0.34, (a[0] + dx * tm, a[1] + dy * tm, zm), cols[k % len(cols)], rot=(0, math.pi, rz)))
+    return p
+
+
+def guirlande(a, b, h, n=9, fleche_=0.4, mat="emissiveOrangeRadialGradient"):
+    """fil d'ampoules entre deux points (x, y) à la hauteur h"""
+    p = []
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(dx, dy)
+    rz = math.atan2(dy, dx)
+    for k in range(n):
+        t0, t1 = k / n, (k + 1) / n
+        tm = (t0 + t1) / 2
+        z0, z1 = h - fleche_ * 4 * t0 * (1 - t0), h - fleche_ * 4 * t1 * (1 - t1)
+        zm = (z0 + z1) / 2
+        p.append(box("fil", (L / n * 1.03, 0.015, 0.015), (a[0] + dx * tm, a[1] + dy * tm, zm), "noir", rot=(0, -math.atan2(z1 - z0, L / n), rz)))
+        p.append(sphere("ampoule", 0.07, (a[0] + dx * tm, a[1] + dy * tm, zm - 0.08), mat=mat, subdiv=1))
+    return p
+
+
+CONSTELLATIONS = [
+    # (étoiles en coordonnées de la carte, de -1 à 1 ; traits entre étoiles)
+    ([(-0.80, 0.30), (-0.62, 0.42), (-0.45, 0.38), (-0.30, 0.26), (-0.28, 0.06), (-0.06, 0.02), (-0.04, 0.24)],
+     [(0, 1), (1, 2), (2, 3), (3, 4), (4, 5), (5, 6), (6, 3)]),                                    # la casserole
+    ([(0.22, 0.62), (0.36, 0.40), (0.50, 0.56), (0.64, 0.36), (0.78, 0.54)], [(0, 1), (1, 2), (2, 3), (3, 4)]),   # le W
+    ([(0.10, -0.20), (0.44, -0.16), (0.20, -0.44), (0.28, -0.47), (0.36, -0.50), (0.14, -0.78), (0.50, -0.74)],
+     [(0, 2), (1, 4), (2, 3), (3, 4), (2, 5), (4, 6), (0, 1), (5, 6)]),                           # le chasseur
+    ([(-0.62, -0.30), (-0.44, -0.48), (-0.56, -0.66), (-0.30, -0.70)], [(0, 1), (1, 2), (1, 3)]),
+]
+
+
+def observatoire():
+    """belvédère des étoiles : un ponton octogonal sur la lagune que le circuit entoure, avec sa lunette, la
+    carte du ciel incrustée dans le plancher, ses guirlandes et des lanternes qui flottent sur l'eau. C'était
+    le coin mort de l'île ; c'est maintenant l'endroit fait pour sa nuit."""
+    O = LAYOUT["observatoire"]
+    Z = Zone("observatoire", O["x"], O["z"])
+    h = 0.22                      # dessus du plancher
+    R0 = 4.0                      # rayon du ponton (aux sommets)
+    dur, deco = [], []
+    som = [(math.cos(math.radians(22.5 + 45 * k)) * R0, math.sin(math.radians(22.5 + 45 * k)) * R0) for k in range(8)]
+
+    # ---- plancher : couronnes de planches dont les teintes alternent, autour de la carte du ciel
+    rc = 2.45                     # rayon de la carte
+    rayons = [rc, 3.0, 3.55, R0]
+    for i in range(len(rayons) - 1):
+        for k in range(8):
+            a0, a1 = math.radians(22.5 + 45 * k), math.radians(22.5 + 45 * (k + 1))
+            f0, f1 = rayons[i] / R0, rayons[i + 1] / R0
+            # la couronne intérieure épouse le cercle de la carte, les autres suivent l'octogone
+            def pt(a, f, rond):
+                if rond:
+                    return (math.cos(a) * rc, math.sin(a) * rc, h)
+                return (math.cos(a) * R0 * f, math.sin(a) * R0 * f, h)
+            if i == 0:
+                n = 4
+                for j in range(n):
+                    b0, b1 = a0 + (a1 - a0) * j / n, a0 + (a1 - a0) * (j + 1) / n
+                    # bord extérieur : sur la corde de l'octogone
+                    def corde(b):
+                        t_ = (b - a0) / (a1 - a0)
+                        x = math.cos(a0) * R0 * f1 * (1 - t_) + math.cos(a1) * R0 * f1 * t_
+                        y = math.sin(a0) * R0 * f1 * (1 - t_) + math.sin(a1) * R0 * f1 * t_
+                        return (x, y, h)
+                    dur.append(_maillage("planches", [pt(b0, 0, True), pt(b1, 0, True), corde(b1), corde(b0)], [(0, 1, 2, 3)],
+                                         "plancheClaire" if (k + i) % 2 else "planche"))
+            else:
+                dur.append(_maillage("planches", [pt(a0, f0, False), pt(a1, f0, False), pt(a1, f1, False), pt(a0, f1, False)], [(0, 1, 2, 3)],
+                                     "plancheClaire" if (k + i) % 2 else "planche"))
+    dur.append(cyl("rive", R0, 0.2, (0, 0, h - 0.1), "boisFonce", verts=8, rot=(0, 0, math.radians(22.5)), caps=False))
+    for x, y in som:
+        deco.append(cyl("pieu", 0.13, 2.2, (x * 0.93, y * 0.93, h - 1.2), "boisFonce", verts=8))
+    deco.append(cyl("pieuCentre", 0.16, 2.2, (0, 0, h - 1.25), "boisFonce", verts=8))
+
+    # ---- carte du ciel : disque bleu nuit cerclé d'or, étoiles et traits lumineux en léger relief
+    dur.append(cyl("carte", rc + 0.02, 0.12, (0, 0, h - 0.04), "nuit", verts=40))
+    deco += anneau("cercle", rc - 0.1, rc, 0.05, h + 0.02, "or", n=40)
+    for k in range(4):
+        a = k * math.pi / 2
+        deco.append(box("cardinal", (0.1, 0.34, 0.05), (math.cos(a) * (rc - 0.32), math.sin(a) * (rc - 0.32), h + 0.02), "or", rot=(0, 0, a + math.pi / 2)))
+    ech = rc - 0.5
+    for i, (etoiles_, traits) in enumerate(CONSTELLATIONS):
+        for j, (u, v) in enumerate(etoiles_):
+            r = 0.085 if (i + j) % 3 == 0 else 0.06
+            deco.append(cyl("etoile", r, 0.05, (u * ech, v * ech, h + 0.045), mat=LUMINEUX["blanc"], verts=6))
+        for a, b in traits:
+            (ax, ay), (bx, by) = etoiles_[a], etoiles_[b]
+            L = math.hypot(bx - ax, by - ay) * ech
+            deco.append(box("trait", (max(0.05, L - 0.2), 0.03, 0.04), ((ax + bx) / 2 * ech, (ay + by) / 2 * ech, h + 0.035),
+                            mat=LUMINEUX["cyan"], rot=(0, 0, math.atan2(by - ay, bx - ax))))
+    for k in range(14):
+        a, r = R.uniform(0, math.tau), R.uniform(0.3, rc - 0.55)
+        deco.append(cyl("poussiere", 0.028, 0.04, (math.cos(a) * r, math.sin(a) * r, h + 0.04), mat=LUMINEUX["blanc"], verts=5))
+
+    # ---- garde-corps sur sept côtés (le côté nord reste ouvert : la passerelle arrive par là)
+    for k in range(8):
+        (x0, y0), (x1, y1) = som[k], som[(k + 1) % 8]
+        ouvert = k == 1            # entre les sommets à 67,5° et 112,5° : plein nord
+        for x, y in ((x0, y0),):
+            haut = 3.1 if k % 2 == 0 else 1.0
+            dur.append(box("poteau", (0.14, 0.14, haut), (x * 0.97, y * 0.97, h + haut / 2), "boisFonce"))
+            if k % 2 == 0:
+                deco.append(sphere("pomme", 0.1, (x * 0.97, y * 0.97, h + haut + 0.06), "or", subdiv=1))
+        if ouvert:
+            continue
+        mx, my = (x0 + x1) / 2 * 0.97, (y0 + y1) / 2 * 0.97
+        L = math.hypot(x1 - x0, y1 - y0) * 0.97
+        rz = math.atan2(y1 - y0, x1 - x0)
+        dur.append(box("lisse", (L, 0.1, 0.08), (mx, my, h + 0.92), "bois", rot=(0, 0, rz)))
+        dur.append(box("lisse", (L, 0.06, 0.06), (mx, my, h + 0.5), "bois", rot=(0, 0, rz)))
+        Z.solide((L, 0.16, 1.0), (mx, my, h + 0.5), rz)
+    # guirlandes d'ampoules entre les quatre grands poteaux
+    grands = [som[k] for k in (0, 2, 4, 6)]
+    for k in range(4):
+        (x0, y0), (x1, y1) = grands[k], grands[(k + 1) % 4]
+        deco += guirlande((x0 * 0.97, y0 * 0.97), (x1 * 0.97, y1 * 0.97), h + 3.0, n=9, fleche_=0.5)
+        Z.lum(x0 * 0.9, y0 * 0.9, "chaud", 4.2, 0.6)
+
+    # ---- la lunette : trépied de bois, monture de laiton, tube bleu nuit pointé vers le ciel de l'est
+    lx, ly = -1.5, -2.2
+    lun = []
+    for k in range(3):
+        a = k * math.tau / 3 + 0.5
+        lun.append(cyl("pied", 0.035, 1.45, (math.cos(a) * 0.34, math.sin(a) * 0.34, 0.66), "bois", verts=6,
+                       rot=(math.sin(a) * 0.5, -math.cos(a) * 0.5, 0)))
+        lun.append(sphere("sabot", 0.06, (math.cos(a) * 0.68, math.sin(a) * 0.68, 0.04), "or", subdiv=1))
+    lun += [cyl("moyeu", 0.11, 0.16, (0, 0, 1.32), "or", verts=10),
+            box("fourche", (0.12, 0.3, 0.3), (0, 0, 1.52), "or", bevel=0.02)]
+    incl = math.radians(38)
+    ux, uz = math.cos(incl), math.sin(incl)
+    centre = (0.12, 0, 1.72)
+    def sur_tube(t_, dz=0.0):
+        return (centre[0] + ux * t_ - uz * dz, 0, centre[2] + uz * t_ + ux * dz)
+    rot_tube = (0, math.pi / 2 - incl, 0)
+    lun += [cyl("tube", 0.13, 1.5, sur_tube(0.1), "bleuNuit", verts=12, rot=rot_tube),
+            cyl("bague", 0.15, 0.1, sur_tube(0.82), "or", verts=12, rot=rot_tube),
+            cyl("bague", 0.15, 0.08, sur_tube(-0.3), "or", verts=12, rot=rot_tube),
+            cyl("pareBuee", 0.165, 0.22, sur_tube(0.95), "nuit", verts=12, rot=rot_tube),
+            cyl("lentille", 0.12, 0.02, sur_tube(1.06), mat=LUMINEUX["cyan"], verts=12, rot=rot_tube),
+            cyl("oculaire", 0.06, 0.3, sur_tube(-0.78), "or", verts=8, rot=rot_tube),
+            cyl("chercheur", 0.04, 0.5, sur_tube(0.2, 0.2), "or", verts=8, rot=rot_tube)]
+    put(lun, (lx, ly, h), math.radians(20))
+    deco += lun
+    Z.solide((0.9, 0.9, 1.9), (lx, ly, h + 0.95))
+
+    # ---- deux transats tournés vers le large, une table basse, un atlas et deux tasses
+    def transat(col):
+        t_ = [box("cadre", (0.62, 1.5, 0.06), (0, 0.05, 0.3), "bois", rot=(0.42, 0, 0)),
+              box("toile", (0.54, 1.3, 0.03), (0, 0.05, 0.345), col, rot=(0.42, 0, 0)),
+              box("pied", (0.62, 0.06, 0.62), (0, 0.45, 0.31), "bois", rot=(-0.5, 0, 0)),
+              box("traverse", (0.66, 0.06, 0.06), (0, -0.62, 0.05), "bois")]
+        for k in range(3):
+            t_.append(box("rayure", (0.1, 1.3, 0.034), (-0.18 + k * 0.18, 0.05, 0.347), "blanc", rot=(0.42, 0, 0)))
+        return t_
+    for (x, y, rz, col) in ((1.25, -2.3, 0.35, "rouge"), (2.55, -1.3, 0.75, "turquoise")):
+        t_ = transat(col)
+        put(t_, (x, y, h), rz)
+        deco += t_
+        Z.solide((0.7, 1.5, 0.7), (x, y, h + 0.35), rz)
+    tx, ty = 2.2, -2.5
+    deco += [cyl("tablette", 0.3, 0.05, (tx, ty, h + 0.4), "boisClair", verts=12),
+             cyl("piedTable", 0.04, 0.4, (tx, ty, h + 0.2), "boisFonce", verts=6),
+             box("atlas", (0.26, 0.2, 0.04), (tx - 0.05, ty, h + 0.445), "bleuNuit", rot=(0, 0, 0.4)),
+             box("atlasEtoile", (0.08, 0.08, 0.045), (tx - 0.05, ty, h + 0.447), "or", rot=(0, 0, 0.4 + math.pi / 4)),
+             cyl("tasse", 0.045, 0.09, (tx + 0.14, ty + 0.1, h + 0.47), "creme", verts=8)]
+
+    # ---- passerelle vers la rive nord, entre deux lanternes
+    y0, y1 = math.cos(math.radians(22.5)) * R0 - 0.05, O["rive"]
+    Lp, wp = y1 - y0, 2.6
+    n = int(Lp / 0.5)
+    for i in range(n):
+        y = y0 + (i + 0.5) * Lp / n
+        dur.append(box("planche", (wp, Lp / n - 0.05, 0.08), (0, y, h - 0.04), "planche" if i % 2 else "plancheClaire"))
+    for sx in (-1, 1):
+        deco.append(box("longeron", (0.2, Lp, 0.26), (sx * (wp / 2 - 0.15), (y0 + y1) / 2, h - 0.2), "boisFonce"))
+        for k in range(int(Lp / 2.0) + 1):
+            deco.append(cyl("pieu", 0.11, 1.9, (sx * (wp / 2 - 0.1), y0 + 0.5 + k * 2.0, h - 1.05), "boisFonce", verts=8))
+        # main courante de corde entre petits poteaux
+        for k in range(3):
+            y = y0 + 0.3 + k * (Lp - 0.6) / 2
+            dur.append(box("potelet", (0.1, 0.1, 0.9), (sx * (wp / 2 - 0.06), y, h + 0.45), "boisFonce"))
+        dur.append(box("corde", (0.05, Lp - 0.6, 0.05), (sx * (wp / 2 - 0.06), (y0 + y1) / 2, h + 0.82), "sable"))
+        Z.solide((0.12, Lp - 0.4, 0.95), (sx * (wp / 2 - 0.06), (y0 + y1) / 2, h + 0.47))
+    Z.solide((wp, Lp + 0.3, 0.3), (0, (y0 + y1) / 2, h - 0.15))
+    # seuil : une planche inclinée, on monte sans marche
+    dur.append(box("seuil", (wp, 1.0, 0.07), (0, y1 + 0.45, h - 0.13), "plancheClaire", rot=(-0.2, 0, 0)))
+    Z.cols.append(((wp, 1.0, 0.07), (0, y1 + 0.45, h - 0.13), (-0.2, 0, 0)))
+    # parvis de pierre sur la rive et ses deux lanternes
+    yp = y1 + 2.4
+    dur.append(cyl("parvis", 2.7, 0.6, (0, yp, -0.25), "pierre", verts=14, bevel=0.04))
+    dur.append(cyl("parvisCoeur", 1.5, 0.6, (0, yp, -0.235), "pierreFonce", verts=14))
+    for sx in (-1, 1):
+        deco += lanterne(sx * 1.75, y1 + 0.9, 0.05, 2.3)
+        Z.tubes.append((0.2, 2.6, (sx * 1.75, y1 + 0.9, 1.3)))
+        Z.lum(sx * 1.75, y1 + 0.9, "chaud", 5.0, 0.9)
+
+    # ---- écriteau tourné vers la caméra, à gauche de l'entrée
+    ecr = [cyl("poteau", 0.06, 1.9, (sx * 1.2, 0, 0.95), "boisFonce", verts=6) for sx in (-1, 1)]
+    ecr += [box("planche", (3.0, 0.1, 0.62), (0, 0, 1.55), "nuit", bevel=0.03),
+            box("lisere", (3.1, 0.06, 0.72), (0, 0.03, 1.55), "or")]
+    ecr += texte2("enseigne", "OBSERVATOIRE", "OBSERVATORY", 0.32, (0, -0.07, 1.55), mat=LUMINEUX["blanc"], depth=0.05)
+    ecr.append(sphere("astre", 0.16, (-1.2, 0, 2.02), mat=LUMINEUX["or"], subdiv=1))
+    ecr.append(sphere("astre", 0.1, (1.2, 0, 1.98), mat=LUMINEUX["cyan"], subdiv=1))
+    ex, ey = -3.9, yp + 0.3
+    put(ecr, (ex, ey, 0), VERS_CAMERA)
+    deco += ecr
+    c_, s_ = math.cos(VERS_CAMERA), math.sin(VERS_CAMERA)
+    for sx in (-1, 1):
+        Z.tubes.append((0.14, 1.9, (ex + c_ * sx * 1.2, ey + s_ * sx * 1.2, 0.95)))
+
+    # ---- lanternes flottantes sur la lagune
+    for (x, y) in O["flottantes"]:
+        z = -0.3
+        rz = R.uniform(0, math.tau)
+        fl = [box("radeau", (0.52, 0.52, 0.07), (0, 0, 0.0), "boisClair", bevel=0.01),
+              glow("lueur", (0.3, 0.3, 0.34), (0, 0, 0.22), "emissiveOrangeRadialGradient"),
+              box("toit", (0.36, 0.36, 0.035), (0, 0, 0.41), "papier")]
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                fl.append(box("arete", (0.03, 0.03, 0.36), (sx * 0.155, sy * 0.155, 0.22), "boisFonce"))
+        put(fl, (x, y, z), rz)
+        deco += fl
+        Z.lum(x, y, "chaud", 3.4, 0.75)
+
+    Z.lum(0, 0, "cyan", 7.0, 0.7)
+    Z.dur += dur
+    Z.deco += deco
+    # le plancher : quatre pavés croisés couvrent l'octogone
+    for k in range(4):
+        Z.solide((2 * R0 * math.cos(math.radians(22.5)), 2 * R0 * math.sin(math.radians(22.5)), 0.3), (0, 0, h - 0.15), k * math.pi / 4)
+    return Z.build(22, 9)
+
+
+def bivouac():
+    """le bivouac, dans le pré que le circuit entoure : une tente, un feu de camp entre deux troncs, une
+    bouilloire sur son trépied, le tas de bois et une guirlande de fanions. Un point chaud dans la nuit bleue."""
+    V = LAYOUT["bivouac"]
+    Z = Zone("bivouac", V["x"], V["z"])
+    dur, deco = [], []
+
+    # ---- le feu : cercle de pierres, braises, bûches en faisceau, flammes
+    for k in range(9):
+        a = k * math.tau / 9
+        dur.append(sphere("pierre", 0.19 + 0.03 * (k % 3), (math.cos(a) * 0.62, math.sin(a) * 0.62, 0.1), ["roche", "rocheClaire", "rocheFoncee"][k % 3],
+                          subdiv=1, scale=(1.15, 0.9, 0.75), smooth=False))
+    deco.append(cyl("braises", 0.5, 0.1, (0, 0, 0.03), "nuit", verts=10))
+    deco.append(cyl("rougeoiement", 0.34, 0.06, (0, 0, 0.07), mat="emissiveRedRadialGradient", verts=8))
+    for k in range(4):
+        a = k * math.tau / 4 + 0.4
+        deco.append(cyl("buche", 0.07, 0.75, (math.cos(a) * 0.2, math.sin(a) * 0.2, 0.3), "ecorce", verts=7,
+                        rot=(math.sin(a) * 0.62, -math.cos(a) * 0.62, 0)))
+    for (r, hh, dx, dy, mat) in ((0.27, 0.8, 0, 0, "emissiveOrangeRadialGradient"), (0.16, 0.56, 0.1, 0.06, LUMINEUX["or"]),
+                                 (0.13, 0.48, -0.1, -0.05, "emissiveOrangeRadialGradient"), (0.08, 0.36, 0.0, -0.1, LUMINEUX["blanc"])):
+        deco.append(cyl("flamme", r, hh, (dx, dy, 0.16 + hh / 2), mat=mat, verts=7, r2=0.0))
+    Z.tubes.append((0.75, 0.5, (0, 0, 0.25)))
+    Z.lum(0, 0, "chaud", 8.5, 1.15)
+
+    # ---- trépied et bouilloire au-dessus des flammes
+    for k in range(3):
+        a = k * math.tau / 3 + 1.0
+        deco.append(cyl("perche", 0.03, 2.1, (math.cos(a) * 0.5, math.sin(a) * 0.5, 0.95), "boisFonce", verts=6,
+                        rot=(math.sin(a) * 0.5, -math.cos(a) * 0.5, 0)))
+    deco += [box("chaine", (0.025, 0.025, 0.55), (0, 0, 1.5), "noir"),
+             sphere("bouilloire", 0.19, (0, 0, 1.12), "ardoise", subdiv=2, scale=(1, 1, 0.82)),
+             cyl("bec", 0.035, 0.2, (0.2, 0, 1.17), "ardoise", verts=6, rot=(0, 1.0, 0)),
+             torus("anse", 0.13, 0.018, (0, 0, 1.26), "noir", rot=(math.pi / 2, 0, 0), major=12, minor=5)]
+
+    # ---- deux troncs pour s'asseoir, côté opposé à la caméra : le feu reste dégagé
+    for (a_deg, col) in ((152, "ecorce"), (298, "ecorce")):
+        a = math.radians(a_deg)
+        x, y = math.cos(a) * 1.95, math.sin(a) * 1.95
+        rz = a + math.pi / 2
+        tr = [cyl("tronc", 0.27, 1.9, (0, 0, 0.27), col, axis="X", verts=10),
+              cyl("coupe", 0.24, 1.92, (0, 0, 0.27), "boisClair", axis="X", verts=10)]
+        put(tr, (x, y, 0), rz)
+        dur += tr
+        Z.solide((1.9, 0.5, 0.5), (x, y, 0.27), rz)
+    # souche et tasse, glacière, sac à dos
+    sx_, sy_ = math.cos(math.radians(25)) * 2.0, math.sin(math.radians(25)) * 2.0
+    dur.append(cyl("souche", 0.27, 0.42, (sx_, sy_, 0.21), "ecorce", verts=10))
+    deco += [cyl("soucheCoupe", 0.25, 0.02, (sx_, sy_, 0.425), "boisClair", verts=10),
+             cyl("tasse", 0.055, 0.1, (sx_ + 0.05, sy_ - 0.04, 0.48), "rouge", verts=8)]
+    Z.tubes.append((0.3, 0.45, (sx_, sy_, 0.22)))
+    a = math.radians(152)
+    bx_, by_ = math.cos(a) * 2.45 - 0.5, math.sin(a) * 2.45 + 0.75
+    sac_ = [box("sac", (0.42, 0.26, 0.52), (0, 0, 0.26), "sac", bevel=0.06, seg=3),
+            box("poche", (0.3, 0.1, 0.22), (0, -0.16, 0.2), "boisFonce", bevel=0.03),
+            box("rabat", (0.44, 0.28, 0.1), (0, 0, 0.5), "vertFonce", bevel=0.03),
+            cyl("tapisRoule", 0.09, 0.5, (0, 0, 0.64), "bleu", axis="X", verts=10)]
+    put(sac_, (bx_, by_, 0), a + 0.4)
+    deco += sac_
+    Z.mobiles.append(("glaciere", [box("caisse", (0.62, 0.4, 0.36), (0, 0, 0.18), "bleu", bevel=0.03),
+                                   box("couvercle", (0.64, 0.42, 0.08), (0, 0, 0.4), "blanc", bevel=0.02),
+                                   box("poignee", (0.3, 0.04, 0.04), (0, -0.22, 0.34), "blanc")],
+                      (math.cos(math.radians(298)) * 2.2 + 1.25, math.sin(math.radians(298)) * 2.2 - 0.1, 0.02),
+                      [("cuboid", (0.64, 0.42, 0.44), (0, 0, 0.22))], 0.4))
+
+    # ---- la tente : toile crème, faîtière de bois, porte ouverte sur une lueur chaude
+    tw, tl, th = 2.7, 3.1, 1.95
+    tente = [gable("toile", tw, tl, th, (0, 0, 0), "creme"),
+             box("faitiere", (0.07, tl + 0.5, 0.07), (0, 0, th + 0.01), "boisFonce"),
+             box("tapisSol", (tw + 0.3, tl + 0.2, 0.04), (0, 0, 0.02), "bleuNuit")]
+    for sy in (-1, 1):
+        tente.append(cyl("mat", 0.045, th + 0.25, (0, sy * (tl / 2 + 0.2), (th + 0.25) / 2), "boisFonce", verts=6))
+        for sx in (-1, 1):
+            # haubans et piquets
+            tente.append(box("hauban", (0.02, 0.02, 2.3), (sx * 0.9, sy * (tl / 2 + 0.2), 1.02), "sable", rot=(0, sx * 0.9, 0)))
+            tente.append(cyl("piquet", 0.035, 0.3, (sx * 1.85, sy * (tl / 2 + 0.2), 0.1), "boisFonce", verts=5))
+    # l'ouverture : un triangle sombre, la lueur d'une lampe, deux pans de toile relevés
+    hp = 1.35
+    bm_pts = [(-0.62, -tl / 2 - 0.012, 0.04), (0.62, -tl / 2 - 0.012, 0.04), (0, -tl / 2 - 0.012, hp)]
+    porte = _maillage("ouverture", bm_pts, [(0, 1, 2)], "nuit")
+    tente.append(porte)
+    tente.append(glow("lueur", (0.5, 0.03, 0.5), (0, -tl / 2 - 0.03, 0.42), "emissiveOrangeRadialGradient"))
+    for sx in (-1, 1):
+        tente.append(box("pan", (0.05, 0.36, 1.25), (sx * 0.5, -tl / 2 - 0.16, 0.62), "sable", rot=(0, sx * -0.44, sx * 0.5)))
+    tente.append(box("bandeau", (tw * 0.5, 0.03, 0.14), (0, -tl / 2 - 0.02, hp + 0.22), "rouge"))
+    tx, ty, trz = -3.3, -3.1, math.pi - 0.82
+    put(tente, (tx, ty, 0), trz)
+    dur += tente
+    Z.solide((tw * 0.8, tl, th * 0.75), (tx, ty, th * 0.37), trz)
+    Z.lum(tx + math.sin(trz) * 2.0, ty - math.cos(trz) * 2.0, "or", 3.4, 0.7)
+
+    # ---- tas de bois sous un petit toit, et sa hache plantée dans un billot
+    bx, by = -5.0, 1.4
+    bois_ = []
+    for row in range(3):
+        for k in range(4 - row):
+            bois_.append(cyl("rondin", 0.13, 1.0, ((k - (3 - row) / 2) * 0.27, 0, 0.14 + row * 0.23), "ecorce", axis="Y", verts=8))
+            bois_.append(cyl("coupe", 0.11, 1.02, ((k - (3 - row) / 2) * 0.27, 0, 0.14 + row * 0.23), "boisClair", axis="Y", verts=8))
+    bois_ += [cyl("billot", 0.26, 0.4, (1.15, 0.1, 0.2), "ecorce", verts=10),
+              cyl("billotCoupe", 0.24, 0.02, (1.15, 0.1, 0.405), "boisClair", verts=10),
+              box("manche", (0.04, 0.04, 0.7), (1.2, 0.1, 0.72), "bois", rot=(0, 0.5, 0)),
+              box("fer", (0.2, 0.03, 0.14), (1.1, 0.1, 0.46), "metal", rot=(0, 0.5, 0))]
+    put(bois_, (bx, by, 0), 0.5)
+    dur += bois_
+    Z.solide((1.2, 1.0, 0.75), (bx, by, 0.37), 0.5)
+
+    # ---- lanterne sur sa perche et guirlande de fanions derrière le camp
+    px_, py_ = 3.1, -2.4
+    deco += lanterne(px_, py_, 0.0, 2.1)
+    Z.tubes.append((0.18, 2.4, (px_, py_, 1.2)))
+    Z.lum(px_, py_, "chaud", 4.6, 0.85)
+    fa, fb = (0.2, -4.6), (px_ + 0.9, -0.9)
+    deco += fanions(fa, fb, 2.5, n=11)
+    for q in (fa, fb):
+        Z.tubes.append((0.12, 2.6, (q[0], q[1], 1.3)))
+
+    Z.dur += dur
+    Z.deco += deco
+    return Z.build(16, 8)
+
+
+def fleche(nom, txt, col, z, sens=1, larg=2.3):
+    """planche de direction pointue d'un côté, écrite des deux côtés (lettres lumineuses)"""
+    p = [box(nom, (larg, 0.09, 0.5), (0, 0, z), col, bevel=0.02),
+         box("pointe", (0.355, 0.09, 0.355), (sens * larg / 2, 0, z), col, rot=(0, math.pi / 4, 0))]
+    for sy, rot in ((-1, (math.pi / 2, 0, 0)), (1, (math.pi / 2, 0, math.pi))):
+        p.append(texte(nom + "T", txt, 0.3, (0, sy * 0.06, z), rot=rot, mat=LUMINEUX["blanc"], depth=0.04))
+    return p
+
+
+def panneaux_routiers():
+    """poteaux indicateurs aux carrefours : le bowling et le circuit sont signalés depuis la route"""
+    zones = []
+    for k, pn in enumerate(LAYOUT.get("panneaux", [])):
+        Z = Zone(f"panneau{k}", pn["x"], pn["z"])
+        parts = [cyl("poteau", 0.08, 3.3, (0, 0, 1.65), "ardoise", verts=8),
+                 box("pied", (0.5, 0.5, 0.22), (0, 0, 0.11), "pierre", bevel=0.04),
+                 sphere("pomme", 0.13, (0, 0, 3.36), "or", subdiv=1)]
+        for i, (txt, col, sens) in enumerate(pn["fleches"]):
+            parts += fleche("fleche", txt, col, 2.85 - i * 0.62, sens)
+        put(parts, (0, 0, 0), VERS_CAMERA)
+        Z.dur += parts
+        Z.tubes.append((0.25, 3.3, (0, 0, 1.65)))
+        zones.append(Z.build(6))
+    return zones
+
+
 def put_image(nom, w, h, loc, rz):
     o = image_plane(nom, w, h, (0, 0, 0))
     put([o], loc, rz)
@@ -965,8 +1480,10 @@ def put_image(nom, w, h, loc, rz):
 
 def main():
     reset()
-    roots = [fontaine(), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche()]
+    roots = [fontaine(), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
+             *panneaux_routiers(), observatoire(), bivouac()]
     export(os.path.join(ROOT, "static", "yani", "decor.glb"), roots)
+    ecrire_lumieres("decor")
 
 
 main()

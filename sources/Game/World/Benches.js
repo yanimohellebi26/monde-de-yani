@@ -37,7 +37,12 @@ export class Benches
                     friction: 0.7,
                     mass: 0.1,
                     sleeping: true,
-                    colliders: descriptions[1].colliders,
+                    // Yani : le banc est posé à l'échelle de sa référence, ses collisions aussi
+                    colliders: descriptions[1].colliders.map((collider) => (
+                        [ 'cuboid', 'cylinder', 'ball' ].includes(collider.shape)
+                            ? { ...collider, position: collider.position.clone().multiplyScalar(reference.scale.x), parameters: collider.parameters.map((value) => value * reference.scale.x) }
+                            : collider
+                    )),
                     waterGravityMultiplier: - 1,
                     contactThreshold: 10,
                     onCollision: (force, position) =>

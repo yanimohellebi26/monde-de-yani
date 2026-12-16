@@ -98,13 +98,23 @@ for zz in range(int(bo["z0"]) - 2, int(bo["z1"]) + 3, 3):
     taken.append((bo["x"] + 0.8, zz, 4.2))
 # affiches (mon CV, cinq projets) et ponton de pêche : rien devant, rien dessus
 _a = L["affiches"]
-taken.append((_a["cv"]["x"], _a["cv"]["z"], 6.5))
+taken.append((_a["cv"]["x"], _a["cv"]["z"], 5.0))
+for _pn in L.get("panneaux", []):
+    taken.append((_pn["x"], _pn["z"], 2.2))
 _n = math.radians(_a["cv"]["angle"])
 taken.append((_a["cv"]["x"] + math.sin(_n) * 4, _a["cv"]["z"] + math.cos(_n) * 4, 4))
 for _p in _a["projets"]:
     taken.append((_p["x"], _p["z"], 2.5))
     _n = math.radians(_p["angle"])
     taken.append((_p["x"] + math.sin(_n) * 2.2, _p["z"] + math.cos(_n) * 2.2, 2))
+# belvédère des étoiles (parvis sur la rive) et bivouac : rien n'y pousse
+_ob = L["observatoire"]
+taken.append((_ob["x"], _ob["z"] - _ob["rive"] - 2.4, 4.6))
+taken.append((_ob["x"] - 3.9, _ob["z"] - _ob["rive"] - 2.7, 2.6))
+_bi = L["bivouac"]
+taken.append((_bi["x"], _bi["z"], 4.2))
+taken.append((_bi["x"] - 3.6, _bi["z"] + 2.6, 3.4))
+taken.append((_bi["x"] + 3.2, _bi["z"] + 2.2, 2.6))
 _pe = L["peche"]
 for _f in (0, 0.33, 0.66, 1):
     taken.append((_pe["x0"] + (_pe["x1"] - _pe["x0"]) * _f, _pe["z"], 3))
@@ -182,10 +192,13 @@ for b in BATIMENTS:
         taken.append((x, z, 1))
 
 # ---------- bancs : autour de la fontaine et au bord des lagunes, tournés vers l'eau ----------
+# à l'échelle du personnage : assise au quart de sa taille, dossier à mi-hauteur (ils lui arrivaient au menton)
+BANC = 0.68
+BANC_Y = round(0.697 * BANC, 3)
 for i in range(4):
     a = math.radians(i * 90 + 45)
     x, z = P_["x"] + math.sin(a) * (P_["r"] - 2.6), P_["z"] - math.cos(a) * (P_["r"] - 2.6)
-    out["benches"].append([round(x, 2), 0.76, round(z, 2), round(face(x, z, P_["x"], P_["z"]), 3), 1.09])
+    out["benches"].append([round(x, 2), BANC_Y, round(z, 2), round(face(x, z, P_["x"], P_["z"]), 3), BANC])
     taken.append((x, z, 1.6))
 for lag in ile.lagunes():
     cx = sum(p[0] for p in lag) / len(lag)
@@ -197,7 +210,7 @@ for lag in ile.lagunes():
         l = math.hypot(dx, dz) or 1
         bx, bz = lx + dx / l * 5.2, lz + dz / l * 5.2
         if poses < 2 and loin_eau(bx, bz, 3.5) and free(bx, bz, 2.5) and hors_route(bx, bz) and not near_building(bx, bz, 2):
-            out["benches"].append([round(bx, 2), 0.76, round(bz, 2), round(face(bx, bz, cx, cz), 3), 1.09])
+            out["benches"].append([round(bx, 2), BANC_Y, round(bz, 2), round(face(bx, bz, cx, cz), 3), BANC])
             taken.append((bx, bz, 1.6))
             poses += 1
 
@@ -260,6 +273,27 @@ scatter("oak", 60, 3.6, need=0.55, margin=4, tries=40000)
 scatter("bushes", 210, 1.4, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000)
 scatter("flowers", 190, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
+# l'intérieur de la boucle du circuit était un grand pré nu : un bois clair au sud de la lagune, des bosquets
+# au nord et autour du bivouac (les arbres restent loin de la piste : on doit voir la voiture en course)
+_cp = np.array(CIRCUIT["pts"])[:, :2]
+
+
+def dans_boucle(x, z, recul=7.5):
+    dedans = False
+    n_ = len(_cp)
+    for i_ in range(n_):
+        (ax, az), (bx, bz) = _cp[i_], _cp[(i_ + 1) % n_]
+        if (az > z) != (bz > z) and x < ax + (bx - ax) * (z - az) / (bz - az):
+            dedans = not dedans
+    return dedans and float(np.min(np.hypot(_cp[:, 0] - x, _cp[:, 1] - z))) > recul
+
+
+scatter("birch", 9, 2.8, need=0.3, margin=3, tries=30000, eau=2.5, where=lambda x, z: dans_boucle(x, z, 8.5))
+scatter("cherry", 4, 3.0, need=0.3, margin=3, tries=20000, eau=3.0, where=lambda x, z: dans_boucle(x, z, 8.5) and z > -34)
+scatter("oak", 5, 3.4, need=0.3, margin=3, tries=20000, where=lambda x, z: dans_boucle(x, z, 9.5))
+scatter("bushes", 26, 1.4, need=0.3, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=20000, where=lambda x, z: dans_boucle(x, z, 6.0))
+scatter("flowers", 30, 0.8, need=0.4, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False, tries=20000, where=lambda x, z: dans_boucle(x, z, 5.5))
+
 # ---------- points de réapparition (le premier est celui du départ) ----------
 # le véhicule avance selon +x : pour regarder vers l'angle a (0 = nord), rotation = pi/2 - a
 def heading(a_deg):
@@ -281,6 +315,8 @@ out["respawns"].append(["circuit", round(gx, 2), 0.5, round(gz, 2), heading(math
 # à l'entrée du ponton de pêche, tourné vers l'étang
 _pe = L["peche"]
 out["respawns"].append(["peche", round(_pe["x0"] + 3.5, 2), 0.5, round(_pe["z"] - 2.5, 2), heading(270)])
+# à côté du départ de la piste de bowling, tourné vers les quilles (demandé par la carte : épingle « Bowling »)
+out["respawns"].append(["bowling", round(bo["x"] + 4.2, 2), 0.5, round(bo["z0"] + 0.5, 2), heading(180)])
 
 # ---------- trajet de la tornade : un tour de l'île à 60 m du centre ----------
 for i in range(16):
