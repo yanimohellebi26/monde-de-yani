@@ -44,6 +44,9 @@ const REGLAGES = {
 const ECHELLE = 1.2 // la figurine Blender fait 1,38 m ; un peu plus grande à l'écran
 const TMP = new THREE.Vector3()
 const TMP2 = new THREE.Vector3()
+// textes relus à chaque image : un seul objet chacun
+const TXT_DESCENDRE = { fr: 'Descendre', en: 'Get out' }
+const TXT_MONTER = { fr: 'Monter', en: 'Get in' }
 const ENTREE = new THREE.Vector3()
 const NUL = new THREE.Vector3()
 
@@ -460,6 +463,10 @@ export class Pieton
             this.hisseTotal += dt
             if(!pousse)
                 this.hisse = 0
+            // tant que les pieds ne dépassent pas la margelle, on continue de monter : là où le sol
+            // du terrain fait une pente au bord du bassin, on n'est plus « bloqué » et on retombait
+            else if(this.position.y < niveauEau + 0.45 && this.hisseTotal < 1)
+                this.hisse = Math.max(this.hisse, dt * 2)
         }
         else if(this.auSol || !this.nage)
             this.hisseTotal = 0
@@ -846,8 +853,8 @@ export class Pieton
                 const libre = this.game.player.state === Player.STATE_DEFAULT && this.game.inputs.filters.has('wandering')
                 // dans une salle, la voiture est dehors, derrière le mur : pas de « Monter »
                 const dedans = !!this.game.salle?.batiment
-                const texte = !this.actif && voiture.xzSpeed < 3 ? t({ fr: 'Descendre', en: 'Get out' })
-                    : this.actif && !dedans && this.position.distanceTo(voiture.position) < 3.4 ? t({ fr: 'Monter', en: 'Get in' })
+                const texte = !this.actif && voiture.xzSpeed < 3 ? t(TXT_DESCENDRE)
+                    : this.actif && !dedans && this.position.distanceTo(voiture.position) < 3.4 ? t(TXT_MONTER)
                     : null
                 if(libre && texte)
                 {
