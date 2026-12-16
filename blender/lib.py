@@ -437,11 +437,24 @@ def image_plane(name, w, h, loc, rot=(0, 0, 0), mat="image"):
     return place(ob, loc, rot)
 
 
+def police():
+    """la police grasse de l'interface (static/fonts) : des lettres épaisses, nettes de loin et de nuit"""
+    chemin = os.path.join(ROOT, "static", "fonts", "Pally-Bold.ttf")
+    for f in bpy.data.fonts:
+        if os.path.basename(f.filepath) == "Pally-Bold.ttf":
+            return f
+    return bpy.data.fonts.load(chemin)
+
+
 def texte(name, body, size, loc, rot=(math.pi / 2, 0, 0), col=None, mat=None, depth=0.08, align="CENTER"):
     """texte 3D (police intégrée de Blender) converti en maillage ; par défaut il regarde -y"""
     cu = bpy.data.curves.new(name, "FONT")
     cu.body = body
     cu.size = size
+    cu.font = police()
+    # courbes peu subdivisées : une lettre ronde tient en quelques segments à l'échelle du jeu, et les textes
+    # pesaient à eux seuls des dizaines de milliers de triangles
+    cu.resolution_u = 4 if size >= 0.45 else 3
     cu.extrude = depth / 2
     cu.align_x = align
     cu.align_y = "CENTER"
@@ -494,3 +507,29 @@ def ceinture(name, w, d, h, loc, col=None, ep=0.45, bevel=0.0):
 
 def tris(ob):
     return sum(len(p.vertices) - 2 for p in ob.data.polygons)
+
+
+# ------------------------------------------------------------------ lumières et caméra
+
+# la caméra par défaut regarde depuis le nord-est (View.js : theta = 0,82 π). Une pièce posée avec
+# cette rotation autour de z montre sa face avant (-y) à la caméra.
+VERS_CAMERA = math.pi * 0.82
+
+# matériaux lumineux unis (sources/yani/Materiaux.js) : enseignes et textes lisibles de nuit
+LUMINEUX = {"blanc": "emissiveEnseigneBlanc", "or": "emissiveEnseigneOr", "rose": "emissiveEnseigneRose",
+            "cyan": "emissiveEnseigneCyan", "rouge": "emissiveEnseigneRouge", "vert": "emissiveEnseigneVert",
+            "ecran": "emissiveEcran", "eau": "eauPiscine"}
+
+LUMIERES = []
+
+
+def lumiere(x, z, couleur="chaud", rayon=5.0, force=1.0, salle=None):
+    """source de lumière peinte dans la carte des halos (scripts/lumieres.py) ; x, z en coordonnées du jeu.
+    salle = identifiant du bâtiment si la source est à l'intérieur (carte des salles)"""
+    LUMIERES.append({"x": round(x, 2), "z": round(z, 2), "c": couleur, "r": rayon, "f": force, "salle": salle})
+
+
+def ecrire_lumieres(nom):
+    import json
+    json.dump(LUMIERES, open(os.path.join(ROOT, "blender", f"lumieres-{nom}.json"), "w"), separators=(",", ":"))
+    print(f"lumieres-{nom}.json : {len(LUMIERES)} sources")

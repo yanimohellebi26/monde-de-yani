@@ -113,6 +113,28 @@ G = G * (1 - ile.smooth(chemins, 0.25, 0.6))
 G = G * (1 - ile.smooth(slabs, 0.2, 0.5))
 G = G * (1 - track.astype(float))
 G = G * (1 - piste_bowling.astype(float))
+# clairières : l'herbe ne pousse pas à travers les dalles basses du décor (panneau du CV, kiosques des projets,
+# poteaux indicateurs, parvis du belvédère) ni sur la terre battue du bivouac
+clair = np.zeros_like(G)
+_a = L["affiches"]
+_n = math.radians(_a["cv"]["angle"])
+for _f in (-1.6, 0, 1.6):
+    # le panneau est large : trois disques le long de sa face, plus le dégagement devant
+    clair = np.maximum(clair, np.hypot(X - (_a["cv"]["x"] + math.cos(_n) * _f), Z - (_a["cv"]["z"] - math.sin(_n) * _f)) < 2.3)
+clair = np.maximum(clair, np.hypot(X - (_a["cv"]["x"] + math.sin(_n) * 2.6), Z - (_a["cv"]["z"] + math.cos(_n) * 2.6)) < 2.0)
+for _p in _a["projets"]:
+    _n = math.radians(_p["angle"])
+    clair = np.maximum(clair, np.hypot(X - _p["x"], Z - _p["z"]) < 2.0)
+    clair = np.maximum(clair, np.hypot(X - (_p["x"] + math.sin(_n) * 1.5), Z - (_p["z"] + math.cos(_n) * 1.5)) < 1.4)
+for _pn in L.get("panneaux", []):
+    clair = np.maximum(clair, np.hypot(X - _pn["x"], Z - _pn["z"]) < 0.9)
+_ob = L["observatoire"]
+clair = np.maximum(clair, np.hypot(X - _ob["x"], Z - (_ob["z"] - _ob["rive"] - 2.4)) < 3.3)
+clair = np.maximum(clair, (np.abs(X - _ob["x"]) < 1.9) & (Z > _ob["z"] - _ob["rive"] - 2.4) & (Z < _ob["z"] - _ob["rive"] + 1.0))
+_bi = L["bivouac"]
+clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
+clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)
+G = G * (1 - clair.astype(float))
 G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
@@ -228,6 +250,48 @@ for r in ROUTES:
             courant.append((round(x, 3), round(z, 3)))
     if len(courant) > 1:
         troncons.append({"route": r["id"], "w": r["w"], "pts": courant, "ferme": r["ferme"] and len(troncons) == 0})
+
+
+
+def raccorder(pts):
+    """les deux bouts d'un tronçon : s'ils touchent un pont, on ramène les derniers mètres sur l'axe du
+    tablier et on finit pile sous son bord, dans sa direction (sinon le goudron arrive de travers et
+    s'arrête avant les planches)"""
+    for bout in (0, 1):
+        seq = pts[::-1] if bout == 0 else pts
+        ex, ez = seq[-1]
+        proche = None
+        for pt in C["ponts"]:
+            for k, autre in (("a", "b"), ("b", "a")):
+                d = math.hypot(ex - pt[k][0], ez - pt[k][1])
+                if d < 4 and (proche is None or d < proche[0]):
+                    proche = (d, pt[k], pt[autre])
+        if proche is None:
+            continue
+        (px, pz), (ox, oz) = proche[1], proche[2]
+        l = math.hypot(ox - px, oz - pz)
+        ux, uz = (ox - px) / l, (oz - pz) / l          # axe du pont, vers son milieu
+        # seuls les quatorze derniers mètres bougent (la route peut repasser près du pont plus loin)
+        reste, i0 = 0.0, len(seq) - 1
+        while i0 > 0 and reste < 14:
+            reste += math.dist(seq[i0], seq[i0 - 1])
+            i0 -= 1
+        neuf = [tuple(q) for q in seq[:i0]]
+        for x, z in seq[i0:]:
+            t_ = (x - px) * ux + (z - pz) * uz          # négatif avant le pont
+            if t_ > -0.5:
+                continue
+            n_ = -(x - px) * uz + (z - pz) * ux         # écart latéral à l'axe
+            k = float(smooth(1 + t_ / 10.0, 0, 1))      # 0 à dix mètres du pont, 1 au bord
+            neuf.append((round(x + uz * n_ * k, 3), round(z - ux * n_ * k, 3)))
+        neuf.append((round(px, 3), round(pz, 3)))
+        neuf.append((round(px + ux * 0.45, 3), round(pz + uz * 0.45, 3)))   # glissé sous les premières planches
+        pts = neuf[::-1] if bout == 0 else neuf
+    return pts
+
+
+for t_r in troncons:
+    t_r["pts"] = raccorder(t_r["pts"])
 
 # rochers : au bord de l'eau (mer et lagunes), loin des routes, des ponts et des bâtiments
 rnd = np.random.default_rng(31)
