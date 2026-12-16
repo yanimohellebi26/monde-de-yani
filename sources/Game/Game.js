@@ -57,6 +57,7 @@ import { PreRenderer } from './PreRenderer.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
+import { t } from '../yani/langue.js'
 
 export class Game
 {
@@ -73,7 +74,41 @@ export class Game
 
         Game.instance = this
 
-        this.init()
+        // Yani : une erreur au démarrage (fichier introuvable après plusieurs essais, réseau coupé)
+        // ne laisse plus la barre de chargement figée sans rien dire
+        this.init().catch((erreur) => this.erreurChargement(erreur))
+    }
+
+    erreurChargement(erreur)
+    {
+        console.error('Démarrage > le jeu n\'a pas pu se charger', erreur)
+        if(document.querySelector('.yani-erreur'))
+            return
+
+        const boite = document.createElement('div')
+        boite.className = 'yani-erreur'
+        boite.setAttribute('role', 'alert')
+        boite.style.cssText = 'position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(8, 14, 32, 0.86); color: #f4f1e8; font: 500 17px/1.5 Nunito, system-ui, sans-serif; text-align: center;'
+        const carte = document.createElement('div')
+        carte.style.cssText = 'max-width: 420px; display: grid; gap: 14px; justify-items: center;'
+        const titre = document.createElement('strong')
+        titre.style.cssText = 'font-size: 21px;'
+        titre.textContent = t({ fr: 'Le jeu n\'a pas pu se charger', en: 'The game could not load' })
+        const texte = document.createElement('p')
+        texte.style.margin = '0'
+        texte.textContent = t({ fr: 'Un fichier n\'est pas arrivé, sans doute à cause du réseau. Vérifie ta connexion, puis recharge la page.', en: 'A file did not come through, probably because of the network. Check your connection, then reload the page.' })
+        const detail = document.createElement('small')
+        detail.style.cssText = 'opacity: 0.6; word-break: break-all;'
+        detail.textContent = erreur?.fichier ?? erreur?.message ?? ''
+        const bouton = document.createElement('button')
+        bouton.type = 'button'
+        bouton.textContent = t({ fr: 'Recharger', en: 'Reload' })
+        bouton.style.cssText = 'padding: 10px 22px; border: 0; border-radius: 999px; background: #f2c14e; color: #0d1730; font: inherit; font-weight: 700; cursor: pointer;'
+        bouton.addEventListener('click', () => location.reload())
+        carte.append(titre, texte, detail, bouton)
+        boite.append(carte)
+        document.body.append(boite)
+        bouton.focus()
     }
 
     async init()
@@ -155,7 +190,7 @@ export class Game
                 [ 'lanternsModel',                         `lanterns/lanterns${compressedModelSuffix}.glb${cb}`,                                 'gltf' ],
                 [ 'terrainTexture',                        `terrain/terrain.${compressedTextureExtension}${cb}`,                                 compressedTextureFormat, (resource) => { resource.flipY = false; } ],
                 [ 'terrainModel',                          `terrain/terrain${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
-                [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}`,                                     compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
+                [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}${cb}`,                                   compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
                 [ 'oakTreesVisualModel',                   `oakTrees/oakTreesVisual${compressedModelSuffix}.glb${cb}`,                           'gltf' ],

@@ -86,11 +86,44 @@ export class ResourcesLoader
                 this.cache.set(_file[1], _resource)
             }
 
-            // Error
-            const error = (_file) =>
+            // Error : un fichier qui échoue est redemandé (coupure réseau, erreur passagère du serveur)
+            // avant d'abandonner, et l'erreur dit quel fichier et pourquoi
+            const ESSAIS = 3
+            const DELAIS = [ 600, 2000 ]
+            let echoue = false
+            const error = (_file, _erreur, _essai) =>
             {
-                console.log(`Resources > Couldn't load file ${_file[1]}`)
-                reject(_file[1])
+                if(echoue)
+                    return
+
+                if(_essai < ESSAIS)
+                {
+                    console.warn(`Chargement > ${_file[1]} : essai ${_essai} sur ${ESSAIS} raté, nouvel essai`, _erreur)
+                    setTimeout(() => charger(_file, _essai + 1), DELAIS[_essai - 1] ?? 2000)
+                    return
+                }
+
+                echoue = true
+                const cause = _erreur?.message ?? _erreur?.target?.status ?? _erreur?.type ?? String(_erreur)
+                const erreur = new Error(`Chargement > ${_file[1]} impossible à charger après ${ESSAIS} essais (${cause})`)
+                erreur.fichier = _file[1]
+                erreur.cause = _erreur
+                console.error(erreur.message, _erreur)
+                reject(erreur)
+            }
+
+            const charger = (_file, _essai = 1) =>
+            {
+                const loader = this.getLoader(_file[2])
+                loader.load(
+                    _file[1],
+                    resource => {
+                        save(_file, resource)
+                        progress()
+                    },
+                    undefined,
+                    (_erreur) => error(_file, _erreur, _essai)
+                )
             }
 
             // Each file
@@ -108,16 +141,7 @@ export class ResourcesLoader
                 // Not in cache
                 else
                 {
-                    const loader = this.getLoader(_file[2])
-                    loader.load(
-                        _file[1],
-                        resource => {
-                            save(_file, resource)
-                            progress()
-                        },
-                        undefined,
-                        error
-                    )
+                    charger(_file)
                 }
             }
         })
