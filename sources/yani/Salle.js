@@ -215,6 +215,7 @@ export class Salle
         this.bandeau.classList.add('visible')
         document.documentElement.classList.add('yani-dans-salle')
         this.batiment = batiment
+        game.sons?.entrerSalle(batiment.id)
     }
 
     desactiver()
@@ -246,5 +247,6 @@ export class Salle
         this.bandeau.classList.remove('visible')
         document.documentElement.classList.remove('yani-dans-salle')
         this.batiment = null
+        game.sons?.sortirSalle()
     }
 }

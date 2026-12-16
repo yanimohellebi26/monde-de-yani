@@ -1,8 +1,18 @@
-import { Howl, Howler } from 'howler'
 import { Game } from './Game.js'
 import gsap from 'gsap'
 import { Events } from './Events.js'
 import { t } from '../yani/langue.js'
+import { Sons } from '../yani/Sons.js'
+
+function lire(cle)
+{
+    try { return localStorage.getItem(cle) } catch(e) { return null }
+}
+
+function ecrire(cle, valeur)
+{
+    try { localStorage.setItem(cle, valeur) } catch(e) {}
+}
 
 const groupeMuet = { items: [], play: () => {}, playRandomNext: () => {} }
 
@@ -24,14 +34,21 @@ export class Audio
         // groupes de sons muets : groups.get('click').play() et les autres appels du moteur restent valides
         this.groups = new GroupesMuets()
         this.events = new Events()
+        // Yani : le graphe Web Audio, les bruitages synthétisés et les extraits du disquaire
+        this.sons = new Sons()
 
         this.setMute()
+        this.setVisibility()
     }
 
     init()
     {
+        if(this.initiated)
+            return
         this.initiated = true
 
+        // premier geste du visiteur : le navigateur autorise le son
+        this.sons.demarrer()
         this.setPlaylist()
     }
 
@@ -83,22 +100,10 @@ export class Audio
         this.playlist.current = null
         this.playlist.switching = false
 
+        // Yani : versions allégées et normalisées des morceaux (scripts/musiques.sh), lues en flux
+        // par un élément <audio> au lieu d'être décodées en entier en mémoire (environ 60 Mo par morceau)
         for(const song of this.playlist.songs)
-        {
-            song.loaded = false
-            song.sound = new Howl({
-                src: [ song.path ],
-                pool: 0,
-                autoplay: false,
-                loop: false,
-                preload: false,
-                volume: 0.2,
-                onend: () =>
-                {
-                    this.playlist.next()
-                }
-            })
-        }
+            song.src = `musique/${song.path.split('/').pop().toLowerCase()}`
 
         this.playlist.next = () =>
         {
@@ -107,16 +112,11 @@ export class Audio
 
             this.playlist.switching = true
 
-            // Disc change sound
-            this.game.audio.groups.get('discChange').play()
-
             // Old one
-            if(this.playlist.current)
-            {
-                this.playlist.current.sound.stop()
-            }
-            
-            gsap.delayedCall(3, () =>
+            this.sons.arreterMusique()
+
+            // une courte respiration entre deux morceaux (les silences de fin sont déjà coupés)
+            gsap.delayedCall(1.5, () =>
             {
                 this.playlist.index++
 
@@ -125,13 +125,7 @@ export class Audio
 
                 // New one
                 this.playlist.current = this.playlist.songs[this.playlist.index]
-
-                if(!this.playlist.current.loaded)
-                {
-                    this.playlist.current.sound.load()
-                }
-
-                this.playlist.current.sound.play()
+                this.sons.lireMusique(this.playlist.current.src, this.playlist.next)
 
                 // Notification
                 const html = /* html */`
@@ -156,13 +150,7 @@ export class Audio
         this.playlist.play = () =>
         {
             this.playlist.current = this.playlist.songs[this.playlist.index]
-
-            if(!this.playlist.current.loaded)
-            {
-                this.playlist.current.sound.load()
-            }
-
-            this.playlist.current.sound.play()
+            this.sons.lireMusique(this.playlist.current.src, this.playlist.next)
         }
 
         if(import.meta.env.VITE_MUSIC === '1')
@@ -190,9 +178,9 @@ export class Audio
             if(this.mute.active)
                 return
             
-            Howler.mute(true)
+            this.sons.couper(true)
             this.mute.active = true
-            localStorage.setItem('soundToggle', '1')
+            ecrire('soundToggle', '1')
             document.documentElement.classList.add('is-audio-muted')
             this.events.trigger('muteChange', [ true ])
         }
@@ -202,21 +190,21 @@ export class Audio
             if(!this.mute.active)
                 return
             
-            Howler.mute(false)
+            this.sons.couper(false)
             this.mute.active = false
-            localStorage.setItem('soundToggle', '0')
+            ecrire('soundToggle', '0')
             document.documentElement.classList.remove('is-audio-muted')
             this.events.trigger('muteChange', [ false ])
         }
 
         // From local storage
-        const soundToggleLocal = localStorage.getItem('soundToggle')
-        if(soundToggleLocal !== null && soundToggleLocal === '1')
+        if(lire('soundToggle') === '1')
             this.mute.activate()
 
         // Inputs keyboard
         this.game.inputs.addActions([
-            { name: 'mute', categories: [ 'intro', 'modal', 'menu', 'racing', 'cinematic', 'wandering' ], keys: [ 'Keyboard.l' ] },
+            // Yani : L comme l, pour que Verr. Maj et Maj ne la cassent pas ; active aussi dans les panneaux et l'aide
+            { name: 'mute', categories: [ 'intro', 'modal', 'menu', 'racing', 'cinematic', 'wandering', 'panneau', 'aide' ], keys: [ 'Keyboard.l', 'Keyboard.L' ] },
         ])
         this.game.inputs.events.on('mute', (action) =>
         {
@@ -224,25 +212,16 @@ export class Audio
                 this.mute.toggle()
         })
 
-        // Tab focus / blur
-        window.addEventListener('blur', () =>
-        {
-            Howler.mute(true)
+    }
 
-            if(this.playlist?.current)
-                this.playlist.current.sound.pause()
-        })
+    /** Yani : onglet caché (visibilitychange) ou fenêtre quittée (blur) : tout le son se tait et les lecteurs se mettent en pause */
+    setVisibility()
+    {
+        let flou = false
+        const maj = () => this.sons.cacher(flou || document.hidden)
 
-        window.addEventListener('focus', () =>
-        {
-            if(!this.mute.active)
-            {
-                Howler.mute(false)
-
-                if(this.playlist?.current)
-                    this.playlist.current.sound.play()
-            }
-        })
-
+        window.addEventListener('blur', () => { flou = true; maj() })
+        window.addEventListener('focus', () => { flou = false; maj() })
+        document.addEventListener('visibilitychange', maj)
     }
 }

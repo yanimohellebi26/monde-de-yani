@@ -274,6 +274,7 @@ export class Panneau
             this.el.addEventListener(type, (e) =>
             {
                 e.stopPropagation()
+                if(e.key?.toLowerCase() === 'l' && !e.repeat && !e.target.matches('input, textarea')) this.game.audio.mute.toggle()
                 if(type === 'keydown' && e.key === 'Escape')
                 {
                     e.preventDefault()
@@ -512,14 +513,7 @@ export class Panneau
     jouer(a)
     {
         this.enLecture = a
-        this.audio?.pause()
-        this.audio = null
-        if(a.extrait)
-        {
-            this.audio = new Audio(a.extrait)
-            this.audio.volume = 0.6
-            this.audio.play().catch(() => {})
-        }
+        this.game.sons.extrait(a.extrait)
         this.album(a)
     }
 
@@ -529,7 +523,7 @@ export class Panneau
             h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${mot(a.groupe)}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
             h('div', { class: 'discret' }, a.extrait ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })),
             h('div', { class: 'liens' },
-                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.audio?.pause(); this.enLecture = null } }, t({ fr: 'Arrêter', en: 'Stop' })) : '',
+                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.game.sons.arreterExtrait(); this.enLecture = null } }, t({ fr: 'Arrêter', en: 'Stop' })) : '',
                 ...(a.liens ?? []).map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label)),
                 h('button', { class: 'bouton discret', onclick: () => this.bac() }, t({ fr: 'Retour au bac', en: 'Back to the crate' })),
             ),

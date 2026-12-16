@@ -21,6 +21,20 @@ export class Options
         const element = this.element.querySelector('.js-audio-toggle')
 
         element.addEventListener('click', this.game.audio.mute.toggle)
+
+        // Yani : volume général, à côté du bouton (gardé dans le navigateur)
+        const sons = this.game.sons
+        const curseur = document.createElement('input')
+        curseur.type = 'range'
+        curseur.min = '0'
+        curseur.max = '100'
+        curseur.step = '5'
+        curseur.value = String(Math.round(sons.volume * 100))
+        curseur.className = 'yani-volume'
+        curseur.setAttribute('aria-label', t({ fr: 'Volume', en: 'Volume' }))
+        curseur.style.cssText = 'width: 110px; margin-left: 12px; vertical-align: middle; accent-color: #f2c14e; cursor: pointer;'
+        curseur.addEventListener('input', () => sons.reglerVolume(Number(curseur.value) / 100))
+        element.after(curseur)
     }
 
     setQuality()

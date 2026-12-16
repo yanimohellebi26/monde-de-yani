@@ -117,6 +117,7 @@ export class Bowling
         this.jusqua = this.game.ticker.elapsed + 4
         if(n === 10)
             this.game.achievements.setProgress('strike', 1)
+        if(n === 10) this.game.sons?.jouer('strike')
     }
 
     relever()

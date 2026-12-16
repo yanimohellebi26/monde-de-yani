@@ -119,6 +119,7 @@ export class Circuit
     montrerDecompte(texte, go)
     {
         const el = this.decompte
+        this.game.sons?.jouer(go ? 'departCircuit' : 'decompteCircuit')
         el.textContent = texte
         el.classList.toggle('go', go)
         el.classList.remove('pop')

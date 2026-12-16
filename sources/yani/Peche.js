@@ -235,6 +235,7 @@ export class Peche
         for(let i = 0; i < n; i++)
             this.frissons.push(this.depuis + 0.8 + Math.random() * (this.prochain - this.depuis - 1.2))
         this.ricochet(0.35)
+        this.game.sons?.jouer('ploufPeche')
     }
 
     ferrer()
@@ -272,6 +273,7 @@ export class Peche
         this.corpsPoisson.color.set(this.projet.vedette ? '#f2c14e' : [ '#ff9a4a', '#6fc3ff', '#ff6f91', '#8fd8c0' ][this.pris.size % 4])
         this.poisson.visible = true
         this.ricochet(0.6)
+        this.game.sons?.jouer('prisePeche')
     }
 
     montrerPrise()
@@ -364,6 +366,7 @@ export class Peche
                 this.boutonFerrer.classList.add('mord')
                 this.indice(t({ fr: 'Ça mord ! Ferre !', en: 'A bite! Strike now!' }), FENETRE)
                 this.ricochet(0.5)
+                this.game.sons?.jouer('touchePeche')
             }
         }
         else if(this.etat === 'touche')

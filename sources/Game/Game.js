@@ -95,6 +95,7 @@ export class Game
         this.yearCycles = new YearCycles()
         this.inputs = new Inputs([], [ 'intro' ])
         this.audio = new Audio()
+        this.sons = this.audio.sons
         this.notifications = new Notifications()
         this.rayCursor = new RayCursor()
         this.viewport = new Viewport(this.domElement)
