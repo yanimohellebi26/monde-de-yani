@@ -185,3 +185,10 @@ html.is-mode-touch .yani-peche {
 @media (prefers-reduced-motion: reduce) {
     .yani-tactile .joystick, .yani-tactile .pouce, .yani-tactile .verrou, .yani-tactile .rond { transition: none; }
 }
+
+/* au tactile, pas de touche E à rappeler sur « Ferrer » */
+html.is-mode-touch .yani-peche button small { display: none; }
+
+/* cibles tactiles de 44 px au moins (Lighthouse) : « Ranger la canne » et « Sortir » d'une salle */
+html.is-mode-touch .yani-peche .ranger,
+html.is-mode-touch .yani-salle .sortir { min-height: 44px; }
