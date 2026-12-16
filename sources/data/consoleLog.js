@@ -12,7 +12,8 @@ const text = anglais ? `
 ║ https://github.com/brunosimon/folio-2025
 ║ Three.js (rendering, release ${THREE.REVISION}) ⇒ https://threejs.org/
 ║ Rapier (physics)          ⇒ https://rapier.rs/
-║ Howler.js (sound)         ⇒ https://howlerjs.com/
+║ Sound effects synthesised with Web Audio
+║ Licences                  ⇒ licences.txt
 ║ Music by Kounine (CC0)    ⇒ https://linktr.ee/Kounine
 ╚═══════════════════════╝
 
@@ -31,7 +32,8 @@ const text = anglais ? `
 ║ https://github.com/brunosimon/folio-2025
 ║ Three.js (rendu, release ${THREE.REVISION}) ⇒ https://threejs.org/
 ║ Rapier (physique)         ⇒ https://rapier.rs/
-║ Howler.js (son)           ⇒ https://howlerjs.com/
+║ Bruitages synthétisés en Web Audio
+║ Licences                  ⇒ licences.txt
 ║ Musique de Kounine (CC0)  ⇒ https://linktr.ee/Kounine
 ╚═══════════════════════╝
 

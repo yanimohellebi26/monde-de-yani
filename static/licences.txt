@@ -1,0 +1,59 @@
+Le monde de Yani : licences des éléments tiers
+==============================================
+
+Le jeu reprend le moteur de folio-2025 et s'appuie sur des bibliothèques, des polices et
+des musiques libres. Voici leurs auteurs et leurs licences.
+
+Code
+----
+- folio-2025, le portfolio de Bruno Simon, dont vient le moteur du jeu.
+  Licence MIT, Copyright (c) 2025 Bruno Simon. https://github.com/brunosimon/folio-2025
+  Texte complet plus bas.
+- Bibliothèques incluses dans le code publié : la liste exacte, avec le texte de chaque licence,
+  est produite à chaque construction dans /licences-paquets.md. Les principales :
+  three.js (MIT, Copyright 2010-2026 three.js authors), Rapier (Apache-2.0, Dimforge),
+  GSAP (licence standard gratuite de GreenSock, https://gsap.com/standard-license),
+  camera-controls (MIT), normalize-wheel (BSD-3-Clause).
+- Générateur pseudo-aléatoire Alea, de Johannes Baagøe (MIT), repris de seedrandom
+  (David Bau) dans sources/Game/utilities/alea.js.
+- Décodeur Draco (/draco/) et transcodeur Basis Universal (/basis/), livrés avec three.js :
+  licence Apache-2.0, Google et Binomial.
+
+Son
+---
+- Musiques : Kounine, dédiées au domaine public (CC0 1.0). https://linktr.ee/Kounine
+  Texte complet dans /musique/LICENCE.txt.
+- Bruitages : synthétisés dans le navigateur par le jeu (Web Audio), sans fichier son tiers.
+
+Polices
+-------
+Amatic SC, Bebas Neue, Bricolage Grotesque, Caveat, Fraunces, Nunito et Press Start 2P :
+SIL Open Font License 1.1. Special Elite : Apache 2.0.
+Auteurs et textes complets dans /yani/polices/LICENCES.txt.
+
+
+================================================================================
+Licence MIT de folio-2025
+================================================================================
+
+MIT License
+
+Copyright (c) 2025 Bruno Simon
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

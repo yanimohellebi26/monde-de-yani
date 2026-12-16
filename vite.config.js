@@ -47,7 +47,9 @@ export default {
     {
         outDir: '../dist', // Output in the dist/ folder
         emptyOutDir: true, // Empty the folder first
-        sourcemap: false // Add sourcemap
+        sourcemap: false, // Add sourcemap
+        // Yani : licences des paquets réellement inclus dans le bundle, listées à côté de /licences.txt
+        license: { fileName: 'licences-paquets.md' }
     },
     plugins:
     [

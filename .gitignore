@@ -4,20 +4,24 @@ dist
 .vercel
 .VSCodeCounter
 .env*
+# modèle des variables (sans secret), copié en .env par scripts/deployer.sh sur un clone neuf
+!.env.example
 .autosave
-.wav
-!static/sounds/music/*.wav
+*.wav
 # Fichiers de Bruno Simon encore chargés par le moteur mais propres à son portfolio :
 # ils restent sur le disque pendant la transition et ne sont ni versionnés ni déployés.
 static/achievements/
 static/areas/
-static/behindTheScene/
+# deux images de ces dossiers servent encore au jeu (fond étoilé, icône du son) : elles sont versionnées
+static/behindTheScene/*
+!static/behindTheScene/stars.png
 static/blackFriday/
 static/career/
 static/christmas/
 static/easter/
 static/favicons/
-static/intro/
+static/intro/*
+!static/intro/sound.png
 static/jukebox/
 static/lab/
 static/projects/
@@ -29,6 +33,8 @@ static/whispers/
 static/vehicle/
 static/fonts/
 static/playground/
+# bruitages de folio-2025 et originaux WAV des musiques : jamais versionnés ni publiés.
+# Les musiques publiées sont dans static/musique/ (scripts/musiques.sh).
 static/sounds/
 resources/
 
