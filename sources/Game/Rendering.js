@@ -74,6 +74,38 @@ export class Rendering
             .init()
     }
 
+    /**
+     * Yani : nombre de niveaux du bloom selon la qualité (5 en Haute, 2 en Basse), aussi quand la
+     * qualité change en cours de partie (avant, la Basse gardait les 5 niveaux). Les matériaux des
+     * 5 niveaux sont construits au premier rendu : on ne réduit qu'après, et on vide les niveaux
+     * coupés pour que la composition ne garde pas une image figée.
+     */
+    bloomMips(level)
+    {
+        const bloom = this.bloomPass
+        const n = level === 0 ? 5 : 2
+        if(bloom._separableBlurMaterials.length < 5)
+        {
+            this.game.ticker.wait(2, () => this.bloomMips(this.game.quality.level))
+            return
+        }
+        if(bloom._nMips === n)
+            return
+        bloom._nMips = n
+        const renderer = this.renderer
+        const avant = renderer.getRenderTarget()
+        const couleur = renderer.getClearColor(new THREE.Color())
+        const alpha = renderer.getClearAlpha()
+        renderer.setClearColor(0x000000, 0)
+        for(let i = n; i < bloom._renderTargetsVertical.length; i++)
+        {
+            renderer.setRenderTarget(bloom._renderTargetsVertical[i])
+            renderer.clear()
+        }
+        renderer.setRenderTarget(avant)
+        renderer.setClearColor(couleur, alpha)
+    }
+
     setPostprocessing()
     {
         this.postProcessing = new THREE.RenderPipeline(this.renderer)
@@ -82,7 +114,6 @@ export class Rendering
         const scenePassColor = scenePass.getTextureNode('output')
 
         this.bloomPass = bloom(scenePassColor)
-        this.bloomPass._nMips = this.game.quality.level === 0 ? 5 : 2
         this.bloomPass.threshold.value = 1
         this.bloomPass.strength.value = 0.25
         this.bloomPass.smoothWidth.value = 1
@@ -102,6 +133,7 @@ export class Rendering
             }
 
             this.postProcessing.needsUpdate = true
+            this.bloomMips(level)
         }
         qualityChange(this.game.quality.level)
         this.game.quality.events.on('change', qualityChange)

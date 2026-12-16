@@ -165,11 +165,17 @@ export class Lighting
         this.light.shadow.camera.updateProjectionMatrix()
         this.light.shadow.mapSize.set(this.mapSize, this.mapSize)
 
-        this.game.quality.events.on('change', () =>
+        // Yani : l'écouteur de qualité n'est posé qu'une fois (updateShadow est rappelé à chaque
+        // redimensionnement, et chaque appel en ajoutait un)
+        if(!this.ecouteQualite)
         {
-            this.mapSize = this.game.quality.level === 0 ? 2048 : 512
-            this.light.shadow.mapSize.set(this.mapSize, this.mapSize)
-        })
+            this.ecouteQualite = true
+            this.game.quality.events.on('change', () =>
+            {
+                this.mapSize = this.game.quality.level === 0 ? 2048 : 512
+                this.light.shadow.mapSize.set(this.mapSize, this.mapSize)
+            })
+        }
     }
 
     updateCoordinates()

@@ -341,6 +341,11 @@ export class WaterSurface
             material.needsUpdate = true
         }
         qualityChange(this.game.quality.level)
+        // Yani : setMaterial est rappelé à chaque changement de météo (pluie, glace) : on retire
+        // l'écouteur du matériau précédent, qui sinon restait en mémoire avec lui
+        if(this.qualityChange)
+            this.game.quality.events.off('change', this.qualityChange)
+        this.qualityChange = qualityChange
         this.game.quality.events.on('change', qualityChange)
 
 

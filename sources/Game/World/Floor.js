@@ -97,7 +97,9 @@ export class Floor
         {
             this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
             this.halfSize = this.size * 0.5
-            this.subdivisions = this.size
+            // Yani : même pas de grille qu'à la création (sans « / cellSize », le sol avait 2,25 fois
+            // plus de triangles après le premier redimensionnement)
+            this.subdivisions = this.size / this.cellSize
             
             geometry.dispose()
             
