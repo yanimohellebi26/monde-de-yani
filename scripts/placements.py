@@ -316,7 +316,7 @@ out["respawns"].append(["circuit", round(gx, 2), 0.5, round(gz, 2), heading(math
 _pe = L["peche"]
 out["respawns"].append(["peche", round(_pe["x0"] + 3.5, 2), 0.5, round(_pe["z"] - 2.5, 2), heading(270)])
 # à côté du départ de la piste de bowling, tourné vers les quilles (demandé par la carte : épingle « Bowling »)
-out["respawns"].append(["bowling", round(bo["x"] + 4.2, 2), 0.5, round(bo["z0"] + 0.5, 2), heading(180)])
+out["respawns"].append(["bowling", round(bo["x"] + 6.0, 2), 0.5, round(bo["z0"] - 1.0, 2), heading(180)])  # à 2,5 m du râtelier de boules
 
 # ---------- trajet de la tornade : un tour de l'île à 60 m du centre ----------
 for i in range(16):

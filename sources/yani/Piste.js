@@ -167,25 +167,6 @@ export class Piste
             this.afficher(null)
     }
 
-    /**
-     * le HUD : trois lignes créées une fois, puis seul le texte qui change est remplacé
-     * (avant, tout le HTML était réécrit à chaque image)
-     */
-    ecrire(haut, temps, bas)
-    {
-        if(!this.lignes)
-        {
-            this.el.innerHTML = '<small></small><b></b><small></small>'
-            this.lignes = [ ...this.el.children ]
-        }
-        const textes = [ haut, temps, bas ]
-        this.lignes.forEach((ligne, i) =>
-        {
-            if(ligne.textContent !== textes[i])
-                ligne.textContent = textes[i]
-        })
-    }
-
     afficher(temps)
     {
         if(temps === null)
