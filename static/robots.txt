@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://monde-de-yani.vercel.app/sitemap.xml
