@@ -65,7 +65,11 @@ export class Peche
         window.addEventListener('yani:panneau-ferme', () =>
         {
             if(this.etat === 'prise')
+            {
                 this.lancer()
+                // M-05 : on ne savait pas comment repartir
+                this.indice(t({ fr: 'Je relance. « Ranger la canne » pour repartir.', en: 'Casting again. "Put the rod away" to leave.' }), 3.5)
+            }
         })
         this.game.inputs.events.on('interact', (action) =>
         {
