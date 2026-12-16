@@ -141,6 +141,11 @@ export class WindLines
 
     display()
     {
+        // Yani : pas de traits de vent derrière le menu ouvert
+        const menu = this.game.menu
+        if(menu && menu.state !== menu.constructor.CLOSED)
+            return
+
         const windLine = this.pool.find(windLine => windLine.available)
 
         if(!windLine)
