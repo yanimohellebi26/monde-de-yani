@@ -819,7 +819,7 @@ export class Panneau
     machine(m)
     {
         const corps = h('div', { class: 'pile' },
-            m.pr ? h('div', { class: 'ligne record' }, h('span', { class: 'gros-chiffre' }, `${m.pr.kg} kg`), h('span', { class: 'discret' }, `× ${m.pr.reps} ${t({ fr: 'rép.', en: 'reps' })}${m.pr.date ? `, ${m.pr.date}` : ''}`)) : '',
+            m.pr ? h('div', { class: 'ligne record' }, h('span', { class: 'gros-chiffre' }, `${m.pr.kg} kg`), h('span', { class: 'discret' }, `× ${m.pr.reps} ${t({ fr: 'rép.', en: m.pr.reps === 1 ? 'rep' : 'reps' })}${m.pr.date ? `, ${m.pr.date}` : ''}`)) : '',
             m.historique?.length ? h('div', { class: 'sous-titre' }, t({ fr: 'Progression', en: 'Progress' })) : '',
             m.historique?.length ? courbe(m.historique) : '',
             m.note ? h('p', {}, mot(m.note)) : '',
