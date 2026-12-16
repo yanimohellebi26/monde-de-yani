@@ -72,7 +72,10 @@ export class Map
         for(const item of this.locations.items)
         {
             const respawn = this.game.respawns.getByName(item.respawnName)
-            const mapPosition = this.worldToMap(respawn.position)
+            // l'épingle se pose sur le bâtiment quand il existe (le point de réapparition est sur la route,
+            // à côté) ; le clic emmène toujours au point de réapparition
+            const batiment = this.game.world.batiments?.items.get(item.respawnName)
+            const mapPosition = this.worldToMap(batiment?.centre ?? respawn.position)
 
             // un vrai bouton : nommé, atteint avec Tab, activé à Entrée ; le nom grossit au survol et au focus
             const element = document.createElement('button')
@@ -125,11 +128,12 @@ export class Map
         if(!zone)
             return
         const centre = zone.model.position
-        // la piste suit l'axe z (blender/layout.json, bowling) : on se gare sur le côté, face à elle
+        // la piste suit l'axe z (blender/layout.json, bowling) : la boule part vers z = −52, les quilles
+        // sont vers z = −36. La voiture arrive derrière la boule, face aux quilles : il n'y a plus qu'à pousser.
         this.game.respawns.items.set('bowling', {
             name: 'bowling',
-            position: new THREE.Vector3(centre.x - 5, 4, centre.z),
-            rotation: Math.PI * 0.5,
+            position: new THREE.Vector3(centre.x, 4, centre.z - 15.5),
+            rotation: - Math.PI * 0.5,
         })
     }
     
