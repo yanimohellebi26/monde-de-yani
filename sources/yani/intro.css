@@ -25,6 +25,12 @@
     transform: translate(-50%, 0);
     pointer-events: auto;
 }
+/* le menu ou la carte ouverts pendant l'intro : le bouton s'efface dessous */
+html.input-filter-menu .yani-jouer.visible,
+html.input-filter-modal .yani-jouer.visible {
+    opacity: 0;
+    pointer-events: none;
+}
 .yani-jouer:hover { background: #ffe199; }
 .yani-jouer:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
 

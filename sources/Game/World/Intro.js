@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { atan, float, Fn, PI, PI2, positionGeometry, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import gsap from 'gsap'
+import { anglais } from '../../yani/langue.js'
 import { Inputs } from '../Inputs/Inputs.js'
 
 export class Intro
@@ -156,10 +157,11 @@ export class Intro
             let cachedTexture = this.text.textures.get(name)
             if(!cachedTexture)
             {
-                // libellés en français (static/yani/intro), en PNG : on garde l'orientation du KTX d'origine
+                // libellés de Yani (static/yani/intro), en français ou en anglais (suffixe -en),
+                // en PNG : on garde l'orientation du KTX d'origine
                 const loader = this.game.resourcesLoader.getLoader('texture')
                 
-                const resourcePath = `yani/intro/${name}.png`
+                const resourcePath = `yani/intro/${name}${anglais ? '-en' : ''}.png`
                 loader.load(
                     resourcePath,
                     (loadedTexture) =>

@@ -227,7 +227,7 @@ export class Audio
                 // Notification
                 const html = /* html */`
                     <div class="top">
-                        <div class="title">${t({ fr: 'En écoute', en: 'Now playing' })}<br /><span class="song-name">${this.playlist.current.name}</span></div>
+                        <div class="title">${t({ fr: 'En écoute', en: 'Now playing' })}<br /><span class="song-name">${t({ fr: `${this.playlist.current.name.replace(/\.\w+$/, '')}, de Kounine`, en: `${this.playlist.current.name.replace(/\.\w+$/, '')}, by Kounine` })}</span></div>
                         <div class="music-note-icon"></div>
                     </div>
                 `
