@@ -48,7 +48,7 @@ html.input-filter-cinematic .yani-aide-bouton .interieur { transform: translateX
 }
 html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur { transform: translateX(-4px); }
 html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.8; }
-.yani-aide-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: 2px; }
+.yani-aide-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: -4px; }
 
 /* carte */
 .yani-aide {

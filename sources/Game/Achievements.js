@@ -175,6 +175,28 @@ export class Achievements
         this.rewards.default = null
         this.rewards.count = this.rewards.elements.length
 
+        // Yani : chaque peinture est un bouton nommé (couleur, état, seuil de déblocage)
+        const NOMS = {
+            bleu: { fr: 'Bleu', en: 'Blue' },
+            red: { fr: 'Rouge', en: 'Red' },
+            orange: { fr: 'Orange', en: 'Orange' },
+            white: { fr: 'Blanc', en: 'White' },
+            black: { fr: 'Noir', en: 'Black' },
+            flames: { fr: 'Flammes', en: 'Flames' },
+            abyssal: { fr: 'Abysses', en: 'Abyssal' },
+        }
+        const nommer = (item) =>
+        {
+            const nom = NOMS[item.name] ? t(NOMS[item.name]) : item.name
+            const etat = item.locked
+                ? t({ fr: `verrouillée, débloquée à ${item.threshold} succès`, en: `locked, unlocks at ${item.threshold} achievements` })
+                : item === this.rewards.current ? t({ fr: 'sur la voiture', en: 'on the car' }) : t({ fr: 'disponible', en: 'available' })
+            item.element.setAttribute('aria-label', t({ fr: `Peinture ${nom.toLowerCase()} : ${etat}`, en: `${nom} paint job: ${etat}` }))
+            item.element.setAttribute('aria-pressed', String(item === this.rewards.current))
+            item.element.setAttribute('aria-disabled', String(item.locked))
+        }
+        this.rewards.nommer = () => this.rewards.items.forEach(nommer)
+
         // Items
         let i = 0
         for(const rewardElement of this.rewards.elements)
@@ -242,6 +264,8 @@ export class Achievements
                 // Save
                 localStorage.setItem('achievementsReward', item.name)
 
+                this.rewards.nommer()
+
                 return true
             }
 
@@ -286,6 +310,7 @@ export class Achievements
                     }
                 }
             })
+            this.rewards.nommer()
         }
     }
 
@@ -527,12 +552,12 @@ export class Achievements
 
             else if(clickCount === 2)
             {
-                button.textContent = 'Vraiment ?'
+                button.textContent = t({ fr: 'Vraiment ?', en: 'Really?' })
             }
 
             else if(clickCount === 3)
             {
-                button.textContent = 'C\'est fait'
+                button.textContent = t({ fr: 'C\'est fait', en: 'Done' })
                 clickCount = 0
                 this.reset()
             }

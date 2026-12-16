@@ -1,6 +1,7 @@
 import { Events } from './Events.js'
 import { Game } from './Game.js'
 import { Tabs } from './Tabs.js'
+import { garderFocus, rendreFocus } from '../yani/focus.js'
 
 export class Modals
 {
@@ -84,6 +85,12 @@ export class Modals
             if(tabsElement)
                 item.tabs = new Tabs(tabsElement)
 
+            // Yani : chaque modale est un dialogue ; Tab reste dedans tant qu'elle est ouverte
+            element.setAttribute('role', 'dialog')
+            element.setAttribute('aria-modal', 'true')
+            element.inert = true
+            element.addEventListener('keydown', (event) => garderFocus(element, event))
+
             this.items.set(name, item)
 
             if(typeof element.dataset.default !== 'undefined')
@@ -143,6 +150,8 @@ export class Modals
             this.element.classList.add('is-displayed')
             item.element.classList.add('is-displayed')
 
+            item.element.inert = false
+
             requestAnimationFrame(() =>
             {
                 requestAnimationFrame(() =>
@@ -156,6 +165,8 @@ export class Modals
                     // Focus
                     if(item.mainFocus)
                         item.mainFocus.focus()
+                    else if(!item.element.contains(document.activeElement))
+                        item.element.querySelector('.js-close')?.focus({ preventScroll: true })
                 })
             })
 
@@ -181,6 +192,12 @@ export class Modals
             sound.play(false)
 
         this.element.classList.remove('is-visible')
+
+        // Yani : la modale fermée, le focus revient au jeu (Espace y fait sauter, Tab mène au menu)
+        const focusDedans = this.current.element.contains(document.activeElement) || document.activeElement === document.body
+        this.current.element.inert = true
+        if(focusDedans)
+            rendreFocus()
 
         this.state = Modals.CLOSING
         this.current.isOpen = false

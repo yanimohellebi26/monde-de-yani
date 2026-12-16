@@ -49,6 +49,7 @@ export class Salle
         this.bandeau.className = 'yani-salle'
         this.bandeau.innerHTML = `<button class="sortir" type="button">${t({ fr: 'Sortir', en: 'Exit' })}</button><h2 class="nom"></h2>`
         this.bandeau.querySelector('.sortir').addEventListener('click', () => this.batiment?.sortie?.())
+        this.bandeau.inert = true    // caché hors des salles : hors de portée de Tab
         document.body.appendChild(this.bandeau)
     }
 
@@ -213,6 +214,7 @@ export class Salle
 
         this.bandeau.querySelector('.nom').textContent = ambiance.nom ?? batiment.id
         this.bandeau.classList.add('visible')
+        this.bandeau.inert = false
         document.documentElement.classList.add('yani-dans-salle')
         this.batiment = batiment
     }
@@ -244,6 +246,7 @@ export class Salle
             this.cycleAvant = null
         }
         this.bandeau.classList.remove('visible')
+        this.bandeau.inert = true
         document.documentElement.classList.remove('yani-dans-salle')
         this.batiment = null
     }

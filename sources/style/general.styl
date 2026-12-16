@@ -17,6 +17,24 @@ input
 button
     cursor pointer
 
+// Yani : au clavier, tout ce qui se clique montre où est le focus
+// (la règle « outline inherit » ci-dessus l'effaçait sur les boutons du moteur)
+button:focus-visible
+a:focus-visible
+input:focus-visible
+[tabindex]:focus-visible
+    outline 2px solid #ffd36b
+    outline-offset 2px
+
+// boutons collés au bord droit de l'écran : contour à l'intérieur
+.menu-trigger:focus-visible
+.map-trigger:focus-visible
+    outline-offset -4px
+
+// le jeu lui-même reçoit le focus en fermant un dialogue, sans contour
+.js-canvas:focus
+    outline none
+
 html
 body
 .game

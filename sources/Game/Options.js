@@ -13,7 +13,6 @@ export class Options
         this.setRespawn()
         this.setReset()
         this.setRenderer()
-        this.setServer()
     }
 
     setSound()
@@ -67,8 +66,8 @@ export class Options
         if(this.game.rendering.renderer.backend.isWebGLBackend)
         {
             const element = this.element.querySelector('.js-renderer')
+            // Yani : WebGL est le rendu de secours normal, pas une erreur : pas de rouge
             element.classList.remove('is-success')
-            element.classList.add('is-danger')
 
             const text = element.querySelector('span')
             text.textContent = 'WebGL'
@@ -76,44 +75,5 @@ export class Options
             const tooltip = element.querySelector('.js-tooltip')
             tooltip.innerHTML = t({ fr: 'Ton navigateur <strong>ne gère pas</strong> WebGPU : le jeu tourne un peu moins vite', en: 'Your browser <strong>does not support</strong> WebGPU: the game runs a little slower' })
         }
-    }
-
-    setServer()
-    {
-        const element = this.element.querySelector('.js-server')
-        const text = element.querySelector('span')
-        const tooltip = element.querySelector('.js-tooltip')
-        
-        const update = (connected) =>
-        {
-            if(connected)
-            {
-                element.classList.add('is-success')
-                element.classList.remove('is-danger')
-                
-                text.textContent = t({ fr: 'En ligne', en: 'Online' })
-
-                tooltip.innerHTML = t({ fr: 'Connecté', en: 'Connected' })
-            }
-            else
-            {
-                element.classList.remove('is-success')
-                element.classList.add('is-danger')
-                text.textContent = t({ fr: 'Hors ligne', en: 'Offline' })
-
-                tooltip.innerHTML = t({ fr: 'Pas de serveur', en: 'No server' })
-            }
-        }
-
-        update(this.game.server.connected)
-
-        this.game.server.events.on('connected', () =>
-        {
-            update(true)
-        })
-        this.game.server.events.on('disconnected', () =>
-        {
-            update(false)
-        })
     }
 }

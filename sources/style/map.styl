@@ -78,8 +78,10 @@
     position relative
     width 1024px
     height 1024px
-    max-width 100vmin
-    max-height 100vmin
+    // Yani : la croix de fermeture est posée au-dessus de la carte : on lui garde la place
+    // (sur un écran de 1280 × 760, la carte prenait toute la hauteur et la croix sortait de l'écran)
+    max-width @css{ min(100vw, calc(100vh - 110px)) }
+    max-height @css{ min(100vw, calc(100vh - 110px)) }
     aspect-ratio 1 / 1
     background radial-gradient(ellipse at top left, #16264d, #0c1530)
     -webkit-user-select none
@@ -261,7 +263,8 @@
                 left -20px
     
     .location
-        --size 40px
+        --size 44px
+        display block
         position absolute
         width var(--size)
         height var(--size)
@@ -269,17 +272,36 @@
         margin-left calc(var(--size) / -2)
         cursor pointer
 
+        &:focus-visible
+            outline 2px solid #ffd36b
+            outline-offset -6px
+            z-index 2000 !important
+
+        // Yani : les noms restent affichés (la carte se lit sans survoler) ; survol et focus les grossissent
+        .name
+            transform scale(0.82, 0.82)
+
+            @media only screen and (max-width 1100px)
+                transform scale(0.72, 0.72)
+
+            @media only screen and (max-width 520px)
+                transform scale(0.65, 0.65)
+
         html:not(.is-mode-touch) &:hover
-        html.is-mode-touch &
+        &:focus-visible
+            z-index 2000 !important
+
             .name
                 transform scale(1, 1)
+                background #ffd36b
+                color #132445
                 transition-timing-function cubic-bezier(0.49, 2.2, 0.53, 0.75)
 
                 @media only screen and (max-width 1100px)
-                    transform scale(0.8, 0.8)
+                    transform scale(0.85, 0.85)
 
                 @media only screen and (max-width 520px)
-                    transform scale(0.65, 0.65)
+                    transform scale(0.7, 0.7)
 
         .pin
             --size 20px
@@ -302,7 +324,7 @@
             display flex
             justify-content center
             position absolute
-            bottom calc(100% - 4px)
+            bottom calc(100% - 6px)
             left 50%
             width 0
             pointer-events none
@@ -311,6 +333,7 @@
                 bottom calc(100% - 12px)
 
             .name
+                display block
                 background #000000
                 text-transform uppercase
                 color #ffffff
@@ -320,8 +343,7 @@
                 box-shadow 0 0 4px #00000077
                 white-space nowrap
                 transform-origin 50% 80%
-                transform scale(0, 0)
-                transition transform 0.3s cubic-bezier(0.65,-1, 0.45, 1)
+                transition transform 0.25s ease-in, background 0.15s ease-in, color 0.15s ease-in
 
                 br
                     display none
@@ -339,3 +361,23 @@
 
     .name
         transform-origin 50% 20%
+
+// Yani : la consigne, en bas de la carte
+.map .consigne
+    position absolute
+    left 50%
+    bottom 14px
+    transform translateX(-50%)
+    padding 6px 14px
+    border-radius 999px
+    background rgba(12, 21, 48, 0.82)
+    color #ffffff
+    font-size 14px
+    white-space nowrap
+    pointer-events none
+    z-index 3000
+
+    @media only screen and (max-width 520px)
+        bottom 8px
+        font-size 12px
+        padding 4px 10px
