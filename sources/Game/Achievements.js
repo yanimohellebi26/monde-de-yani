@@ -176,14 +176,15 @@ export class Achievements
         this.rewards.count = this.rewards.elements.length
 
         // Yani : chaque peinture est un bouton nommé (couleur, état, seuil de déblocage)
+        // en français, l'adjectif s'accorde avec « peinture » : « Peinture bleue », « Peinture blanche »
         const NOMS = {
-            bleu: { fr: 'Bleu', en: 'Blue' },
-            red: { fr: 'Rouge', en: 'Red' },
-            orange: { fr: 'Orange', en: 'Orange' },
-            white: { fr: 'Blanc', en: 'White' },
-            black: { fr: 'Noir', en: 'Black' },
-            flames: { fr: 'Flammes', en: 'Flames' },
-            abyssal: { fr: 'Abysses', en: 'Abyssal' },
+            bleu: { fr: 'bleue', en: 'Blue' },
+            red: { fr: 'rouge', en: 'Red' },
+            orange: { fr: 'orange', en: 'Orange' },
+            white: { fr: 'blanche', en: 'White' },
+            black: { fr: 'noire', en: 'Black' },
+            flames: { fr: 'à flammes', en: 'Flames' },
+            abyssal: { fr: 'des abysses', en: 'Abyssal' },
         }
         const nommer = (item) =>
         {
@@ -191,7 +192,7 @@ export class Achievements
             const etat = item.locked
                 ? t({ fr: `verrouillée, débloquée à ${item.threshold} succès`, en: `locked, unlocks at ${item.threshold} achievements` })
                 : item === this.rewards.current ? t({ fr: 'sur la voiture', en: 'on the car' }) : t({ fr: 'disponible', en: 'available' })
-            item.element.setAttribute('aria-label', t({ fr: `Peinture ${nom.toLowerCase()} : ${etat}`, en: `${nom} paint job: ${etat}` }))
+            item.element.setAttribute('aria-label', t({ fr: `Peinture ${nom} : ${etat}`, en: `${nom} paint job: ${etat}` }))
             item.element.setAttribute('aria-pressed', String(item === this.rewards.current))
             item.element.setAttribute('aria-disabled', String(item.locked))
         }
