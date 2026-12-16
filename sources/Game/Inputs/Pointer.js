@@ -17,6 +17,7 @@ export class Pointer
         this.isDown = false
         this.mode = Pointer.MODE_MOUSE
         this.upcomingDown = false
+        this.appuiRecent = false
         this.hasMoved = false
         this.upcomingTouches = []
         this.touches = []
@@ -45,6 +46,7 @@ export class Pointer
             this.mode = Pointer.MODE_MOUSE
 
             this.upcomingDown = true
+            this.appuiRecent = true
 
             this.current.x = _event.clientX
             this.current.y = _event.clientY
@@ -88,6 +90,7 @@ export class Pointer
 
             this.mode = Pointer.MODE_TOUCH
             this.upcomingDown = true
+            this.appuiRecent = true
             this.upcomingTouches = [ ..._event.touches ]
 
             // Calculate average
@@ -143,7 +146,8 @@ export class Pointer
                 {
                     const dX = this.upcomingTouches[i].clientX - this.upcomingTouches[j].clientX
                     const dY = this.upcomingTouches[i].clientY - this.upcomingTouches[j].clientY
-                    const distance = Math.sqrt(dX * dX, dY * dY)
+                    // Yani : Math.sqrt ne prend qu'un argument, l'écart vertical était ignoré
+                    const distance = Math.hypot(dX, dY)
 
                     if(distance > maxDistance)
                         maxDistance = distance
@@ -180,8 +184,17 @@ export class Pointer
         // Define what has changed and trigger events
         this.hasMoved = this.delta.x !== 0 || this.delta.y !== 0
         
-        if(this.upcomingDown !== this.isDown)
+        // Yani : appui et relâchement entre deux images (clic de pavé tactile, toucher très bref) :
+        // l'état lu à l'image ne voyait rien. On émet l'appui maintenant, le relâchement à l'image suivante.
+        if(this.appuiRecent && !this.isDown && !this.upcomingDown)
         {
+            this.appuiRecent = false
+            this.isDown = true
+            this.events.trigger('down')
+        }
+        else if(this.upcomingDown !== this.isDown)
+        {
+            this.appuiRecent = false
             this.isDown = this.upcomingDown
 
             if(this.isDown)
