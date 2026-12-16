@@ -302,6 +302,10 @@ export class VisualVehicle
 
         let running = false
         let on = false
+        // Yani : à pied, les flèches dirigent le personnage : la voiture garée ne clignote pas
+        const auVolant = () => !this.game.pieton?.actif
+        const gauche = () => auVolant() && this.game.inputs.actions.get('left').active
+        const droite = () => auVolant() && this.game.inputs.actions.get('right').active
 
         const start = () =>
         {
@@ -311,8 +315,8 @@ export class VisualVehicle
             running = true
             on = true
 
-            this.parts.blinkerLeft.visible = this.game.inputs.actions.get('left').active ? on : false
-            this.parts.blinkerRight.visible = this.game.inputs.actions.get('right').active ? on : false
+            this.parts.blinkerLeft.visible = gauche() ? on : false
+            this.parts.blinkerRight.visible = droite() ? on : false
 
             gsap.delayedCall(0.8, blink)
         }
@@ -321,10 +325,10 @@ export class VisualVehicle
         {
             on = !on
 
-            this.parts.blinkerLeft.visible = this.game.inputs.actions.get('left').active ? on : false
-            this.parts.blinkerRight.visible = this.game.inputs.actions.get('right').active ? on : false
+            this.parts.blinkerLeft.visible = gauche() ? on : false
+            this.parts.blinkerRight.visible = droite() ? on : false
 
-            if(!this.game.inputs.actions.get('left').active && !this.game.inputs.actions.get('right').active && !on)
+            if(!gauche() && !droite() && !on)
             {
                 running = false
             }
@@ -336,13 +340,13 @@ export class VisualVehicle
 
         this.blinkers.leftCallback = (active) =>
         {
-            if(active.active)
+            if(active.active && auVolant())
                 start()
         }
         
         this.blinkers.rightCallback = (active) =>
         {
-            if(active.active)
+            if(active.active && auVolant())
                 start()
         }
 
@@ -490,7 +494,12 @@ export class VisualVehicle
         }
 
         // Stop/back lights
-        if(this.game.player.braking)
+        // Yani : freiner, c'est aussi appuyer contre le sens de la marche (S en avançant) : feux stop
+        // rouges. Les feux blancs de recul ne s'allument qu'en marche arrière réelle.
+        const player = this.game.player
+        const enMarche = physicalVehicle.speed > 0.5
+        const freine = player.braking || (enMarche && player.accelerating !== 0 && Math.sign(player.accelerating) !== (physicalVehicle.goingForward ? 1 : -1))
+        if(freine)
         {
             if(this.parts.stopLights)
                 this.parts.stopLights.visible = true
@@ -509,7 +518,7 @@ export class VisualVehicle
             if(this.parts.backLights)
             {
                 // Backward
-                if(this.game.player.accelerating < 0)
+                if(player.accelerating < 0 && !physicalVehicle.goingForward)
                 {
                     this.parts.backLights.visible = true
                     this.parts.backLights.material = this.backLights.material

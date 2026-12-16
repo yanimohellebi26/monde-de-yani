@@ -16,11 +16,14 @@ import { t } from './langue.js'
  * Touches : flèches / ZQSD, Maj pour courir, Espace pour sauter, F pour la voiture, P pour les patins.
  */
 
+// Vitesses en unités de simulation : le moteur tourne à 2× (ticker.scale), la vitesse réelle à
+// l'écran est donc le double. Voiture sans turbo : environ 8 à 9, d'où des patins plafonnés en dessous.
 const REGLAGES = {
     marche: 2.9,
     course: 6.0,
-    patins: 11,
-    patinsPoussee: 14,
+    patins: 6.4,
+    patinsPoussee: 8.2,
+    freinPatins: 9,
     nage: 2.6,
     accelSol: 15,
     freinSol: 20,
@@ -41,6 +44,11 @@ const REGLAGES = {
 const ECHELLE = 1.2 // la figurine Blender fait 1,38 m ; un peu plus grande à l'écran
 const TMP = new THREE.Vector3()
 const TMP2 = new THREE.Vector3()
+// textes relus à chaque image : un seul objet chacun
+const TXT_DESCENDRE = { fr: 'Descendre', en: 'Get out' }
+const TXT_MONTER = { fr: 'Monter', en: 'Get in' }
+const ENTREE = new THREE.Vector3()
+const NUL = new THREE.Vector3()
 
 function amortir(actuel, cible, vitesse, dt)
 {
@@ -71,6 +79,7 @@ export class Pieton
         this.sautTampon = 0
         this.sautEnCours = false
         this.hisse = 0
+        this.hisseTotal = 0
         this.bloque = false
         this.phase = 0
         this.ecrasement = 0
@@ -191,7 +200,12 @@ export class Pieton
             this.ecrasementVitesse -= 3
             if(this.patins)
                 this.game.achievements.setProgress('patins', 1)
-            this.montrerIndice(this.patins ? t({ fr: 'En patins : Maj pour pousser, P pour les enlever', en: 'On skates: Shift to push, P to take them off' }) : t({ fr: 'À pied : Maj pour courir', en: 'On foot: Shift to run' }), 2.5)
+            const tactile = this.tactile()
+            this.montrerIndice(this.patins
+                ? (tactile ? t({ fr: 'En patins : « Pousser » pour accélérer, « Freiner » pour t\'arrêter', en: 'On skates: "Push" to speed up, "Brake" to stop' })
+                    : t({ fr: 'En patins : Maj pour pousser, B pour freiner, P pour les enlever', en: 'On skates: Shift to push, B to brake, P to take them off' }))
+                : (tactile ? t({ fr: 'À pied : joystick tout en haut pour courir sans le tenir', en: 'On foot: push the stick all the way up to keep running' })
+                    : t({ fr: 'À pied : Maj pour courir', en: 'On foot: Shift to run' })), 3)
         })
 
         this.game.inputs.events.on('suspensions', (action) =>
@@ -219,12 +233,14 @@ export class Pieton
             y = - joystick.safeY
         }
 
-        const nipple = this.game.inputs.nipple
-        if(x === 0 && y === 0 && nipple?.active && nipple.progress > 0)
+        // joystick tactile (Tactile.js) : x à droite, y vers le haut de l'écran, comme les touches.
+        // L'ancien code lisait nipple.angle, le cap de la voiture garée : on partait toujours du même côté.
+        const tactile = this.game.inputs.tactile
+        if(x === 0 && y === 0 && tactile?.actif)
         {
-            const a = nipple.angle ?? 0
-            x = Math.cos(a) * nipple.progress
-            y = Math.sin(a) * nipple.progress
+            const s = tactile.sortie()
+            x = s.x
+            y = s.y
         }
 
         const camera = this.game.view.camera
@@ -233,13 +249,100 @@ export class Pieton
         TMP.normalize()
         const avant = TMP
         const droite = TMP2.set(- avant.z, 0, avant.x)
-        const d = new THREE.Vector3().addScaledVector(avant, y).addScaledVector(droite, x)
+        // vecteur partagé, relu dans la même image seulement
+        const d = ENTREE.set(0, 0, 0).addScaledVector(avant, y).addScaledVector(droite, x)
         if(d.lengthSq() > 1)
             d.normalize()
         return d
     }
 
     // ------------------------------------------------------------------ voiture
+
+    /** filtres des requêtes de place : seuls comptent le décor fixe et la voiture (caisses, quilles, bancs se poussent) */
+    filtresPlace()
+    {
+        if(!this.place)
+        {
+            const RAPIER = this.game.RAPIER
+            const chassis = this.game.physicalVehicle.chassis.physical.body
+            const obstacle = (collider) =>
+            {
+                const corps = collider.parent()
+                return !corps || corps === chassis || !corps.isDynamic()
+            }
+            this.place = {
+                chassis,
+                obstacle,
+                fixe: (collider) => collider.parent() !== chassis && obstacle(collider),
+                capteurs: RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+                forme: new RAPIER.Capsule(this.demiHauteur, this.rayon),
+                rotation: { x: 0, y: 0, z: 0, w: 1 },
+            }
+        }
+        return this.place
+    }
+
+    /**
+     * Pieds posés au sol en (x, z), en cherchant le sol sous `haut`. Null si le sol est plus haut
+     * que `solMax` ou si la capsule du personnage n'y tient pas.
+     */
+    poserSur(x, z, haut, solMax = Infinity)
+    {
+        const RAPIER = this.game.RAPIER
+        const monde = this.game.physics.world
+        const f = this.filtresPlace()
+        const bas = monde.castRay(new RAPIER.Ray({ x, y: haut, z }, { x: 0, y: -1, z: 0 }), 10, true, f.capteurs, undefined, this.collider, f.chassis, f.fixe)
+        if(!bas)
+            return null
+        const sol = haut - bas.timeOfImpact
+        if(sol > solMax)
+            return null
+        const pos = { x, y: sol + 0.08 + this.demiHauteur + this.rayon, z }
+        if(monde.intersectionWithShape(pos, f.rotation, f.forme, f.capteurs, undefined, this.collider, undefined, f.obstacle))
+            return null
+        return new THREE.Vector3(x, sol + 0.05, z)
+    }
+
+    /**
+     * Une place libre à côté de la voiture : à gauche, à droite, derrière, devant. Chaque essai vérifie
+     * qu'aucun mur ne sépare la voiture de la place (sinon on se retrouvait dans la pièce voisine) et
+     * que la capsule du personnage y tient. Renvoie { position (pieds au sol), direction } ou null.
+     */
+    placeLibre(centre, avant)
+    {
+        const RAPIER = this.game.RAPIER
+        const monde = this.game.physics.world
+        const f = this.filtresPlace()
+
+        const a = TMP.set(avant.x, 0, avant.z)
+        if(a.lengthSq() < 1e-6)
+            a.set(1, 0, 0)
+        a.normalize()
+        const gauche = new THREE.Vector3(a.z, 0, - a.x)
+        const essais = [
+            [ gauche, 1.9 ], [ gauche.clone().negate(), 1.9 ], [ a.clone().negate(), 2.8 ], [ a.clone(), 3 ],
+            [ gauche, 2.7 ], [ gauche.clone().negate(), 2.7 ], [ a.clone().negate(), 3.8 ],
+        ]
+        const hauteur = centre.y + 0.1
+        for(const [ direction, distance ] of essais)
+        {
+            // pas de mur entre la voiture et la place (rayon à mi-hauteur, puis plus bas)
+            let bloque = false
+            for(const dy of [ 0, -0.55 ])
+            {
+                const rayon = new RAPIER.Ray({ x: centre.x, y: hauteur + dy, z: centre.z }, { x: direction.x, y: 0, z: direction.z })
+                if(monde.castRay(rayon, distance + this.rayon + 0.1, true, f.capteurs, undefined, this.collider, f.chassis, f.fixe))
+                    bloque = true
+            }
+            if(bloque)
+                continue
+
+            const position = this.poserSur(centre.x + direction.x * distance, centre.z + direction.z * distance, hauteur + 1.6, centre.y + 0.6)
+            if(position)
+                return { position, direction: direction.clone() }
+        }
+        return null
+    }
 
     descendre(force = false)
     {
@@ -249,20 +352,32 @@ export class Pieton
             this.montrerIndice(t({ fr: 'Ralentis pour descendre', en: 'Slow down to get out' }), 1.5)
             return
         }
-        const f = voiture.forward
-        const cote = new THREE.Vector3(f.z, 0, - f.x).normalize()
-        const depart = voiture.position.clone().addScaledVector(cote, 1.9)
-        depart.y = voiture.position.y + 0.4
+        const place = this.placeLibre(voiture.position, voiture.forward)
+        if(!place && !force)
+        {
+            this.montrerIndice(t({ fr: 'Pas la place de descendre ici', en: 'No room to get out here' }), 1.8)
+            return
+        }
+        // « Entrer » ou « Pêcher » depuis la voiture : on la laisse à l'arrêt, sans conducteur
+        if(force)
+        {
+            const corps = voiture.chassis.physical.body
+            corps.setLinvel({ x: 0, y: Math.min(0, corps.linvel().y), z: 0 }, true)
+            corps.setAngvel({ x: 0, y: 0, z: 0 }, true)
+        }
+        const cote = place ? place.direction : new THREE.Vector3(0, 0, 1)
+        const depart = place ? place.position : voiture.position.clone().setY(voiture.position.y + 1.2)
 
         this.actif = true
         this.collider.setEnabled(true)
         this.placer(depart)
         this.cap = Math.atan2(cote.x, cote.z)
-        this.vitesse.copy(cote).multiplyScalar(2.5)
-        this.vitesse.y = 4
+        this.vitesse.copy(cote).multiplyScalar(1.5)
+        this.vitesse.y = 3
         this.model.visible = true
+        // à pied, la caméra se rapproche un peu (moins sur téléphone, où l'écran est étroit)
         this.zoomVoiture = this.game.view.zoom.baseRatio
-        this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, 0.82)
+        this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, this.tactile() ? 0.3 : 0.45)
         this.montrerIndice(this.tactile()
             ? t({ fr: '« Monter » pour reprendre la voiture', en: '"Get in" takes you back to the car' })
             : t({ fr: 'F pour remonter dans la voiture, P pour les patins', en: 'F to get back in the car, P for skates' }), 3)
@@ -272,6 +387,12 @@ export class Pieton
     monter()
     {
         const voiture = this.game.physicalVehicle
+        // la voiture garée de l'autre côté du mur : on ne monte pas à travers
+        if(this.game.salle?.batiment)
+        {
+            this.montrerIndice(t({ fr: 'Sors d\'abord du bâtiment', en: 'Leave the building first' }), 1.5)
+            return
+        }
         if(this.position.distanceTo(voiture.position) > 3.4)
         {
             this.montrerIndice(t({ fr: 'Rapproche-toi de la voiture', en: 'Get closer to the car' }), 1.5)
@@ -287,11 +408,18 @@ export class Pieton
         this.cacherIndice()
     }
 
-    teleporter(position)
+    /** téléportation (carte, R) : la voiture est posée au point, le piéton à côté, jamais sur le toit */
+    teleporter(position, rotation = 0)
     {
         if(!this.actif)
             return
-        this.placer(TMP.copy(position).setY(position.y + 0.5))
+        const avant = new THREE.Vector3(Math.cos(rotation), 0, - Math.sin(rotation))
+        const sol = new THREE.Vector3(position.x, 1.1, position.z)
+        const place = this.placeLibre(sol, avant)
+        const cible = place ? place.position : sol.addScaledVector(new THREE.Vector3(avant.z, 0, - avant.x), 2.2)
+        this.placer(cible)
+        if(place)
+            this.cap = Math.atan2(- place.direction.x, - place.direction.z)
     }
 
     // ------------------------------------------------------------------ physique, avant le pas de Rapier
@@ -302,11 +430,13 @@ export class Pieton
             return
 
         const R = REGLAGES
-        const dt = Math.min(this.game.ticker.deltaScaled, 1 / 20)
+        // même pas de temps que Rapier (ticker.deltaScaled, déjà plafonné par le ticker) : un plafond
+        // plus bas ici ralentissait le personnage sous 40 images par seconde
+        const dt = this.game.ticker.deltaScaled
         const t = this.game.ticker.elapsed
         const libre = this.game.player.state === Player.STATE_DEFAULT
-        const entree = libre ? this.direction() : new THREE.Vector3()
-        const course = libre && this.game.inputs.actions.get('boost').active
+        const entree = libre ? this.direction() : NUL.set(0, 0, 0)
+        const course = libre && (this.game.inputs.actions.get('boost').active || !!this.game.inputs.tactile?.verrou)
         const niveauEau = this.game.water.surfaceElevation
 
         // nage : l'eau monte au-dessus de la taille
@@ -321,15 +451,25 @@ export class Pieton
         else if(this.nage && profondeur < 0.75 && this.auSol)
             this.nage = false
 
-        // se hisser : en nageant contre un bord, on monte le long de la paroi et on passe par-dessus
-        if(this.nage && this.bloque && entree.lengthSq() > 0.01)
-            this.hisse = 0.3
+        // se hisser : en nageant contre un bord, on monte le long de la paroi et on passe par-dessus.
+        // On continue tant qu'on pousse contre le bord (1 s au plus) et on ne sort de l'eau qu'une fois
+        // posé dessus : avant, la nage s'arrêtait sous la margelle et on retombait (yo-yo côté nord).
+        const pousse = entree.lengthSq() > 0.01
+        if((this.nage || this.hisse > 0) && this.bloque && pousse && this.hisseTotal < 1)
+            this.hisse = Math.max(this.hisse, 0.3)
         if(this.hisse > 0)
         {
             this.hisse -= dt
-            if(this.nage && profondeur < 0.2)
-                this.nage = false
+            this.hisseTotal += dt
+            if(!pousse)
+                this.hisse = 0
+            // tant que les pieds ne dépassent pas la margelle, on continue de monter : là où le sol
+            // du terrain fait une pente au bord du bassin, on n'est plus « bloqué » et on retombait
+            else if(this.position.y < niveauEau + 0.45 && this.hisseTotal < 1)
+                this.hisse = Math.max(this.hisse, dt * 2)
         }
+        else if(this.auSol || !this.nage)
+            this.hisseTotal = 0
 
         // --- horizontal
         const vh = TMP.set(this.vitesse.x, 0, this.vitesse.z)
@@ -342,14 +482,23 @@ export class Pieton
         {
             const max = course ? R.patinsPoussee : R.patins
             const v = vh.length()
-            if(entree.lengthSq() > 0.01)
+            // freiner : la touche de frein, ou tirer à l'opposé de la glisse (arrêt en chasse-neige)
+            const oppose = v > 1 && entree.lengthSq() > 0.25 && (entree.x * vh.x + entree.z * vh.z) / (v * entree.length()) < -0.55
+            const frein = libre && (this.game.inputs.actions.get('brake').active || oppose)
+            this.freinePatins = frein && v > 0.5
+            if(frein && this.auSol)
+            {
+                vh.setLength(Math.max(0, v - R.freinPatins * dt))
+            }
+            else if(entree.lengthSq() > 0.01)
             {
                 // on tourne la glisse vers l'entrée, à vitesse angulaire limitée (dérapage)
                 const capVoulu = Math.atan2(entree.x, entree.z)
                 const capActuel = v > 0.3 ? Math.atan2(vh.x, vh.z) : capVoulu
                 const nouveau = angleVers(capActuel, capVoulu, this.auSol ? R.viragePatins : 1.2, dt)
                 const vitesseCible = Math.min(max, v + R.accelPatins * entree.length() * dt * (course ? 1.6 : 1))
-                vh.set(Math.sin(nouveau), 0, Math.cos(nouveau)).multiplyScalar(Math.max(vitesseCible, v * 0.995))
+                // l'élan se perd doucement, au même rythme quelle que soit la cadence d'image
+                vh.set(Math.sin(nouveau), 0, Math.cos(nouveau)).multiplyScalar(Math.max(vitesseCible, v * Math.exp(- 0.15 * dt)))
                 if(vh.length() > max)
                     vh.setLength(amortir(vh.length(), max, 2, dt))
             }
@@ -456,9 +605,12 @@ export class Pieton
         const p = this.corps.translation()
         this.corps.setNextKinematicTranslation({ x: p.x + m.x, y: p.y + m.y, z: p.z + m.z })
 
-        // chute hors du monde
-        if(p.y < -20)
-            this.game.player.respawn()
+        // chute hors du monde (une seule demande de retour, pas une par image)
+        if(p.y < -20 && !this.retourEnCours)
+        {
+            this.retourEnCours = true
+            this.game.player.respawn(null, () => { this.retourEnCours = false })
+        }
     }
 
     updatePostPhysics()
@@ -670,6 +822,7 @@ export class Pieton
     {
         this.indice = document.createElement('div')
         this.indice.className = 'yani-indice'
+        this.indice.setAttribute('role', 'status')
         document.body.appendChild(this.indice)
         const style = document.createElement('style')
         style.textContent = `
@@ -698,8 +851,10 @@ export class Pieton
             if(bouton)
             {
                 const libre = this.game.player.state === Player.STATE_DEFAULT && this.game.inputs.filters.has('wandering')
-                const texte = !this.actif && voiture.xzSpeed < 3 ? t({ fr: 'Descendre', en: 'Get out' })
-                    : this.actif && this.position.distanceTo(voiture.position) < 3.4 ? t({ fr: 'Monter', en: 'Get in' })
+                // dans une salle, la voiture est dehors, derrière le mur : pas de « Monter »
+                const dedans = !!this.game.salle?.batiment
+                const texte = !this.actif && voiture.xzSpeed < 3 ? t(TXT_DESCENDRE)
+                    : this.actif && !dedans && this.position.distanceTo(voiture.position) < 3.4 ? t(TXT_MONTER)
                     : null
                 if(libre && texte)
                 {
@@ -714,7 +869,7 @@ export class Pieton
 
             if(this.actif)
             {
-                const proche = this.position.distanceTo(voiture.position) < 3.4
+                const proche = !this.game.salle?.batiment && this.position.distanceTo(voiture.position) < 3.4
                 if(proche && !this.indiceVoiture && !this.tactile())
                 {
                     this.indiceVoiture = true

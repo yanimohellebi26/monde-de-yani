@@ -642,7 +642,9 @@ export class InteractivePoints
             let activeItem = null
             for(const item of this.items)
             {
-                const itemDistance = Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
+                // Yani : « proche » force le point (voiture arrêtée contre la façade, Batiments.js)
+                const force = typeof item.proche === 'function' && item.proche()
+                const itemDistance = force ? 0 : Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
                 // Yani : un point peut n'être proposé que dans certains cas (« Sortir » seulement dans la pièce)
                 const disponible = typeof item.disponible !== 'function' || item.disponible()
                 const isIn = disponible && itemDistance < (item.rayon ?? 2.5)

@@ -13,9 +13,11 @@ export class PhysicsVehicle
 
         this.steeringAmplitude = 0.5
         this.engineForceAmplitude = 300
-        this.boostMultiplier = 2
+        // Yani : turbo moins brutal, force ×2 au lieu de ×3, et plafonné : environ 1,45 fois la
+        // vitesse normale (28 u/s à l'écran contre 20), au lieu de 35 à 40 sans vrai plafond
+        this.boostMultiplier = 1
         this.topSpeed = 5
-        this.topSpeedBoost = 40
+        this.topSpeedBoost = 8
         this.brakeAmplitude = 35
         this.idleBrake = 0.06
         this.reverseBrake = 0.4

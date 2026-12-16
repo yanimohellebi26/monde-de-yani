@@ -14,8 +14,8 @@ export class DayCycles extends Cycles
     constructor()
     {
         const forcedProgress = import.meta.env.VITE_DAY_CYCLE_PROGRESS ? parseFloat(import.meta.env.VITE_DAY_CYCLE_PROGRESS) : null
-        // 6 minutes par journée ; on arrive au début de la nuit
-        super('🕜 Day Cycles', 6 * 60, forcedProgress, false, 0.3)
+        // 6 minutes par journée ; on arrive le matin (Yani : « démarrage de jour »)
+        super('🕜 Day Cycles', 6 * 60, forcedProgress, false, 0.02)
     }
 
     get presets()
@@ -52,13 +52,14 @@ export class DayCycles extends Cycles
 
         return [
             [
+                // Yani : la nuit tient environ un quart de la journée (avant : près de la moitié)
                 { properties: presets.day, stop: 0.0 }, // day
-                { properties: presets.day, stop: 0.15 }, // day
-                { properties: presets.dusk, stop: 0.25 }, // Dusk
-                { properties: presets.night, stop: 0.35 }, // Night
-                { properties: presets.night, stop: 0.6 }, // Night
-                { properties: presets.dawn, stop: 0.8 }, // Dawn
-                { properties: presets.day, stop: 0.9 }, // day
+                { properties: presets.day, stop: 0.46 }, // day
+                { properties: presets.dusk, stop: 0.56 }, // Dusk
+                { properties: presets.night, stop: 0.63 }, // Night
+                { properties: presets.night, stop: 0.79 }, // Night
+                { properties: presets.dawn, stop: 0.88 }, // Dawn
+                { properties: presets.day, stop: 0.95 }, // day
             ]
         ]
     }
@@ -66,10 +67,10 @@ export class DayCycles extends Cycles
     getIntervalDescriptions()
     {
         return [
-            { name: 'night', start: 0.25, end: 0.7 },
-            { name: 'deepNight', start: 0.35, end: 0.6 },
+            { name: 'night', start: 0.56, end: 0.84 },
+            { name: 'deepNight', start: 0.63, end: 0.79 },
             // Yani : les lampadaires s'allument dès le crépuscule et s'éteignent une fois l'aube passée
-            { name: 'eclairage', start: 0.19, end: 0.82 },
+            { name: 'eclairage', start: 0.51, end: 0.9 },
         ]
     }
 }

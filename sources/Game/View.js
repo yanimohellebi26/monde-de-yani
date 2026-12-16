@@ -55,6 +55,7 @@ export class View
         this.setFocusPoint()
         this.setZoom()
         this.setSpherical()
+        this.setDepart()
         this.setRoll()
         this.setCameras()
         this.setOptimalArea()
@@ -222,6 +223,10 @@ export class View
 
             if(this.game.quality.level === 0)
                 radiusMax *= 1 - this.zoom.speedAmplitude
+
+            // Yani : pendant la vue de départ, la zone couvre la caméra reculée (herbe, ombres, brouillard)
+            if(this.depart?.large)
+                radiusMax = Math.max(radiusMax, this.rayonDepart())
             
             const offset = new THREE.Vector3()
             offset.setFromSphericalCoords(radiusMax, this.spherical.phi, this.spherical.theta)
@@ -301,8 +306,7 @@ export class View
 
         this.game.inputs.events.on('zoom', (action) =>
         {
-            this.zoom.baseRatio -= action.value * this.zoom.sensitivity
-            this.zoom.baseRatio = clamp(this.zoom.baseRatio, 0, 1)
+            this.zoomer(- action.value * this.zoom.sensitivity)
         })
 
         this.game.inputs.events.on('zoomToggle', (action) =>
@@ -330,10 +334,80 @@ export class View
         }
     }
 
+    /** Yani : molette, pincement : 0 est la vue la plus lointaine, 1 la plus proche */
+    zoomer(pas)
+    {
+        this.zoom.baseRatio = clamp(this.zoom.baseRatio + pas, 0, 1)
+        // rapprocher la vue pendant la vue de départ la termine ; l'éloigner la laisse telle quelle
+        if(this.depart?.lance && pas > 0)
+            this.finirDepart()
+    }
+
+    /** Yani : inclinaison verticale (glisser vers le haut ou le bas), autour de celle de folio-2025 */
+    incliner(pas)
+    {
+        const phi = clamp(this.spherical.phi + pas, this.spherical.phiEdges.min, this.spherical.phiEdges.max)
+        if(phi !== this.spherical.phi)
+        {
+            this.spherical.phi = phi
+            this.optimalArea.needsUpdate = true
+        }
+    }
+
+    /**
+     * Yani : vue de départ. À l'arrivée, la caméra est bien plus reculée (la place, l'arche, la
+     * fontaine, le CV et les premiers bâtiments) ; au premier geste de conduite ou de zoom, elle
+     * revient en douceur à la distance de conduite habituelle.
+     */
+    setDepart()
+    {
+        // force : 0 pendant l'intro, 1 une fois sur l'île, puis 0 au premier geste
+        this.depart = { force: 0, large: true, lance: false, fini: false, base: 60 }
+
+        const finir = () =>
+        {
+            if(this.depart.fini)
+                return
+            this.depart.fini = true
+            gsap.to(this.depart, {
+                force: 0,
+                duration: 1.8,
+                ease: 'power2.inOut',
+                overwrite: true,
+                onComplete: () =>
+                {
+                    // la zone utile reprend sa taille de conduite : herbe et sol se recalculent une fois
+                    this.depart.large = false
+                    this.optimalArea.needsUpdate = true
+                    this.optimalArea.update()
+                    this.game.viewport.events.trigger('throttleChange')
+                }
+            })
+        }
+        this.finirDepart = finir
+
+        const gestes = [ 'forward', 'backward', 'left', 'right', 'boost', 'vehicule', 'interact' ]
+        this.game.inputs.events.on('actionStart', (action) =>
+        {
+            if(gestes.includes(action.name) && this.game.inputs.filters.has('wandering'))
+                finir()
+        })
+    }
+
+    /** distance de la caméra pendant la vue de départ (plus loin sur un écran étroit, comme la vue normale) */
+    rayonDepart()
+    {
+        return this.depart.base + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset * 1.2
+    }
+
     setSpherical()
     {
         this.spherical = {}
         this.spherical.phi = Math.PI * (this.game.quality.level === 0 ? 0.31 : 0.27)
+        // Yani : on peut redresser la vue (plus du dessus) ou l'abaisser un peu ; plus bas, l'herbe
+        // et le brouillard, dimensionnés pour l'angle d'origine, laisseraient voir leurs bords
+        this.spherical.phiDefault = this.spherical.phi
+        this.spherical.phiEdges = { min: this.spherical.phi - Math.PI * 0.12, max: this.spherical.phi + Math.PI * 0.025 }
         // Yani : au départ, la voiture regarde le portail (sud) ; la caméra est derrière, un peu de biais
         this.spherical.theta = Math.PI * 0.82
 
@@ -393,7 +467,7 @@ export class View
 
     setCameras()
     {
-        this.camera = new THREE.PerspectiveCamera(25, this.game.viewport.ratio, 0.1, 200)
+        this.camera = new THREE.PerspectiveCamera(this.champ(), this.game.viewport.ratio, 0.1, 200)
         this.camera.position.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
 
         this.defaultCamera = this.camera.clone()
@@ -564,18 +638,30 @@ export class View
         }
     }
 
+    /**
+     * Yani : sur un écran en hauteur (téléphone), le champ de 25° ne montrait qu'une bande de 11 m
+     * de large et la caméra reculait très loin pour compenser. On ouvre le champ vertical (jusqu'à
+     * 1,7 fois) pour garder de la largeur, et on recule d'autant moins.
+     */
+    champ()
+    {
+        const ratio = this.game.viewport.width / this.game.viewport.height
+        const k = this.champPortrait === false || ratio >= 1 ? 1 : Math.min(1 / ratio, 1.7)
+        this.ratioOverflow = Math.max(1, this.idealRatio / (ratio * k)) - 1
+        return THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(12.5)) * k))
+    }
+
     resize()
     {
-        this.ratioOverflow = Math.max(1, this.idealRatio / this.game.viewport.ratio) - 1
+        const fov = this.champ()
 
-        this.camera.aspect = this.game.viewport.width / this.game.viewport.height
-        this.camera.updateProjectionMatrix()
-
-        this.defaultCamera.aspect = this.game.viewport.width / this.game.viewport.height
-        this.defaultCamera.updateProjectionMatrix()
-
-        this.freeCamera.aspect = this.game.viewport.width / this.game.viewport.height
-        this.freeCamera.updateProjectionMatrix()
+        for(const camera of [ this.camera, this.defaultCamera, this.freeCamera ])
+        {
+            camera.aspect = this.game.viewport.width / this.game.viewport.height
+            camera.fov = fov
+            camera.updateProjectionMatrix()
+        }
+        this.optimalArea.needsUpdate = true
     }
 
     throttleResize()
@@ -596,16 +682,15 @@ export class View
                 // Focus point
                 if(action.active)
                 {
-                    // Yani : glisser fait tourner la caméra autour du joueur (souris, ou deux doigts)
-                    if(this.game.inputs.pointer.mode === Pointer.MODE_MOUSE || this.game.inputs.pointer.touches.length >= 2)
+                    // Yani : glisser à la souris fait tourner la caméra autour du joueur et l'incline.
+                    // Au doigt, c'est sources/yani/Tactile.js qui s'en charge (moitié droite, pincement),
+                    // en suivant chaque doigt : la moyenne des doigts mélangeait joystick et caméra.
+                    if(this.game.inputs.pointer.mode === Pointer.MODE_MOUSE)
                     {
                         const smallestSide = Math.min(this.game.viewport.width, this.game.viewport.height)
                         this.tourner(- this.game.inputs.pointer.delta.x / smallestSide * 4.2)
+                        this.incliner(- this.game.inputs.pointer.delta.y / smallestSide * 1.2)
                     }
-
-                    // Pinch
-                    this.zoom.baseRatio += this.game.inputs.pointer.pinch.distanceDelta * 0.005
-                    this.zoom.baseRatio = clamp(this.zoom.baseRatio, 0, 1)
                 }
             }
         })
@@ -668,16 +753,26 @@ export class View
     anticiper()
     {
         const game = this.game
-        const cible = new THREE.Vector3()
+        const cible = this.avanceCible ?? (this.avanceCible = new THREE.Vector3())
+        cible.set(0, 0, 0)
         if(this.mode === View.MODE_DEFAULT && !this.cinematic.active && this.focusPoint.isTracking)
         {
             const pieton = game.pieton
             if(pieton?.actif)
             {
-                const max = game.salle?.batiment ? 0.6 : 1.6
-                cible.set(pieton.vitesse.x, 0, pieton.vitesse.z).multiplyScalar(0.35)
+                // on voit un peu plus loin devant soi, davantage en patins
+                const salle = game.salle?.batiment
+                const max = salle ? 0.6 : pieton.patins ? 3.5 : 2.4
+                cible.set(pieton.vitesse.x, 0, pieton.vitesse.z).multiplyScalar(0.5)
                 if(cible.length() > max)
                     cible.setLength(max)
+                // dans une salle, la caméra vise entre le personnage et le milieu de la pièce :
+                // l'écran du cinéma, au fond, restait coupé en haut de l'image
+                if(salle?.interieur)
+                {
+                    cible.x += (salle.interieur.centre.x - pieton.position.x) * 0.7
+                    cible.z += (salle.interieur.centre.z - pieton.position.z) * 0.7
+                }
             }
             else if(game.physicalVehicle?.velocity)
             {
@@ -719,8 +814,9 @@ export class View
             {
                 // seule la part « vers l'avant » de la marche entraîne la caméra : marcher de côté ou vers
                 // la caméra ne la fait pas tourner (les touches suivent la caméra, sinon on tournerait en rond)
-                const avant = new THREE.Vector3(- Math.sin(this.spherical.theta), 0, - Math.cos(this.spherical.theta))
-                const aligne = (pieton.vitesse.x * avant.x + pieton.vitesse.z * avant.z) / v
+                const avantX = - Math.sin(this.spherical.theta)
+                const avantZ = - Math.cos(this.spherical.theta)
+                const aligne = (pieton.vitesse.x * avantX + pieton.vitesse.z * avantZ) / v
                 if(aligne > 0)
                 {
                     cap = Math.atan2(pieton.vitesse.x, pieton.vitesse.z)
@@ -756,7 +852,10 @@ export class View
     {
         // Gamepad Joystick map controls
         if(this.mode === View.MODE_DEFAULT && this.game.inputs.gamepad.joysticks.right.active && !this.cinematic.active)
+        {
             this.tourner(- this.game.inputs.gamepad.joysticks.right.x * 2.4 * this.game.ticker.delta)
+            this.incliner(- this.game.inputs.gamepad.joysticks.right.safeY * 0.6 * this.game.ticker.delta)
+        }
 
         this.setOrbite()
         this.suivre()
@@ -830,12 +929,32 @@ export class View
             if(this.focusPoint.isTracking && this.game.quality.level === 0)
                 this.zoom.ratio += this.zoom.speedAmplitude * zoomSpeedRatio
 
+            // Yani : dans une salle, la pièce tient dans l'écran : la caméra s'approche
+            if(this.game.salle?.batiment)
+                this.zoom.ratio = Math.max(this.zoom.ratio, 0.55)
+
+            // Yani : en patins, la caméra recule avec la vitesse (à pied le zoom de base reste au-dessus de 0,3)
+            const pieton = this.game.pieton
+            if(this.focusPoint.isTracking && pieton?.actif && pieton.patins)
+                this.zoom.ratio -= 0.3 * smoothstep(focusPointSpeed, 7, 14)
+
             this.zoom.smoothedRatio = lerp(this.zoom.smoothedRatio, this.zoom.ratio, this.game.ticker.delta * 10)
         }
 
         // Radius
         const radiusMax = this.spherical.radius.edges.max + this.ratioOverflow * this.spherical.radius.nonIdealRatioOffset
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, radiusMax, 1 - this.zoom.smoothedRatio)
+        // Yani : vue de départ, lancée à l'arrivée sur l'île (fin de l'intro)
+        if(!this.depart.lance && !this.depart.fini && this.game.inputs.filters.has('wandering'))
+        {
+            this.depart.lance = true
+            gsap.to(this.depart, { force: 1, duration: 1.75, ease: 'power2.inOut', overwrite: true })
+        }
+        // la voiture roule (clavier, manette, joystick), on descend : fin de la vue de départ
+        if(this.depart.lance && !this.depart.fini && (this.game.pieton?.actif || this.game.physicalVehicle?.xzSpeed > 2))
+            this.finirDepart()
+        if(this.depart.force > 0)
+            this.spherical.radius.current = lerp(this.spherical.radius.current, this.rayonDepart(), this.depart.force)
         this.spherical.offset.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
 
         // Position

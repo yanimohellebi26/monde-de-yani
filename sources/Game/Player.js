@@ -4,6 +4,8 @@ import { remapClamp, smallestAngle } from './utilities/maths.js'
 import * as THREE from 'three/webgpu'
 import { Inputs } from './Inputs/Inputs.js'
 import { clamp } from 'three/src/math/MathUtils.js'
+import layout from '../../blender/layout.json'
+import { t } from '../yani/langue.js'
 
 export class Player
 {
@@ -300,30 +302,8 @@ export class Player
         this.game.inputs.events.on('suspensionsBackRight', suspensionsUpdate)
         this.game.inputs.events.on('suspensionsBackLeft', suspensionsUpdate)
 
-        this.game.inputs.events.on('suspensions', () =>
-        {
-            if(this.game.inputs.mode === Inputs.MODE_TOUCH)
-                this.game.inputs.nipple.jump()
-        })
-
-        // Nipple tap jump
-        let nippleJumpTimeout = null
-        this.game.inputs.nipple.events.on('tap', () =>
-        {
-            this.game.inputs.nipple.jump()
-
-            for(let i = 0; i < 4; i++)
-                this.suspensions[i] = 'high'
-
-            if(nippleJumpTimeout)
-                clearTimeout(nippleJumpTimeout)
-            
-            nippleJumpTimeout = setTimeout(() =>
-            {
-                for(let i = 0; i < 4; i++)
-                    this.suspensions[i] = 'low'
-            }, 200)
-        })
+        // Yani : au tactile, le bouton « Sauter » passe par l'action « suspensions » (sources/yani/Tactile.js) ;
+        // l'ancien « toucher la voiture pour sauter » est retiré
     }
 
     setDistanceDriven()
@@ -481,7 +461,7 @@ export class Player
                 respawn.position,
                 respawn.rotation
             )
-            this.game.pieton?.teleporter(respawn.position)
+            this.game.pieton?.teleporter(respawn.position, respawn.rotation)
             
             this.state = Player.STATE_DEFAULT
             this.game.overlay.hide()
@@ -550,6 +530,12 @@ export class Player
         if(this.game.inputs.actions.get('backward').active)
             this.accelerating -= this.game.inputs.actions.get('backward').value
 
+        // Yani : joystick tactile, le haut accélère, le bas freine puis recule
+        const tactile = this.game.inputs.tactile
+        const joystick = tactile?.actif ? tactile.sortieCarree() : null
+        if(joystick && this.accelerating === 0)
+            this.accelerating = joystick.y
+
         /**
          * Boosting
          */
@@ -578,36 +564,9 @@ export class Player
         if(this.steering === 0 && this.game.inputs.gamepad.joysticks.left.active)
             this.steering = - this.game.inputs.gamepad.joysticks.left.safeX
 
-        /**
-         * Nipple
-         */
-        if(this.game.inputs.nipple.active && this.game.inputs.nipple.progress > 0)
-        {
-            if(!this.game.view.focusPoint.isTracking)
-            {
-                // Wait a few frames in case it a multi-touch
-                this.game.ticker.wait(5, () =>
-                {
-                    if(this.game.inputs.nipple.active)
-                        this.game.view.focusPoint.isTracking = true
-                })
-            }
-            this.accelerating = Math.pow(this.game.inputs.nipple.progress, 3)
-            // this.boosting = this.game.inputs.nipple.progress > 0.999
-
-            const angleDeltaAbs = Math.abs(this.game.inputs.nipple.smallestAngle)
-            const angleDeltaAbsNormalized = angleDeltaAbs / ((Math.PI * 2 - this.game.inputs.nipple.forwardAmplitude) / 2)
-            const angleDeltaSign = Math.sign(this.game.inputs.nipple.smallestAngle)
-            const steering = - Math.min(angleDeltaAbsNormalized, 1) * angleDeltaSign
-
-            this.steering = steering
-
-            if(!this.game.inputs.nipple.forward)
-            {
-                this.accelerating *= -1
-                this.steering *= -1
-            }
-        }
+        // Yani : joystick tactile, gauche et droite tournent
+        if(this.steering === 0 && joystick)
+            this.steering = - joystick.x
     }
 
     updatePostPhysics()
@@ -615,14 +574,18 @@ export class Player
         // Position (le piéton quand on est à pied)
         this.game.pieton?.updatePostPhysics()
         this.position.copy(this.game.pieton?.actif ? this.game.pieton.position : this.game.physicalVehicle.position)
-        this.position2 = new THREE.Vector2(this.position.x, this.position.z)
+        this.position2.set(this.position.x, this.position.z)
         
         // View > Focus point
         this.game.view.focusPoint.trackedPosition.copy(this.position)
 
         // View > Speed lines
-        if(this.boosting && this.accelerating && this.game.physicalVehicle.speed > 15)
+        const pieton = this.game.pieton
+        if(this.boosting && this.accelerating && this.game.physicalVehicle.speed > 12)
             this.game.view.speedLines.strength = 1
+        // Yani : en patins aussi, au-delà de la course à pied (vitesse interne : la moitié de la vitesse à l'écran)
+        else if(pieton?.actif && pieton.patins && pieton.auSol)
+            this.game.view.speedLines.strength = Math.min(0.75, Math.max(0, (Math.hypot(pieton.vitesse.x, pieton.vitesse.z) - 5.4) / 2.5))
         else
             this.game.view.speedLines.strength = 0
 
@@ -652,10 +615,22 @@ export class Player
             this.game.achievements.setProgress('fullDay', 1)
         }
 
-        // Sea achievement
-        const distanceToCenter = this.position2.length()
-        if(distanceToCenter > 120)
+        // Yani : distance au rivage, en « rayons d'île » (superellipse de blender/layout.json : 1 = le bord)
+        const ile = layout.ile
+        const rayonIle = Math.pow(Math.abs(this.position.x / ile.demi[0]) ** ile.n + Math.abs(this.position.z / ile.demi[1]) ** ile.n, 1 / ile.n)
+
+        // Sea achievement (« en voiture », dit le succès)
+        if(rayonIle > 1.2 && !this.game.pieton?.actif)
             this.game.achievements.setProgress('sea', 1)
+
+        // Yani : pas de bord du monde, on roulait sur le fond de la mer sans fin. Au-delà d'environ
+        // 35 m du rivage, fondu et retour au point de réapparition le plus proche, avec un mot.
+        if(rayonIle > 1.42 && !this.retourDuLarge && this.state === Player.STATE_DEFAULT)
+        {
+            this.retourDuLarge = true
+            this.game.pieton?.montrerIndice(t({ fr: 'Trop loin en mer : retour sur l\'île', en: 'Too far out at sea: back to the island' }), 3)
+            this.respawn(null, () => { this.retourDuLarge = false })
+        }
 
         // Go high achievements
         const elevation = Math.floor(this.position.y)

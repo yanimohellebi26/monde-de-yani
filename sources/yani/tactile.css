@@ -1,0 +1,194 @@
+/* Commandes tactiles (Tactile.js) : joystick à gauche, boutons d'action à droite */
+
+.game canvas { touch-action: none; }
+
+.yani-tactile {
+    --r: 60px;
+    display: none;
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+}
+html.is-mode-touch.input-filter-wandering .yani-tactile,
+html.is-mode-touch.input-filter-racing .yani-tactile { display: block; }
+
+/* l'ancien bandeau de boutons du moteur n'a plus que des boutons inutilisés ici */
+html.is-mode-touch .touch-buttons .overlay { display: none !important; }
+
+/* ------------------------------------------------------------ joystick */
+
+.yani-tactile .repos {
+    position: absolute;
+    left: calc(env(safe-area-inset-left, 0px) + 30px + var(--r));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 34px + var(--r));
+    width: 0;
+    height: 0;
+}
+
+.yani-tactile .joystick {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    transition: transform 0.18s ease-in;
+}
+.yani-tactile .joystick.actif { transition: none; }
+
+.yani-tactile .base {
+    position: absolute;
+    left: calc(var(--r) * -1);
+    top: calc(var(--r) * -1);
+    width: calc(var(--r) * 2);
+    height: calc(var(--r) * 2);
+    border-radius: 50%;
+    border: 2px solid rgba(238, 241, 255, 0.6);
+    background: radial-gradient(circle, rgba(12, 21, 48, 0.18), rgba(12, 21, 48, 0.48));
+    opacity: 0.5;
+    transition: opacity 0.2s ease-in;
+}
+.yani-tactile .joystick.actif .base,
+.yani-tactile.verrouille .base { opacity: 1; }
+
+.yani-tactile .pouce {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: calc(var(--r) * 0.8);
+    height: calc(var(--r) * 0.8);
+    margin: calc(var(--r) * -0.4);
+    border-radius: 50%;
+    background: rgba(238, 241, 255, 0.92);
+    box-shadow: 0 4px 14px rgba(5, 8, 20, 0.45);
+    transition: transform 0.16s ease-in;
+}
+.yani-tactile .joystick.actif .pouce { transition: none; }
+.yani-tactile.verrouille .joystick:not(.actif) .pouce { transform: translateY(calc(var(--r) * -1)); }
+
+/* verrou de course, au-dessus de l'anneau */
+.yani-tactile .verrou {
+    position: absolute;
+    left: -24px;
+    top: calc(var(--r) * -1.95 - 24px);
+    width: 48px;
+    height: 48px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: rgba(16, 22, 44, 0.78);
+    border: 2px solid rgba(238, 241, 255, 0.6);
+    color: #eef1ff;
+    opacity: 0;
+    transform: scale(0.8);
+    transition: opacity 0.18s ease-in, transform 0.18s ease-in, background 0.18s ease-in;
+}
+.yani-tactile .joystick.approche .verrou { opacity: 1; transform: none; }
+.yani-tactile .joystick.pret .verrou,
+.yani-tactile.verrouille .verrou { opacity: 1; transform: scale(1.1); background: #ffd36b; border-color: #ffd36b; color: #132445; }
+
+/* ------------------------------------------------------------ boutons d'action */
+
+.yani-tactile .actions {
+    position: absolute;
+    right: calc(env(safe-area-inset-right, 0px) + 16px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
+    width: 156px;
+    height: 156px;
+}
+
+.yani-tactile .rond {
+    position: absolute;
+    display: none;
+    place-items: center;
+    padding: 0 4px;
+    border-radius: 50%;
+    border: 2px solid rgba(238, 241, 255, 0.7);
+    background: rgba(16, 22, 44, 0.66);
+    color: #ffffff;
+    font: 800 13px/1.05 "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    text-align: center;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    pointer-events: auto;
+    touch-action: none;
+    box-shadow: 0 6px 18px rgba(5, 8, 20, 0.35);
+    transition: transform 0.1s ease-in, background 0.1s ease-in, border-color 0.1s ease-in;
+}
+.yani-tactile .rond.visible { display: grid; }
+.yani-tactile .rond.appui { transform: scale(0.92); background: rgba(255, 211, 107, 0.92); color: #132445; text-shadow: none; }
+.yani-tactile .rond.allume { border-color: #ffd36b; box-shadow: 0 0 0 3px rgba(255, 211, 107, 0.35), 0 6px 18px rgba(5, 8, 20, 0.35); }
+
+.yani-tactile .saut { right: 0; bottom: 0; width: 80px; height: 80px; font-size: 15px; }
+.yani-tactile .course { right: 94px; bottom: 2px; width: 62px; height: 62px; }
+.yani-tactile .patins { right: 11px; bottom: 94px; width: 58px; height: 58px; }
+.yani-tactile .frein { right: 86px; bottom: 80px; width: 58px; height: 58px; }
+
+/* boutons de contexte du moteur : Interagir, Descendre / Monter, Débloquer */
+.yani-tactile .contexte {
+    position: absolute;
+    right: 0;
+    bottom: 166px;
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: flex-end;
+    gap: 10px;
+}
+.yani-tactile .contexte .pilule {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    min-width: 132px;
+    min-height: 56px;
+    padding: 0 22px;
+    border-radius: 999px;
+    background: #ffd36b;
+    color: #132445;
+    font: 800 17px/1 "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    white-space: nowrap;
+    pointer-events: auto;
+    touch-action: none;
+    box-shadow: 0 6px 18px rgba(5, 8, 20, 0.4);
+    transition: transform 0.1s ease-in;
+}
+.yani-tactile .contexte .pilule.is-visible { display: flex; }
+.yani-tactile .contexte .pilule.appui { transform: scale(0.95); }
+.yani-tactile .contexte .voiture { background: #6fc3ff; }
+.yani-tactile .contexte .unstuck { background: rgba(16, 22, 44, 0.86); color: #eef1ff; border: 2px solid rgba(238, 241, 255, 0.7); }
+
+/* paysage : peu de hauteur, les boutons de contexte passent à gauche de la grappe */
+@media (max-height: 520px) {
+    .yani-tactile .contexte { right: 170px; bottom: 0; }
+}
+
+/* ------------------------------------------------------------ voisins */
+
+/* l'indication passe en haut : en bas, elle recouvrait « Descendre » */
+html.is-mode-touch .yani-indice {
+    bottom: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 104px);
+    max-width: calc(100vw - 32px);
+    text-align: center;
+}
+
+/* pêche : « Ferrer » au-dessus des boutons d'action */
+html.is-mode-touch .yani-peche {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
+    flex-direction: column;
+}
+@media (max-height: 520px) {
+    html.is-mode-touch .yani-peche { bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yani-tactile .joystick, .yani-tactile .pouce, .yani-tactile .verrou, .yani-tactile .rond { transition: none; }
+}
+
+/* au tactile, pas de touche E à rappeler sur « Ferrer » */
+html.is-mode-touch .yani-peche button small { display: none; }
+
+/* cibles tactiles de 44 px au moins (Lighthouse) : « Ranger la canne » et « Sortir » d'une salle */
+html.is-mode-touch .yani-peche .ranger,
+html.is-mode-touch .yani-salle .sortir { min-height: 44px; }
