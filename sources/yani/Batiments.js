@@ -5,6 +5,8 @@ import { InteractivePoints } from '../Game/InteractivePoints.js'
 import { remplirImage } from './Affiches.js'
 import { t, anglais } from './langue.js'
 
+const REL = new THREE.Vector3()
+
 /** texte des points d'interaction, par clé (refPoint<Clé> dans blender/batiments.py et decor.py) */
 const ETIQUETTES = {
     classement: { fr: 'Mon classement', en: 'My ranking' },
@@ -111,7 +113,7 @@ class Batiment extends Area
             let dedans = false
             if(pieton?.actif)
             {
-                const rel = pieton.position.clone().sub(info.centre)
+                const rel = REL.copy(pieton.position).sub(info.centre)
                 const marge = ici ? -0.15 : 0.45
                 dedans = Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur - marge
                     && Math.abs(rel.dot(info.axeZ)) < info.demiP + d.mur - marge
@@ -145,7 +147,17 @@ class Batiment extends Area
         this.game.ticker.events.on('tick', () =>
         {
             const salle = this.game.salle
-            if(!this.haut || salle?.batiment)
+            if(!this.haut)
+                return
+            // dans sa propre salle, le toit reste caché : le test de champ d'Area (priorité 10)
+            // réaffichait tous les objets du bâtiment, toit compris, en revenant dans le champ
+            if(salle?.batiment === this)
+            {
+                if(this.haut.visible)
+                    this.haut.visible = false
+                return
+            }
+            if(salle?.batiment)
                 return
 
             const pieton = this.game.pieton
@@ -179,7 +191,8 @@ class Batiment extends Area
             const maintenant = this.game.ticker.elapsed
             if(t0 <= t1)
                 cacheJusqua = maintenant + 0.6
-            const visible = maintenant > cacheJusqua
+            // hors champ, Area a tout caché : on ne remet pas le toit seul
+            const visible = maintenant > cacheJusqua && this.frustum?.isIn !== false
             if(this.haut.visible !== visible)
                 this.haut.visible = visible
         }, 14)
@@ -202,7 +215,8 @@ class Batiment extends Area
         const sol = dehors.y
         const le = (d, y) => dehors.clone().addScaledVector(axe, d).setY(y)
         const arriveeDedans = le(4.4, sol + 0.3)
-        const arriveeDehors = le(-0.9, 0.3)
+        // sol : hauteur de la porte (avant, 0,3 absolu : on tombait ou on se coinçait devant une porte surélevée)
+        const arriveeDehors = le(-0.9, sol + 0.3)
         const capDedans = Math.atan2(axe.x, axe.z)
         const boutons = [
             () => { this.game.inputs.interactiveButtons.addItems(['interact']) },
@@ -218,12 +232,16 @@ class Batiment extends Area
             () =>
             {
                 const pieton = this.game.pieton
+                const garer = this.contact === this && !pieton.actif
                 this.game.inputs.interactiveButtons.clearItems()
                 this.game.salle.entrer(this, () =>
                 {
+                    // arrivé en fonçant sur une façade : la voiture est garée devant la porte
+                    if(garer)
+                        this.garer()
                     if(!pieton.actif)
                         pieton.descendre(true)
-                    pieton.placer(arriveeDedans)
+                    pieton.placer(this.arriveeLibre())
                     pieton.cap = capDedans
                 })
             },
@@ -231,6 +249,35 @@ class Batiment extends Area
         )
         entrer.rayon = 4
         entrer.disponible = () => this.game.salle.batiment !== this
+        // contre une façade en voiture, le point est proposé où qu'on soit (Batiments.surveillerContacts)
+        entrer.proche = () => this.contact === this
+        this.pointEntrer = entrer
+        this.positionEntrer = le(0, sol + 1.3)
+
+        // Au cinéma, 4,4 m après la porte tombait dans les gradins et les sièges : on cherche la première
+        // place où le personnage tient, en revenant vers la porte puis de part et d'autre.
+        this.arriveeLibre = () =>
+        {
+            const pieton = this.game.pieton
+            for(const d of [ 4.4, 3.6, 2.8, 2.0, 1.4 ])
+                for(const cote of [ 0, 1, -1, 2, -2 ])
+                {
+                    const p = le(d, sol).addScaledVector(this.axeX, cote * 0.9)
+                    const pose = pieton.poserSur(p.x, p.z, sol + 1.8, sol + 0.6)
+                    if(pose)
+                        return pose
+                }
+            return arriveeDedans
+        }
+
+        // à 5 m de la porte, le nez vers l'extérieur
+        const place = le(-5, sol + 1.25)
+        const rotation = Math.atan2(axe.z, - axe.x)
+        this.garer = () =>
+        {
+            const voiture = this.game.physicalVehicle
+            voiture.moveTo(place, rotation)
+        }
 
         const sortir = this.game.interactivePoints.create(
             le(2.3, sol + 1.3),
@@ -245,6 +292,8 @@ class Batiment extends Area
             ...boutons
         )
         sortir.disponible = () => this.game.salle.batiment === this
+        // on arrive à 4,4 m de la porte : avec le rayon par défaut (2,5), « Sortir » était proposé d'emblée
+        sortir.rayon = 1.7
         this.sortie = () =>
         {
             if(this.game.salle.batiment !== this)
@@ -326,5 +375,87 @@ export class Batiments
             const id = child.name
             this.items.set(id, new Batiment(child, id, { decor: true }))
         }
+
+        this.surveillerContacts()
+    }
+
+    /**
+     * Foncer sur un bâtiment propose d'entrer (demande de Yani) : la voiture touche une façade (choc),
+     * ou reste arrêtée contre un mur une demi-seconde. Le point « Entrer » de la porte s'affiche alors
+     * au-dessus de la voiture ; l'accepter gare la voiture devant la porte et fait entrer à pied.
+     */
+    surveillerContacts()
+    {
+        const batiments = [ ...this.items.values() ].filter((b) => b.interieur && b.pointEntrer)
+        const rel = new THREE.Vector3()
+        let actuel = null
+        let arret = 0
+        let vitessePrecedente = 0
+
+        const proposer = (batiment) =>
+        {
+            if(actuel === batiment)
+                return
+            if(actuel)
+                retirer()
+            actuel = batiment
+            batiment.contact = batiment
+            this.game.interactivePoints.needsTest = true
+        }
+        const retirer = () =>
+        {
+            if(!actuel)
+                return
+            actuel.contact = null
+            actuel.pointEntrer.group.position.copy(actuel.positionEntrer)
+            actuel = null
+            this.game.interactivePoints.needsTest = true
+        }
+
+        this.game.ticker.events.on('tick', () =>
+        {
+            const game = this.game
+            const voiture = game.physicalVehicle
+            if(!voiture || !game.pieton || game.pieton.actif || game.salle?.batiment || game.player.state !== 1)
+            {
+                retirer()
+                arret = 0
+                return
+            }
+
+            // le bâtiment le plus proche, et la distance du centre de la voiture à sa façade
+            let meilleur = null
+            let distance = Infinity
+            for(const b of batiments)
+            {
+                const i = b.interieur
+                rel.copy(voiture.position).sub(i.centre)
+                const dx = Math.max(0, Math.abs(rel.dot(i.axeX)) - (i.demiL + b.dimensions.mur))
+                const dz = Math.max(0, Math.abs(rel.dot(i.axeZ)) - (i.demiP + b.dimensions.mur))
+                const d = Math.hypot(dx, dz)
+                if(d < distance)
+                {
+                    distance = d
+                    meilleur = b
+                }
+            }
+
+            const vitesse = voiture.xzSpeed
+            const dt = game.ticker.delta
+            const contre = meilleur && distance < 2
+            // choc : la voiture perd d'un coup sa vitesse contre la façade
+            const choc = contre && vitessePrecedente > 2.5 && vitessePrecedente - vitesse > 2
+            vitessePrecedente = vitesse
+            arret = contre && vitesse < 0.8 ? arret + dt : 0
+
+            if(contre && (choc || arret > 0.5))
+                proposer(meilleur)
+            else if(actuel && (actuel !== meilleur || distance > 2.8 || vitesse > 3.5))
+                retirer()
+
+            // l'étiquette suit la voiture
+            if(actuel)
+                actuel.pointEntrer.group.position.set(voiture.position.x, voiture.position.y + 1.9, voiture.position.z)
+        }, 8)
     }
 }
