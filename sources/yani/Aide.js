@@ -1,6 +1,8 @@
 import { Game } from '../Game/Game.js'
 import './aide.css'
 import { langue, t, changerLangue } from './langue.js'
+import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus } from './focus.js'
+import { reprise } from './reprise.js'
 
 /**
  * « Comment jouer » : s'ouvre une fois, à la fin de l'intro, puis revient avec le bouton « ? ».
@@ -36,7 +38,7 @@ export class Aide
         this.setCarte()
 
         // première visite : on attend la fin de l'intro (Reveal détruit l'intro à l'étape 2)
-        const raccourci = location.hash.includes('skip')
+        const raccourci = location.hash.includes('skip') || !!reprise
         if(!this.vue && !raccourci)
         {
             const attendre = () =>
@@ -57,7 +59,12 @@ export class Aide
         this.bouton.className = 'yani-aide-bouton'
         this.bouton.setAttribute('aria-label', t({ fr: 'Comment jouer', en: 'How to play' }))
         this.bouton.innerHTML = '<span class="interieur"><span class="point">?</span></span>'
-        this.bouton.addEventListener('click', () => this.ouvrir())
+        this.bouton.addEventListener('click', (event) =>
+        {
+            lacherSiPointeur(event)
+            this.ouvrir()
+        })
+        boutonHud(this.bouton)
         document.querySelector('.game')?.appendChild(this.bouton) ?? document.body.appendChild(this.bouton)
     }
 
@@ -78,7 +85,10 @@ export class Aide
         this.element.addEventListener('keydown', (event) =>
         {
             event.stopPropagation()
-            if(event.key === 'Escape' || event.key === 'Enter')
+            garderFocus(this.element.querySelector('.carte') ?? this.element, event)
+            // Entrée ferme la carte, sauf sur un bouton ou un lien : c'est lui qu'elle active (« English »…)
+            const surCommande = event.target.closest?.('button, a, input')
+            if(event.key === 'Escape' || (event.key === 'Enter' && !surCommande))
             {
                 event.preventDefault()
                 this.fermer()
@@ -138,7 +148,7 @@ export class Aide
         const avant = this.filtresAvant?.filter((f) => f !== 'aide') ?? []
         for(const filtre of (avant.length ? avant : [ 'wandering' ]))
             this.game.inputs.filters.add(filtre)
-        this.game.canvasElement?.focus?.()
+        rendreFocus()
 
         if(!this.vue)
         {
