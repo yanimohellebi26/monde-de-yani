@@ -1,0 +1,94 @@
+/*
+ * La pêche : un carnet de pêcheur. Papier ligné à spirale, encre bleue, photo de la prise tenue par
+ * deux bouts d'adhésif, tampon du jour, bâtons comptés par cinq. Un poisson au crayon attend dans
+ * les cases pas encore remplies.
+ */
+#yani-panneau[data-lieu='peche'] {
+    --papier: #f3ecdb;
+    --fond: var(--papier);
+    --texte: #1d2a44;
+    --texte-2: #4b566e;
+    --accent: #1f4f9a;
+    --sur-accent: #fbf7ec;
+    --filet: rgba(110, 145, 175, 0.38);
+    --police-titre: 'Caveat', cursive;
+    --ligne: 2rem;
+
+    & .objet {
+        background:
+            radial-gradient(circle at 50% 50%, #0e1a33 0 5px, transparent 5.5px) 0 9px / 30px 14px repeat-x,
+            linear-gradient(90deg, transparent 2.6rem, rgba(201, 94, 82, 0.55) 2.6rem calc(2.6rem + 1.5px), transparent calc(2.6rem + 1.5px)),
+            repeating-linear-gradient(180deg, transparent 0 calc(var(--ligne) - 1px), var(--filet) calc(var(--ligne) - 1px) var(--ligne)) 0 2.6rem,
+            var(--img-papier) center / 420px,
+            var(--papier);
+        background-blend-mode: normal, normal, normal, multiply, normal;
+    }
+    /* les anneaux de la spirale, par-dessus les trous */
+    & .objet::before {
+        content: '';
+        position: absolute;
+        inset: -5px 0 auto;
+        height: 22px;
+        z-index: 2;
+        pointer-events: none;
+        background: linear-gradient(90deg, transparent 12px, #9aa3b0 12px 14px, #dfe4ea 14px 16px, #7b8492 16px 18px, transparent 18px) 0 0 / 30px 100% repeat-x;
+    }
+    & .tete { padding: 2.3rem var(--marge) 0.5rem 3.4rem; padding-right: 4.6rem; }
+    & .tete h2 { font: 700 2.5rem/1 var(--police-titre); color: var(--accent); letter-spacing: 0; }
+    & .tete p { font-size: 0.98rem; }
+    & .corps { padding-left: 3.4rem; }
+
+    & .tampon {
+        display: inline-block;
+        padding: 0.2rem 0.6rem 0.15rem;
+        border: 2.5px solid currentColor;
+        border-radius: 4px;
+        outline: 1px solid currentColor;
+        outline-offset: 2px;
+        color: #26408f;
+        font: 400 1.05rem/1.2 'Bebas Neue', Impact, sans-serif;
+        letter-spacing: 0.08em;
+        transform: rotate(-4deg);
+        mix-blend-mode: multiply;
+        opacity: 0.88;
+    }
+    & .tampon.rouge { color: #b02a22; transform: rotate(3deg); }
+    & .prise { gap: 0.9rem 1.1rem; padding: 0.4rem 0 0.2rem; }
+    & .compte { display: inline-flex; align-items: center; gap: 0.6rem; font: 600 1.35rem/1 'Caveat', cursive; color: var(--texte); }
+    & .batons { display: inline-flex; color: #3b3f48; opacity: 0.8; }
+
+    /* la photo de la prise, tenue par deux bouts d'adhésif */
+    & .photo { position: relative; padding: 7px 7px 8px; background: #fdfcf8; box-shadow: 0 1px 2px rgba(30, 30, 40, 0.25), 0 10px 20px -12px rgba(30, 30, 40, 0.55); transform: rotate(-0.7deg); }
+    & .photo::before,
+    & .photo::after { content: ''; position: absolute; top: -9px; width: 74px; height: 22px; background: rgba(226, 205, 142, 0.78); box-shadow: 0 1px 1px rgba(0, 0, 0, 0.12); }
+    & .photo::before { left: 8%; transform: rotate(-5deg); }
+    & .photo::after { right: 8%; transform: rotate(4deg); }
+    & .projet-image { display: block; width: 100%; height: auto; object-fit: cover; background: #dfe3e8; }
+    & .projet-image.figure { background: #fff; object-fit: contain; padding: 0.4rem; }
+    & .projet > p { margin: 1.1rem 0 0; }
+    & .projet > .liens { margin-top: 1.1rem; }
+    & .projet > .technos { margin-top: 0.7rem; font: 500 1.3rem/1.35 'Caveat', cursive; color: var(--accent); }
+
+    /* les boutons : une étiquette tracée au stylo */
+    & .bouton { border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; font: 700 1.3rem/1 'Caveat', cursive; padding: 0.5rem 1.2rem; }
+    & .bouton:hover { transform: rotate(-1deg); filter: none; background: #173c78; }
+    & .bouton.discret { box-shadow: none; border: 2px solid var(--accent); color: var(--accent); }
+    & .bouton.discret:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); box-shadow: none; }
+
+    /* la collection : une page de photos collées, et des cases au crayon pour ce qui reste à pêcher */
+    & .collection { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 1.3rem 1rem; padding-top: 0.4rem; }
+    & .photo-prise { position: relative; padding: 6px 6px 0; border: 0; background: #fdfcf8; color: var(--texte); font: inherit; text-align: left; cursor: pointer; box-shadow: 0 1px 2px rgba(30, 30, 40, 0.25), 0 10px 18px -12px rgba(30, 30, 40, 0.6); transform: rotate(var(--penche, 0deg)); transition: transform 0.25s var(--survol), box-shadow 0.25s var(--survol); }
+    & .photo-prise::before { content: ''; position: absolute; top: -8px; left: calc(50% - 30px); width: 60px; height: 18px; background: rgba(226, 205, 142, 0.78); transform: rotate(-3deg); }
+    & .photo-prise:hover { transform: rotate(0deg) translateY(-4px); box-shadow: 0 2px 3px rgba(30, 30, 40, 0.25), 0 18px 24px -14px rgba(30, 30, 40, 0.7); }
+    & .photo-prise img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #dfe3e8; }
+    & .photo-prise span { display: block; padding: 0.35rem 0.1rem 0.45rem; font: 600 1.15rem/1.1 'Caveat', cursive; color: var(--accent); }
+    & .inconnu { position: relative; display: grid; align-content: end; justify-items: center; aspect-ratio: 3 / 2.45; padding: 0.4rem; border: 1.5px dashed #8b8f99; border-radius: 3px; color: var(--texte-2); transform: rotate(var(--penche, 0deg)); background: var(--img-poisson) center 38% / 78% no-repeat; mix-blend-mode: multiply; }
+    & .inconnu b { position: absolute; top: 0.25rem; right: 0.55rem; font: 700 1.7rem/1 'Caveat', cursive; color: #6b7080; }
+    & .inconnu span { font: 600 1.1rem/1 'Caveat', cursive; }
+
+    @media (max-width: 560px) {
+        & .tete, & .corps { padding-left: 2.2rem; }
+        & .objet { background-position: 0 9px, -1.2rem 0, 0 2.6rem, center, 0 0; }
+        & .collection { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+}

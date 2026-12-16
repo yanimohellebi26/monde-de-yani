@@ -1,15 +1,32 @@
-/* Panneau de contenu des bâtiments : glisse depuis la droite, une couleur et une police par pièce. */
+/*
+ * Panneau de contenu des bâtiments.
+ *
+ * Ce fichier tient le cadre commun : le plateau bleu nuit qui glisse depuis la droite, le bouton de
+ * fermeture, les marges, le défilement et les blocs de base. Dans le plateau, `.objet` prend la
+ * matière du lieu (data-lieu) : un fichier par lieu dans panneaux/.
+ *
+ * Variables qu'un lieu redéfinit : --fond, --texte, --texte-2, --accent, --filet, --creux,
+ * --police-titre, --police. Les images arrivent par --img-<nom>, posées par Panneau.js à l'ouverture.
+ */
 #yani-panneau {
     --nuit: #0e1a33;
     --encre: #132445;
     --encre-2: #1a2f57;
     --lune: #e8eef9;
     --lune-2: #a9b6d3;
-    --accent: #ffb547;
-    --police-titre: 'Bricolage Grotesque', system-ui, sans-serif;
+
+    --fond: var(--encre);
+    --texte: var(--lune);
+    --texte-2: var(--lune-2);
+    --accent: #f2c14e;
+    --sur-accent: #111a2e;
+    --filet: rgba(232, 238, 249, 0.12);
+    --creux: rgba(0, 0, 0, 0.2);
+    --police-titre: 'Fraunces', Georgia, serif;
     --police: 'Bricolage Grotesque', system-ui, sans-serif;
     --sortie: cubic-bezier(0.22, 0.8, 0.24, 1);
     --survol: cubic-bezier(0.55, 0, 1, 0.45);
+    --marge: 1.4rem;
 
     position: fixed;
     top: 12px;
@@ -19,14 +36,13 @@
     z-index: 60;
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    color: var(--lune);
+    padding: 7px;
     font-family: var(--police);
     font-size: 16px;
     -webkit-font-smoothing: antialiased;
-    background: color-mix(in srgb, var(--encre) 95%, transparent);
+    background: color-mix(in srgb, var(--nuit) 94%, transparent);
     backdrop-filter: blur(14px);
-    border: 1px solid rgba(232, 238, 249, 0.08);
+    border: 1px solid rgba(232, 238, 249, 0.1);
     border-radius: 22px;
     box-shadow: -20px 0 60px -20px rgba(0, 0, 0, 0.6);
     transform: translateX(calc(100% + 30px));
@@ -42,287 +58,195 @@
 }
 #yani-panneau.large { width: min(900px, calc(100vw - 24px)); }
 
-#yani-panneau .tete {
+/* l'objet : la matière du lieu, dans le plateau */
+#yani-panneau .objet {
     position: relative;
-    padding: 1.3rem 1.4rem 1rem;
-    border-bottom: 1px solid rgba(232, 238, 249, 0.07);
-    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 18%, transparent), transparent);
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border-radius: 15px;
+    background: var(--fond);
+    color: var(--texte);
 }
-#yani-panneau .tete h2 {
-    margin: 0;
-    padding-right: 3rem;
-    font: 400 2.1rem/1.05 var(--police-titre);
-    letter-spacing: -0.01em;
-    color: var(--lune);
-}
-#yani-panneau .tete p { margin: 0.45rem 0 0; color: var(--lune-2); line-height: 1.4; }
+
+/* le bouton de fermeture : le même partout, au même endroit, quelle que soit la matière dessous */
 #yani-panneau .fermer {
     position: absolute;
-    top: 0.85rem;
-    right: 0.85rem;
+    top: 15px;
+    right: 15px;
+    z-index: 5;
     width: 44px;
     height: 44px;
     display: grid;
     place-items: center;
-    border: 0;
+    border: 1px solid rgba(232, 238, 249, 0.28);
     border-radius: 12px;
-    background: rgba(232, 238, 249, 0.08);
+    background: var(--nuit);
     color: var(--lune);
-    font-size: 1.1rem;
+    font: 400 1.1rem/1 'Bricolage Grotesque', system-ui, sans-serif;
     cursor: pointer;
-    transition: background 0.2s var(--survol);
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.7);
+    transition: background 0.2s var(--survol), border-color 0.2s var(--survol);
 }
-#yani-panneau .fermer:hover { background: rgba(232, 238, 249, 0.18); }
+#yani-panneau .fermer:hover { background: #20386b; border-color: rgba(232, 238, 249, 0.6); }
 #yani-panneau :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-/* liste d'exemple : signalée, sans crier (une mention discrète sous le titre) */
-#yani-panneau .exemple {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-    margin-top: 0.5rem;
-    color: var(--lune-2);
-    font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    opacity: 0.8;
+#yani-panneau .fermer:focus-visible { outline: 2px solid #ffd76a; box-shadow: 0 0 0 4px var(--nuit); }
+
+#yani-panneau .tete {
+    position: relative;
+    flex: none;
+    padding: 1.25rem var(--marge) 1rem;
+    padding-right: 4.6rem;
 }
-#yani-panneau .exemple::before {
-    content: '';
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: #ffb547;
-    opacity: 0.8;
+#yani-panneau .tete h2 {
+    margin: 0;
+    font: 400 2.1rem/1.05 var(--police-titre);
+    letter-spacing: -0.01em;
+    color: var(--texte);
+    text-wrap: balance;
+}
+#yani-panneau .tete p { margin: 0.45rem 0 0; color: var(--texte-2); line-height: 1.4; }
+/* liste d'exemple : signalée, sans crier (une mention sous le titre) */
+#yani-panneau .exemple {
+    display: inline-block;
+    margin-top: 0.5rem;
+    color: var(--texte-2);
+    font-size: 0.78rem;
+    font-weight: 500;
 }
 #yani-panneau .corps {
     flex: 1;
+    min-height: 0;
     overflow-y: auto;
-    padding: 1.1rem 1.4rem 1.6rem;
+    overscroll-behavior: contain;
+    padding: 1.1rem var(--marge) 1.6rem;
     scrollbar-width: thin;
-    scrollbar-color: rgba(232, 238, 249, 0.2) transparent;
+    scrollbar-color: color-mix(in srgb, var(--texte) 30%, transparent) transparent;
 }
 
-/* blocs */
+/* blocs de base */
 #yani-panneau .ligne { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
 #yani-panneau .pile > * + * { margin-top: 0.9rem; }
-#yani-panneau .discret { color: var(--lune-2); }
+#yani-panneau .discret { color: var(--texte-2); }
 #yani-panneau p { line-height: 1.55; }
 #yani-panneau .etoiles { color: var(--accent); letter-spacing: 0.08em; white-space: nowrap; }
-#yani-panneau .etoiles .off { opacity: 0.25; }
-#yani-panneau .gros-chiffre { font: 800 3.2rem/1 var(--police); letter-spacing: -0.04em; }
+#yani-panneau .etoiles .off { opacity: 0.28; }
 #yani-panneau .bouton {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 0.5rem;
-    padding: 0.65rem 1rem;
+    min-height: 44px;
+    padding: 0.6rem 1rem;
     border: 0;
-    border-radius: 12px;
+    border-radius: 10px;
     background: var(--accent);
-    color: #111;
-    font: 800 0.95rem var(--police);
+    color: var(--sur-accent);
+    font: 700 0.95rem var(--police);
     text-decoration: none;
     cursor: pointer;
-    transition: transform 0.2s var(--survol), filter 0.2s var(--survol);
+    transition: transform 0.2s var(--survol), filter 0.2s var(--survol), background 0.2s var(--survol), color 0.2s var(--survol), box-shadow 0.2s var(--survol);
 }
-#yani-panneau .bouton:hover { transform: translateY(-1px); filter: brightness(1.1); }
-#yani-panneau .bouton.discret { background: rgba(232, 238, 249, 0.08); color: var(--lune); }
+#yani-panneau .bouton:hover { filter: brightness(1.08); }
+#yani-panneau .bouton.discret { background: transparent; color: var(--texte); box-shadow: inset 0 0 0 1.5px var(--filet); }
+#yani-panneau .bouton.discret:hover { box-shadow: inset 0 0 0 1.5px var(--texte-2); filter: none; }
 #yani-panneau .liens { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 
-#yani-panneau .filtres { display: flex; flex-wrap: wrap; gap: 0.75rem 0.4rem; margin-bottom: 0.8rem; }
-#yani-panneau .filtres button {
-    position: relative;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid rgba(232, 238, 249, 0.14);
-    border-radius: 999px;
-    background: transparent;
-    color: var(--lune);
-    font: 500 0.88rem var(--police);
-    cursor: pointer;
-    transition: background 0.2s var(--survol), border-color 0.2s var(--survol);
-}
-/* la pastille reste fine, la zone qu'on touche fait 44 px de haut */
-#yani-panneau .filtres button::after { content: ''; position: absolute; inset: -7px -2px; }
-#yani-panneau .filtres button:hover { border-color: rgba(232, 238, 249, 0.35); }
-#yani-panneau .filtres button[aria-pressed='true'] { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
 #yani-panneau .recherche {
     width: 100%;
-    margin-bottom: 0.8rem;
-    padding: 0.7rem 0.9rem;
-    border: 1px solid rgba(232, 238, 249, 0.14);
-    border-radius: 12px;
-    background: rgba(0, 0, 0, 0.2);
-    color: var(--lune);
+    min-height: 44px;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--filet);
+    border-radius: 10px;
+    background: var(--creux);
+    color: var(--texte);
     font: inherit;
 }
+#yani-panneau .recherche::placeholder { color: var(--texte-2); opacity: 1; }
+#yani-panneau .outils { display: grid; gap: 0.7rem; margin: 0 0 0.9rem; }
+#yani-panneau .filtres { display: flex; flex-wrap: wrap; gap: 0.5rem 0.4rem; }
+#yani-panneau .filtres button,
+#yani-panneau .tri {
+    position: relative;
+    min-height: 44px;
+    padding: 0.35rem 0.8rem;
+    border: 0;
+    background: none;
+    color: var(--texte);
+    font: 500 0.92rem var(--police);
+    cursor: pointer;
+}
+#yani-panneau .tri { justify-self: start; }
 
 #yani-panneau .liste { list-style: none; margin: 0; padding: 0; }
 #yani-panneau .liste .ligne-liste {
+    position: relative;
     display: grid;
-    grid-template-columns: 2.2rem 52px 1fr auto;
+    grid-template-columns: 2rem 46px minmax(0, 1fr) auto;
     gap: 0.8rem;
     align-items: center;
     width: 100%;
     min-height: 44px;
-    padding: 0.55rem 0.4rem;
+    padding: 0.5rem 0.4rem;
     border: 0;
-    border-radius: 12px;
     background: transparent;
     color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
-    transition: background 0.25s var(--survol);
 }
-#yani-panneau .liste .ligne-liste > span:nth-child(3) { min-width: 0; }
 #yani-panneau .liste .t,
 #yani-panneau .liste .s { display: block; }
-#yani-panneau .liste .ligne-liste:hover,
-#yani-panneau .liste li.choisi .ligne-liste { background: rgba(232, 238, 249, 0.07); }
-#yani-panneau .liste .rang { text-align: right; font-weight: 800; color: var(--lune-2); font-variant-numeric: tabular-nums; }
-#yani-panneau .liste img,
-#yani-panneau .liste .vide {
-    display: block;
-    width: 52px;
-    height: 74px;
-    object-fit: cover;
-    border-radius: 6px;
-    background: var(--encre-2);
-}
-#yani-panneau .liste.carre img,
-#yani-panneau .liste.carre .vide { height: 52px; }
 #yani-panneau .liste .t { font-weight: 700; line-height: 1.25; }
-#yani-panneau .liste .s { font-size: 0.86rem; color: var(--lune-2); }
-
-#yani-panneau .fiche {
-    display: grid;
-    grid-template-columns: 140px 1fr;
-    gap: 1.1rem;
-    align-items: start;
-    margin-bottom: 1rem;
-    padding: 1rem;
-    border-radius: 16px;
-    background: rgba(0, 0, 0, 0.18);
-}
-#yani-panneau .fiche img,
-#yani-panneau .fiche .vide {
-    display: block;
-    width: 140px;
-    aspect-ratio: 2 / 3;
-    object-fit: cover;
-    border-radius: 8px;
-    background: var(--encre-2);
-}
-#yani-panneau .fiche.carre img,
-#yani-panneau .fiche.carre .vide { aspect-ratio: 1; }
-#yani-panneau .fiche h3 { margin: 0 0 0.3rem; font: 400 1.55rem/1.1 var(--police-titre); }
-#yani-panneau .fiche p { margin: 0; }
+#yani-panneau .liste .s { font-size: 0.86rem; color: var(--texte-2); }
+#yani-panneau .liste .rang { text-align: right; font-weight: 800; color: var(--texte-2); font-variant-numeric: tabular-nums; }
+#yani-panneau .liste img,
+#yani-panneau .liste .vide { display: block; width: 46px; height: 66px; object-fit: cover; background: var(--creux); }
+#yani-panneau .liste.carre img,
+#yani-panneau .liste.carre .vide { height: 46px; }
+#yani-panneau .pointilles { display: none; }
+#yani-panneau .coeur { white-space: nowrap; }
 
 #yani-panneau .colonnes { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; }
-#yani-panneau .case { padding: 0.9rem 1rem; border-radius: 14px; background: rgba(0, 0, 0, 0.2); }
 #yani-panneau .case b { display: block; font-size: 1.5rem; letter-spacing: -0.02em; }
-#yani-panneau .case small { color: var(--lune-2); }
+#yani-panneau .case small { color: var(--texte-2); }
+#yani-panneau .gros-chiffre { font: 800 3.2rem/1 var(--police); letter-spacing: -0.04em; }
 
-#yani-panneau .tier { display: grid; grid-template-columns: 3.2rem 1fr; gap: 0.6rem; margin-bottom: 0.5rem; }
-#yani-panneau .tier .lettre { display: grid; place-items: center; border-radius: 10px; color: #111; font: 800 1.6rem/1 var(--police); }
-#yani-panneau .tier .cases { display: flex; flex-wrap: wrap; gap: 0.4rem; min-height: 4rem; padding: 0.4rem; border-radius: 10px; background: rgba(0, 0, 0, 0.2); }
-#yani-panneau .tier .cases button {
-    width: 56px;
-    height: 78px;
-    padding: 0;
-    overflow: hidden;
-    border: 0;
-    border-radius: 6px;
-    background: var(--encre-2);
-    color: var(--lune);
-    font-size: 0.62rem;
-    line-height: 1.1;
-    cursor: pointer;
-    transition: transform 0.25s var(--survol);
-}
-#yani-panneau .tier .cases button:hover { transform: translateY(-3px) scale(1.05); }
-#yani-panneau .tier .cases img { width: 100%; height: 100%; object-fit: cover; }
-
-#yani-panneau .grille {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
-    gap: 0.8rem;
-}
-#yani-panneau .grille button {
-    padding: 0;
-    border: 0;
-    background: none;
-    color: var(--lune);
-    text-align: left;
-    font: inherit;
-    cursor: pointer;
-    transition: transform 0.25s var(--survol);
-}
-#yani-panneau .grille button:hover { transform: translateY(-3px); }
-#yani-panneau .grille img,
-#yani-panneau .grille .vide {
-    display: block;
-    width: 100%;
-    aspect-ratio: 1;
-    object-fit: cover;
-    border-radius: 6px;
-    background: var(--encre-2);
-    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.7);
-}
-#yani-panneau .grille span { display: block; margin-top: 0.3rem; font-size: 0.78rem; line-height: 1.2; }
-
-#yani-panneau .toile { width: 100%; border-radius: 6px; background: var(--encre-2); display: block; }
-#yani-panneau .lecture { max-width: 36em; font: 400 1.1rem/1.75 'Fraunces', Georgia, serif; }
-#yani-panneau .lecture p { margin: 0 0 1em; }
-#yani-panneau .lecture h2,
-#yani-panneau .lecture h3 { font-family: 'Special Elite', monospace; font-weight: 400; }
-#yani-panneau .courbe { display: block; width: 100%; height: 100px; }
-#yani-panneau .vide { display: grid !important; place-items: center; padding: 4px; color: var(--lune-2); font-size: 0.7rem; text-align: center; }
-#yani-panneau .sous-titre { margin: 1.4rem 0 0.6rem; color: var(--lune-2); font-size: 0.9rem; font-weight: 700; }
+#yani-panneau .vide { display: grid !important; place-items: center; padding: 4px; color: var(--texte-2); font-size: 0.7rem; text-align: center; overflow: hidden; }
+#yani-panneau .sous-titre { margin: 1.4rem 0 0.6rem; color: var(--texte-2); font-size: 0.95rem; font-weight: 700; }
 #yani-panneau table { width: 100%; border-collapse: collapse; }
-#yani-panneau td { padding: 0.45rem 0.2rem; border-bottom: 1px solid rgba(232, 238, 249, 0.07); }
+#yani-panneau td { padding: 0.5rem 0.2rem; border-bottom: 1px solid var(--filet); }
 #yani-panneau td:last-child { text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; }
+#yani-panneau .courbe { display: block; width: 100%; height: auto; max-height: 150px; overflow: visible; }
+#yani-panneau .courbe path { fill: none; stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+#yani-panneau .courbe circle { fill: var(--accent); }
+#yani-panneau .courbe text { fill: var(--texte-2); font: 500 11px var(--police); text-anchor: middle; }
+#yani-panneau .courbe text.valeur { fill: var(--texte); font-size: 12px; font-weight: 700; }
+#yani-panneau .absence { display: grid; justify-items: center; gap: 1.2rem; padding: 1.5rem 0 0.5rem; text-align: center; color: var(--texte-2); }
+#yani-panneau .absence p { margin: 0; max-width: 32ch; }
+#yani-panneau .lu-seulement { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+/* la lumière qui suit la souris : --lx et --ly sont posées par Panneau.js sur l'élément [data-lueur] survolé */
+#yani-panneau [data-lueur] { --lx: 50%; --ly: 50%; }
+
+/* téléphone tenu droit : le panneau monte du bas */
 @media (max-width: 560px) {
-    #yani-panneau { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 78vh; transform: translateY(calc(100% + 20px)); }
+    #yani-panneau { --marge: 1.05rem; top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; height: 78vh; height: 78dvh; padding: 6px; transform: translateY(calc(100% + 20px)); }
     #yani-panneau.large { width: auto; }
-    #yani-panneau .fiche { grid-template-columns: 96px 1fr; }
-    #yani-panneau .fiche img, #yani-panneau .fiche .vide { width: 96px; }
+    #yani-panneau .fermer { top: 12px; right: 12px; }
+    #yani-panneau .tete h2 { font-size: 1.8rem; }
+}
+/* téléphone couché : peu de hauteur, l'en-tête défile avec le reste */
+@media (max-height: 480px) {
+    #yani-panneau { --marge: 1.05rem; top: 8px; right: 8px; bottom: 8px; padding: 6px; }
+    #yani-panneau .fermer { top: 12px; right: 12px; }
+    #yani-panneau .objet { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+    #yani-panneau .corps { flex: none; overflow: visible; }
+    #yani-panneau .tete { padding-top: 0.9rem; padding-bottom: 0.7rem; }
+    #yani-panneau .tete h2 { font-size: 1.7rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #yani-panneau, #yani-panneau * { transition-duration: 0.01ms !important; }
+    #yani-panneau, #yani-panneau *, #yani-panneau *::before, #yani-panneau *::after { transition-duration: 0.01ms !important; animation: none !important; }
 }
-
-/* mon CV, mes projets, la pêche */
-#yani-panneau .feuille-cv { display: block; border-radius: 6px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35); }
-#yani-panneau .feuille-cv img { display: block; width: 100%; height: auto; }
-#yani-panneau .projet-image { display: block; width: 100%; height: auto; border-radius: 10px; object-fit: cover; background: var(--encre-2); }
-#yani-panneau .projet-image.figure { background: #fff; object-fit: contain; padding: 0.4rem; }
-#yani-panneau .puces { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-#yani-panneau .puces span { padding: 0.2rem 0.6rem; border-radius: 999px; background: rgba(232, 238, 249, 0.08); color: var(--lune-2); font-size: 0.82rem; }
-#yani-panneau .note { font-size: 0.92rem; }
-#yani-panneau .prise { gap: 0.5rem; }
-#yani-panneau .badge { padding: 0.22rem 0.7rem; border-radius: 999px; background: var(--accent); color: #0d1730; font-weight: 800; font-size: 0.82rem; }
-#yani-panneau .badge.or { background: #f2c14e; }
-#yani-panneau .collection { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
-#yani-panneau .collection img { aspect-ratio: 3 / 2; object-fit: cover; }
-#yani-panneau .collection .inconnu {
-    display: grid; place-items: center; align-content: center; gap: 0.2rem; aspect-ratio: 3 / 2;
-    border-radius: 10px; border: 1px dashed rgba(232, 238, 249, 0.2); color: var(--lune-2);
-}
-#yani-panneau .collection .inconnu b { font: 800 1.6rem/1 var(--police); opacity: 0.6; }
-
-/* absence de contenu (musée sans dessin, écrits sans texte) : on montre la salle telle qu'elle est */
-#yani-panneau .absence { display: grid; justify-items: center; gap: 1.2rem; padding: 1.5rem 0 0.5rem; text-align: center; color: var(--lune-2); }
-#yani-panneau .absence p { margin: 0; max-width: 32ch; }
-#yani-panneau .absence-signe { font-size: 2.4rem; line-height: 1; color: var(--accent); opacity: 0.7; }
-#yani-panneau .cadres-vides { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0.9rem; max-width: 560px; }
-#yani-panneau .cadre-vide {
-    display: block; width: 72px; aspect-ratio: 3 / 4;
-    border: 5px solid color-mix(in srgb, var(--accent) 55%, #3a2a12);
-    border-radius: 3px;
-    background: repeating-linear-gradient(135deg, rgba(232, 238, 249, 0.05) 0 6px, transparent 6px 12px), #1a2747;
-    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), 0 8px 18px -10px rgba(0, 0, 0, 0.8);
-}
-#yani-panneau .cadre-vide.paysage { width: 96px; aspect-ratio: 4 / 3; }
-#yani-panneau .cadre-vide.carre { width: 80px; aspect-ratio: 1; }
-#yani-panneau .vide.machine { color: var(--accent); }

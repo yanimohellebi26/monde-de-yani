@@ -1,0 +1,92 @@
+/*
+ * Anime et manga : une planche de manga. Papier blanc, encre noire, gouttières épaisses, trames de
+ * points (plus le rang est haut, plus la trame est dense), une seule couleur d'accompagnement.
+ * Chaque rang de la tier list est une case de la planche ; les avis sont dans des bulles.
+ */
+#yani-panneau[data-lieu='anime'] {
+    --fond: #fbfaf6;
+    --texte: #111;
+    --texte-2: #4a4a4a;
+    --accent: #e4004f;
+    --sur-accent: #fff;
+    --filet: #111;
+    --police-titre: 'Bangers', 'Bebas Neue', Impact, sans-serif;
+    --trame: radial-gradient(circle, #111 0 1.1px, transparent 1.5px);
+
+    & .objet { background: #fbfaf6; box-shadow: inset 0 0 0 4px #111; }
+    /* le titre : lettrage penché, ombre en trame, traits de vitesse derrière */
+    & .tete { padding-top: 1.3rem; padding-bottom: 1rem; border-bottom: 4px solid #111; overflow: hidden; background: repeating-conic-gradient(from 0deg at 12% 120%, transparent 0 2.2deg, rgba(17, 17, 17, 0.09) 2.2deg 3deg, transparent 3deg 5.4deg); }
+    & .tete h2 { position: relative; display: inline-block; color: #111; font: 400 3.1rem/0.95 var(--police-titre); letter-spacing: 0.03em; transform: skewX(-6deg) rotate(-1.5deg); transform-origin: left bottom; }
+    & .tete h2::before { content: attr(data-texte); position: absolute; left: 4px; top: 4px; width: 100%; z-index: -1; color: transparent; background: var(--trame) 0 0 / 5px 5px, linear-gradient(var(--accent), var(--accent)); -webkit-background-clip: text; background-clip: text; }
+    & .tete p { color: #111; font-weight: 600; }
+    & .exemple { padding: 0.1rem 0.5rem; border: 2px solid #111; background: #fff; color: #111; font-weight: 700; font-size: 0.74rem; }
+    & .corps { padding-top: 1.2rem; }
+    & :focus-visible { outline-color: var(--accent); outline-width: 3px; }
+
+    /* ---------- la tier list ---------- */
+    & .tier { position: relative; display: grid; grid-template-columns: 4.4rem minmax(0, 1fr); margin-bottom: 0.7rem; border: 3.5px solid #111; background: #fff; }
+    /* les cases ne sont pas tout à fait droites */
+    & .tier:nth-child(odd) { transform: rotate(-0.35deg); }
+    & .tier:nth-child(even) { transform: rotate(0.3deg); }
+    & .tier .lettre { display: grid; place-items: center; color: #fff; background: #111; font: 400 3.2rem/1 var(--police-titre); clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); padding-right: 0.5rem; }
+    & .tier[data-rang='S'] .lettre { color: #fff; background: var(--accent); }
+    & .tier .cases { display: flex; flex-wrap: wrap; gap: 0.5rem; align-content: center; min-height: 6rem; padding: 0.6rem 0.7rem 0.6rem 0.3rem; }
+    /* la trame du fond : dense en S, claire en C */
+    & .tier[data-rang='S'] .cases { background: var(--trame) 0 0 / 4.5px 4.5px; }
+    & .tier[data-rang='A'] .cases { background: var(--trame) 0 0 / 6.5px 6.5px; }
+    & .tier[data-rang='B'] .cases { background: var(--trame) 0 0 / 9px 9px; }
+    & .tier[data-rang='C'] .cases { background: var(--trame) 0 0 / 13px 13px; }
+    & .tier .cases button { width: 58px; height: 82px; padding: 0; overflow: hidden; border: 2.5px solid #111; border-radius: 0; background: #fff; color: #111; font: 700 0.62rem/1.1 var(--police); cursor: pointer; box-shadow: 0 0 0 #111; transition: transform 0.2s var(--survol), box-shadow 0.2s var(--survol); }
+    & .tier .cases button:hover,
+    & .tier .cases button:focus-visible { transform: translate(-3px, -4px) rotate(-2deg); box-shadow: 5px 6px 0 #111; }
+    & .tier .cases img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    /* les bulles */
+    & .bulle { position: relative; display: inline-block; margin: 0.9rem 0 0 0.6rem; padding: 0.55rem 1rem; border: 3px solid #111; border-radius: 50% / 46%; background: #fff; color: #111; font-weight: 600; line-height: 1.3; }
+    & .bulle::before { content: ''; position: absolute; left: 1.6rem; top: -13px; width: 16px; height: 14px; background: #111; clip-path: polygon(0 100%, 30% 0, 100% 100%); }
+    & .bulle::after { content: ''; position: absolute; left: calc(1.6rem + 3.5px); top: -6px; width: 9px; height: 9px; background: #fff; clip-path: polygon(0 100%, 30% 0, 100% 100%); }
+
+    /* ---------- le classement ---------- */
+    & .case-manga { position: relative; display: grid; grid-template-columns: 132px minmax(0, 1fr); gap: 1.1rem; align-items: start; margin-bottom: 1.2rem; padding: 0.9rem; border: 3.5px solid #111; background: var(--trame) 100% 0 / 6px 6px, #fff; background-clip: padding-box; box-shadow: 7px 7px 0 #111; }
+    & .case-manga > .pile { padding: 0.6rem 0.7rem; background: #fff; }
+    & .case-manga img,
+    & .case-manga .vide { display: block; width: 132px; aspect-ratio: 2 / 3; object-fit: cover; border: 2.5px solid #111; background: #eee; }
+    & .case-manga h3 { margin: 0 0 0.1rem; font: 400 2rem/1 var(--police-titre); letter-spacing: 0.03em; }
+    & .case-manga .etoiles { color: #111; font-size: 1.1rem; }
+    & .rang-tier { padding: 0.1rem 0.55rem 0; background: var(--accent); color: #fff; font: 400 1.15rem/1.2 var(--police-titre); letter-spacing: 0.06em; transform: skewX(-8deg); }
+    & .case-manga .bulle { margin: 0.3rem 0 0; border-radius: 22px; font-weight: 500; }
+    & .intro { margin: 0 0 0.8rem; color: #111; }
+    & .recherche { border: 3px solid #111; border-radius: 0; background: #fff; color: #111; }
+    /* les filtres : des étiquettes penchées */
+    & .filtres { gap: 0.5rem 0.7rem; padding-left: 0.3rem; }
+    & .filtres button { padding: 0.3rem 1.1rem; border: 3px solid #111; background: #fff; color: #111; font: 400 1.15rem/1 var(--police-titre); letter-spacing: 0.06em; transform: skewX(-10deg); transition: background 0.2s var(--survol), color 0.2s var(--survol), box-shadow 0.2s var(--survol); }
+    & .filtres button:hover { box-shadow: 4px 4px 0 #111; }
+    & .filtres button[aria-pressed='true'] { background: #111; color: #fff; }
+    & .tri { padding-inline: 0; color: #111; font-weight: 700; text-decoration: underline; text-decoration-thickness: 3px; text-decoration-color: var(--accent); text-underline-offset: 0.3em; }
+    & .liste { border-top: 3px solid #111; }
+    & .liste li { position: relative; border-bottom: 3px solid #111; }
+    /* au survol : la trame monte derrière la ligne */
+    & .liste li::before { content: ''; position: absolute; inset: 0; background: var(--trame) 0 0 / 6px 6px; -webkit-mask: linear-gradient(90deg, transparent 45%, #000); mask: linear-gradient(90deg, transparent 45%, #000); opacity: 0; transition: opacity 0.22s var(--survol); pointer-events: none; }
+    & .liste li:hover::before { opacity: 0.3; }
+    & .liste li.choisi::before { opacity: 0.4; }
+    & .liste li.choisi .ligne-liste { box-shadow: inset 7px 0 0 var(--accent); }
+    & .liste .ligne-liste { padding: 0.5rem 0.6rem; }
+    & .liste .rang { color: #111; font: 400 1.7rem/1 var(--police-titre); }
+    & .liste .t { font-weight: 800; }
+    & .liste .s { color: #333; font-weight: 500; }
+    & .liste .etoiles { color: #111; background: #fbfaf6; padding: 0 0.3rem; }
+    & .liste img, & .liste .vide { border: 2px solid #111; background: #eee; }
+    & .liste .rien { padding: 0.9rem 0.4rem; }
+
+    @media (max-width: 560px) {
+        & .tete h2 { font-size: 2.6rem; }
+        & .tier { grid-template-columns: 3.3rem minmax(0, 1fr); }
+        & .tier .lettre { font-size: 2.5rem; }
+        & .tier .cases button { width: 50px; height: 70px; }
+        & .case-manga { grid-template-columns: 92px minmax(0, 1fr); gap: 0.7rem; padding: 0.7rem; box-shadow: 5px 5px 0 #111; }
+        & .case-manga img, & .case-manga .vide { width: 92px; }
+        & .case-manga h3 { font-size: 1.6rem; }
+        & .liste .ligne-liste { grid-template-columns: 1.6rem 40px minmax(0, 1fr); }
+        & .liste .ligne-liste .etoiles { grid-column: 3; font-size: 0.85rem; }
+        & .liste img, & .liste .vide { width: 40px; height: 58px; }
+    }
+}

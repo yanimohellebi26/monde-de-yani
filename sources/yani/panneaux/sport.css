@@ -1,0 +1,76 @@
+/*
+ * La piste, le vélo, la piscine. L'en-tête est un dossard épinglé aux quatre coins. Dessous, le
+ * terrain : la piste en tartan et ses couloirs, le bassin et ses lignes d'eau, la route et ses
+ * pointillés (data-variante). Chaque record occupe un couloir.
+ */
+#yani-panneau[data-lieu='sport'] {
+    --sol: #a23d2a;
+    --sol-2: #8d3322;
+    --bande: #e8502f;
+    --fond: var(--sol);
+    --texte: #fff;
+    --texte-2: #ffe9df;
+    --accent: #fff;
+    --sur-accent: #1b1f24;
+    --filet: rgba(255, 255, 255, 0.85);
+    --police-titre: 'Bebas Neue', Impact, sans-serif;
+
+    &[data-variante='natation'] { --sol: #0c5f96; --sol-2: #0a527f; --bande: #1479c4; --texte-2: #e2f3ff; }
+    &[data-variante='velo'] { --sol: #32363d; --sol-2: #2a2e34; --bande: #f2c230; --texte-2: #e6e8ec; }
+
+    /* le grain du sol */
+    & .objet { background: radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1.4px) 0 0 / 5px 5px, radial-gradient(rgba(0, 0, 0, 0.16) 1px, transparent 1.4px) 2px 3px / 7px 7px, linear-gradient(180deg, var(--sol), var(--sol-2)); }
+    &[data-variante='natation'] .objet { background: repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.035) 0 18px, transparent 18px 64px), repeating-linear-gradient(62deg, rgba(255, 255, 255, 0.03) 0 12px, transparent 12px 52px), linear-gradient(180deg, var(--sol), var(--sol-2)); }
+
+    /* le dossard */
+    & .tete {
+        margin: 16px 16px 6px;
+        padding: 1.75rem 4.2rem 0.9rem 2rem;
+        border-radius: 5px;
+        color: #16181c;
+        background:
+            radial-gradient(circle, var(--sol-2) 0 3.5px, #8b9097 4px 5px, transparent 5.5px) 9px 9px / 22px 22px no-repeat,
+            radial-gradient(circle, var(--sol-2) 0 3.5px, #8b9097 4px 5px, transparent 5.5px) 9px calc(100% - 9px) / 22px 22px no-repeat,
+            radial-gradient(circle, var(--sol-2) 0 3.5px, #8b9097 4px 5px, transparent 5.5px) calc(100% - 9px) calc(100% - 9px) / 22px 22px no-repeat,
+            linear-gradient(180deg, var(--bande) 0 1.15rem, transparent 1.15rem),
+            repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.025) 0 2px, transparent 2px 5px),
+            #fbfbf8;
+        box-shadow: 0 10px 18px -10px rgba(0, 0, 0, 0.7);
+        transform: rotate(-0.6deg);
+    }
+    & .tete h2 { color: #16181c; font: 400 3.6rem/0.88 var(--police-titre); letter-spacing: 0.02em; }
+    & .tete p { color: #3a3f47; }
+    & .exemple { color: #4a4f57; margin-top: 0.3rem; }
+    & .corps { padding-top: 1rem; }
+    & .discret { color: var(--texte-2); }
+    & p { margin: 0; }
+
+    & .case { padding: 0 0 0.2rem; }
+    & .case small { display: block; color: var(--texte-2); font-size: 0.9rem; }
+    & .case b { font: 400 1.9rem/1.1 var(--police-titre); letter-spacing: 0.04em; }
+    /* les couloirs : une ligne blanche entre deux records */
+    & .couloirs { border-top: 4px solid var(--filet); }
+    & .couloirs td { padding: 0.85rem 0.3rem 0.7rem; border-bottom: 4px solid var(--filet); font-weight: 600; font-size: 1.05rem; }
+    & .couloirs td:last-child { font: 400 2.5rem/0.9 var(--police-titre); letter-spacing: 0.04em; white-space: nowrap; }
+    /* les lignes d'eau : des flotteurs */
+    &[data-variante='natation'] .couloirs { border-top: 0; }
+    &[data-variante='natation'] .couloirs td { border-bottom: 0; padding-bottom: 1.1rem; }
+    &[data-variante='natation'] .couloirs tr { background: repeating-linear-gradient(90deg, #fff 0 14px, #e23b2e 14px 28px, #fff 28px 42px, #1c3f9a 42px 56px) left bottom / auto 7px repeat-x; }
+    /* la route : des pointillés */
+    &[data-variante='velo'] .couloirs { border-top: 0; }
+    &[data-variante='velo'] .couloirs td { border-bottom: 0; padding-bottom: 1rem; }
+    &[data-variante='velo'] .couloirs tr { background: repeating-linear-gradient(90deg, #fff 0 34px, transparent 34px 58px) left bottom / auto 4px repeat-x; }
+
+    & .sous-titre { margin: 1.5rem 0 0.4rem; color: #fff; font: 400 1.7rem/1 var(--police-titre); letter-spacing: 0.05em; }
+    & .chrono { display: inline-block; margin-top: 0.9rem; padding: 0.55rem 0.9rem 0.45rem; border: 3px solid #fff; border-radius: 4px; }
+    & .bouton { border-radius: 4px; background: #fff; color: #1b1f24; }
+    & :focus-visible { outline-color: #ffe14d; }
+
+    @media (max-width: 560px) {
+        & .tete { margin: 12px 12px 4px; padding-left: 2.1rem; }
+        & .tete h2 { font-size: 3rem; }
+    }
+    @media (max-height: 480px) {
+        & .tete h2 { font-size: 2.6rem; }
+    }
+}

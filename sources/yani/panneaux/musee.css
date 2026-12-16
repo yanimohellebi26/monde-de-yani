@@ -1,0 +1,84 @@
+/*
+ * Le musée : un mur de salle d'exposition. Des cadres avec leur passe-partout, éclairés du dessus
+ * (la lumière suit la souris sur l'œuvre), et un cartel pour chaque texte, comme dans une vraie salle.
+ * Tant qu'il n'y a pas de dessin, les cadres sont accrochés vides et le cartel le dit.
+ */
+#yani-panneau[data-lieu='musee'] {
+    --fond: #e8e3d9;
+    --texte: #24211d;
+    --texte-2: #57514a;
+    --accent: #24211d;
+    --sur-accent: #f6f3ec;
+    --filet: rgba(36, 33, 29, 0.22);
+    --police-titre: 'Fraunces', Georgia, serif;
+    --bois: #2b2420;
+
+    & .objet { background: radial-gradient(120% 60% at 50% 0, #f6f2ea, transparent 70%), linear-gradient(180deg, #ece7dd, #dcd5c8), var(--img-papier) center / 500px, #e8e3d9; background-blend-mode: normal, multiply, normal, normal; }
+    & .tete { padding-bottom: 1.1rem; }
+    & .tete h2 { font: 300 2.5rem/1 var(--police-titre); font-variation-settings: 'opsz' 100; letter-spacing: -0.02em; }
+    & .tete p { font-size: 0.98rem; }
+    /* la cimaise */
+    & .tete::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: linear-gradient(180deg, #cfc7b8, #f3efe6 40%, #b9b1a2); box-shadow: 0 3px 5px -2px rgba(0, 0, 0, 0.25); }
+    & :focus-visible { outline-color: #9b2f1f; }
+
+    & .accrochage { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2rem 1.8rem; padding: 1.2rem 0 0.4rem; }
+    & .cadre {
+        position: relative;
+        display: block;
+        width: 132px;
+        padding: 7px;
+        background: linear-gradient(135deg, #4a3d33, var(--bois) 45%, #171310);
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 2px rgba(0, 0, 0, 0.3), 0 18px 18px -10px rgba(40, 30, 20, 0.55);
+    }
+    & .cadre.paysage { width: 176px; }
+    & .cadre.carre { width: 146px; }
+    /* un cadre sur trois est doré */
+    & .cadre:nth-child(3n + 2) { background: linear-gradient(135deg, #e3c477, #a8853d 45%, #6f5520); }
+    & .passe-partout { display: block; padding: 13%; background: #fbf9f3; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.1), inset 0 2px 6px rgba(0, 0, 0, 0.14); }
+    & .passe-partout img,
+    & .passe-partout .vide,
+    & .fenetre { display: block; width: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #ebe6da; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.16), inset 0 3px 5px rgba(0, 0, 0, 0.12); }
+    & .paysage .passe-partout img, & .paysage .passe-partout .vide, & .paysage .fenetre { aspect-ratio: 4 / 3; }
+    & .carre .passe-partout img, & .carre .passe-partout .vide, & .carre .fenetre { aspect-ratio: 1; }
+
+    /* le cartel : un petit carton blanc, le titre en italique */
+    & .cartel { margin: 0; padding: 0.7rem 0.9rem; background: #fbfaf7; color: var(--texte); text-align: left; box-shadow: 0 1px 1px rgba(0, 0, 0, 0.18), 0 6px 10px -6px rgba(40, 30, 20, 0.45); font: italic 400 1rem/1.4 var(--police-titre); }
+    & .cartel h3 { margin: 0 0 0.15rem; font: italic 500 1.25rem/1.2 var(--police-titre); }
+    & .cartel .discret { font: 400 0.84rem/1.4 'Bricolage Grotesque', sans-serif; }
+    & .cartel p { margin: 0.55rem 0 0; font: 400 0.95rem/1.55 'Bricolage Grotesque', sans-serif; }
+    & .absence { gap: 1.6rem; padding-top: 0.6rem; color: var(--texte); }
+    & .absence .cartel { max-width: 30ch; }
+
+    /* les œuvres accrochées : la lumière se pose sur le cadre qu'on survole */
+    & .oeuvre { display: grid; justify-items: center; gap: 0.9rem; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+    & .oeuvre .cadre { transition: transform 0.28s var(--survol), box-shadow 0.28s var(--survol); }
+    & .oeuvre .cadre::after,
+    & .cadre.grand::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(190px circle at var(--lx) var(--ly), rgba(255, 249, 232, 0.5), transparent 70%); mix-blend-mode: soft-light; opacity: 0; transition: opacity 0.3s var(--survol); }
+    & .oeuvre:hover .cadre { transform: translateY(-3px); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 2px 2px rgba(0, 0, 0, 0.3), 0 26px 22px -12px rgba(40, 30, 20, 0.6); }
+    & .oeuvre:hover .cadre::after,
+    & .cadre.grand:hover::after { opacity: 1; }
+    & .oeuvre .cartel { max-width: 176px; padding: 0.35rem 0.6rem; font-size: 0.88rem; line-height: 1.25; }
+
+    & .salle-dessin { display: grid; gap: 1.4rem; justify-items: center; padding-top: 0.6rem; }
+    & .cadre.grand { width: min(100%, 560px); padding: 12px; }
+    & .cadre.grand.paysage { width: min(100%, 720px); }
+    & .cadre.grand .passe-partout { padding: 9%; }
+    & .cadre.grand .toile { width: 100%; height: auto; background: #fbf9f3; }
+    & .salle-dessin .cartel { justify-self: start; max-width: 34rem; }
+    & .salle-dessin .liens { justify-self: stretch; gap: 0.2rem 1.4rem; padding-top: 0.6rem; border-top: 1px solid var(--filet); }
+    /* la signalétique : du texte souligné, sans boîte */
+    & .bouton.discret { padding-inline: 0; box-shadow: none; border-radius: 0; font: 500 0.95rem var(--police); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 0.35em; transition: color 0.2s var(--survol), text-decoration-thickness 0.2s var(--survol); }
+    & .bouton.discret:hover { box-shadow: none; color: #9b2f1f; text-decoration-thickness: 2px; }
+
+    @media (max-width: 560px) {
+        & .accrochage { gap: 1.3rem 1rem; }
+        & .cadre { width: 86px; padding: 5px; }
+        & .cadre.paysage { width: 114px; }
+        & .cadre.carre { width: 94px; }
+        /* la salle vide : le cartel d'abord, les cadres ensuite */
+        & .absence .cartel { order: -1; }
+        & .absence .cadre { width: 70px; }
+        & .absence .cadre.paysage { width: 92px; }
+        & .absence .cadre.carre { width: 76px; }
+    }
+}

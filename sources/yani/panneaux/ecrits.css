@@ -1,0 +1,53 @@
+/*
+ * Les écrits : une feuille tapée à la machine, posée sur le bureau. Le titre est souligné comme on
+ * soulignait à la machine, le sommaire aligne ses points de conduite jusqu'à la date, et le texte se
+ * lit en Fraunces, à l'encre, sur le papier. Sans texte, la feuille reste blanche et le dit en une ligne.
+ */
+#yani-panneau[data-lieu='ecrits'] {
+    --papier: #f4eee0;
+    --fond: var(--papier);
+    --texte: #26221d;
+    --texte-2: #5d554b;
+    --accent: #a3271d;
+    --sur-accent: #f4eee0;
+    --filet: rgba(38, 34, 29, 0.3);
+    --police-titre: 'Special Elite', 'Courier New', monospace;
+    --police: 'Special Elite', 'Courier New', monospace;
+    --marge: 2.4rem;
+
+    & .objet { background: linear-gradient(90deg, rgba(60, 40, 20, 0.1), transparent 2.2rem), linear-gradient(180deg, rgba(255, 255, 255, 0.5), transparent 6rem), var(--img-papier) center / 460px, var(--papier); background-blend-mode: normal, normal, multiply, normal; }
+    & .tete { padding-top: 2.2rem; padding-bottom: 0.6rem; }
+    & .tete h2 { display: inline; font: 400 1.75rem/1.35 var(--police-titre); letter-spacing: 0; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.28em; }
+    & .tete p { margin-top: 0.9rem; font-size: 0.95rem; }
+    & .corps { padding-top: 1.2rem; padding-bottom: 2.4rem; }
+    & .discret { font-size: 0.92rem; }
+
+    /* le sommaire */
+    & .sommaire { margin: 0; padding: 0; list-style: none; }
+    & .ligne-sommaire { display: grid; grid-template-columns: auto minmax(2rem, 1fr) auto; column-gap: 0.5rem; align-items: baseline; width: 100%; min-height: 44px; padding: 0.7rem 0; border: 0; background: none; color: var(--texte); font: 400 1.05rem/1.3 var(--police); text-align: left; cursor: pointer; }
+    & .ligne-sommaire .t { grid-column: 1 / -1; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 0.3em; text-decoration-thickness: 2px; transition: text-decoration-color 0.2s var(--survol); }
+    & .ligne-sommaire:hover .t,
+    & .ligne-sommaire:focus-visible .t { text-decoration-color: var(--accent); }
+    & .conduite { align-self: end; height: 0.5em; margin-bottom: 0.32em; background: radial-gradient(circle, var(--texte-2) 1px, transparent 1.3px) left center / 0.6em 100% repeat-x; }
+    & .ligne-sommaire .d { color: var(--texte-2); font-size: 0.92rem; white-space: nowrap; }
+    & .ligne-sommaire .s { grid-column: 1; grid-row: 2; margin-top: 0.2rem; color: var(--texte-2); font-size: 0.9rem; }
+    & .ligne-sommaire .conduite { grid-column: 2; grid-row: 2; }
+    & .ligne-sommaire .d { grid-column: 3; grid-row: 2; }
+    /* pas encore de texte : une seule ligne, en haut de la page blanche */
+    & .absence { display: block; padding: 0.4rem 0 7rem; text-align: left; color: var(--texte); }
+    & .absence p { max-width: none; font-size: 1.05rem; line-height: 1.7; }
+
+    /* la lecture */
+    & .lecture { max-width: 35em; color: var(--texte); font: 400 1.12rem/1.78 'Fraunces', Georgia, serif; font-variation-settings: 'opsz' 18; }
+    & .lecture p { margin: 0 0 1.05em; line-height: inherit; }
+    & .lecture h2,
+    & .lecture h3 { margin: 1.6em 0 0.6em; font: 400 1.15rem/1.3 'Special Elite', monospace; }
+    & .lecture code { font: 0.92em 'Special Elite', monospace; background: rgba(38, 34, 29, 0.08); padding: 0.05em 0.3em; }
+    /* le bouton : du texte tapé, souligné */
+    & .bouton.discret { padding-inline: 0; border-radius: 0; box-shadow: none; color: var(--accent); font: 400 1rem var(--police); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.3em; transition: color 0.2s var(--survol); }
+    & .bouton.discret:hover { box-shadow: none; color: var(--texte); }
+
+    @media (max-width: 560px), (max-height: 480px) {
+        --marge: 1.4rem;
+    }
+}

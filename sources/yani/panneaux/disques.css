@@ -1,0 +1,112 @@
+/*
+ * Le disquaire. Le bac : une caisse en pin, le titre au feutre sur la planche de devant, les pochettes
+ * un peu de travers, le disque qui dépasse quand on survole, la note sur une pastille de prix.
+ * L'album : la pochette, le vinyle sorti à moitié (il tourne tant que l'extrait joue) et, pour
+ * l'extrait, une touche de platine qu'on enfonce.
+ */
+#yani-panneau[data-lieu='disques'] {
+    --fond: #121a2c;
+    --texte: #eef1f6;
+    --texte-2: #b3bccd;
+    --accent: #ffd84a;
+    --sur-accent: #1b1a12;
+    --filet: rgba(238, 241, 246, 0.16);
+    --police-titre: 'Caveat', cursive;
+    --feutre: #1c1a17;
+
+    & .objet { background: linear-gradient(180deg, #0c111d 0, #141d31 40%, #0f1626 100%); }
+    /* la planche de devant, écrite au feutre */
+    & .tete {
+        padding-top: 1.1rem;
+        padding-bottom: 1.1rem;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 30%, rgba(60, 30, 5, 0.18)), var(--img-bois-bac) center 50% / auto 330%, #d9b98a;
+        box-shadow: inset 0 -3px 0 rgba(70, 40, 12, 0.55), 0 10px 18px -8px rgba(0, 0, 0, 0.8);
+        z-index: 1;
+    }
+    & .tete h2 { color: var(--feutre); font: 700 2.7rem/0.95 var(--police-titre); letter-spacing: 0; transform: rotate(-1.2deg); transform-origin: left center; }
+    & .tete p { color: #2c2218; font-weight: 500; max-width: 44ch; }
+    & .exemple { color: #3d2f20; font-weight: 600; }
+    & .corps { padding-top: 1.6rem; }
+
+    /* ---------- le bac ---------- */
+    & .bac { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 1.5rem 1.3rem; }
+    & .pochette { position: relative; padding: 0; border: 0; background: none; color: var(--texte); font: inherit; text-align: left; cursor: pointer; }
+    & .carton { position: relative; display: block; transform: rotate(var(--penche, 0deg)); transition: transform 0.25s var(--survol); }
+    & .pochette:hover .carton,
+    & .pochette:focus-visible .carton { transform: rotate(0deg) translateY(-5px); }
+    /* pas de pochette connue : une sous-pochette en papier, avec sa fenêtre ronde */
+    & .carton .vide { background: radial-gradient(circle, #121a2c 0 2%, var(--accent) 2.5% 15%, #0a0a0c 15.5% 27%, transparent 27.5%), #e7dfcc !important; color: #2b2619; font-weight: 600; align-content: end; padding-bottom: 0.6rem; }
+    & .carton img,
+    & .carton .vide { position: relative; display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #2b3550; border-radius: 1px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 12px 18px -10px #000; }
+    /* le reflet du carton verni */
+    & .carton::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(150px circle at var(--lx) var(--ly), rgba(255, 255, 255, 0.38), transparent 70%); opacity: 0; transition: opacity 0.25s var(--survol); }
+    & .pochette:hover .carton::after { opacity: 1; }
+    /* le disque dans sa pochette : il sort au survol */
+    & .disque {
+        position: absolute;
+        top: 3%;
+        right: 2%;
+        width: 94%;
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background:
+            radial-gradient(circle, #121a2c 0 2.5%, var(--rond, #ffd84a) 3% 17%, #0a0a0c 17.5% 19%, transparent 19.5%),
+            repeating-radial-gradient(circle, #17171b 0 1.2px, #060608 1.2px 2.6px);
+        box-shadow: 0 0 0 1px #000;
+        transition: transform 0.3s var(--survol);
+    }
+    & .pochette:hover .disque,
+    & .pochette:focus-visible .disque { transform: translateX(26%) rotate(40deg); }
+    /* la pastille de prix : ici, c'est la note */
+    & .pastille {
+        position: absolute;
+        top: -9px;
+        right: -9px;
+        display: grid;
+        place-items: center;
+        min-width: 2.35rem;
+        height: 2.35rem;
+        padding: 0 0.3rem;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #1b1a12;
+        font: 700 1.3rem/1 'Caveat', cursive;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        transform: rotate(9deg);
+    }
+    & .legende { display: block; margin-top: 0.55rem; color: var(--texte-2); font-size: 0.8rem; line-height: 1.25; }
+    & .legende b { color: var(--texte); font-weight: 600; font-size: 0.86rem; }
+
+    /* ---------- un album ---------- */
+    & .platine { display: grid; grid-template-columns: minmax(0, 250px) minmax(0, 1fr); gap: 1.3rem; align-items: start; }
+    & .pochette-sortie { position: relative; width: 66%; }
+    & .pochette-sortie img,
+    & .pochette-sortie .vide { position: relative; display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #2b3550; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 8px 0 14px -8px #000, 0 14px 20px -12px #000; }
+    & .pochette-sortie .disque { top: 2%; right: auto; left: 52%; width: 96%; transition: none; }
+    & .pochette-sortie .disque::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 8%, rgba(255, 255, 255, 0.16) 12%, transparent 17% 50%, rgba(255, 255, 255, 0.12) 56%, transparent 62%); }
+    & .rond { position: absolute; inset: 33%; display: grid; place-items: center; border-radius: 50%; overflow: hidden; background: radial-gradient(circle, #121a2c 0 7%, transparent 8%), var(--accent); color: #1b1a12; text-align: center; }
+    & .disque.tourne { animation: yani-tourne 1.8s linear infinite; }
+    & .dos-pochette p { margin: 0; }
+    & .dos-pochette > * + * { margin-top: 0.6rem; }
+    & .dos-pochette .discret { color: var(--texte); font-size: 1.05rem; font-weight: 600; }
+    & .etoiles { font-size: 1.15rem; }
+    & .etat-extrait { font: 600 1.25rem/1.2 'Caveat', cursive; color: var(--accent); }
+    /* la touche : en relief, enfoncée quand l'extrait joue */
+    & .touche { border-radius: 4px; background: linear-gradient(180deg, #f3ead6, #d8cbb0); color: #1b1a12; box-shadow: 0 5px 0 #7d735f, 0 9px 12px -4px #000; transform: translateY(-3px); transition: transform 0.12s var(--survol), box-shadow 0.12s var(--survol), background 0.2s var(--survol); }
+    & .touche:hover { filter: none; background: linear-gradient(180deg, #fff8e6, #e6dabf); }
+    & .touche[aria-pressed='true'],
+    & .touche:active { transform: translateY(1px); box-shadow: 0 1px 0 #7d735f, 0 3px 6px -3px #000; background: linear-gradient(180deg, var(--accent), #e9bd2b); }
+    & .bouton.discret { border-radius: 4px; }
+    & a.bouton:not(.discret) { border-radius: 4px; }
+
+    @media (max-width: 560px) {
+        & .tete h2 { font-size: 2.3rem; }
+        & .bac { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.3rem 1.1rem; }
+        & .platine { grid-template-columns: 1fr; }
+        & .pochette-sortie { width: 56%; }
+    }
+    @media (max-height: 480px) {
+        & .platine { grid-template-columns: 180px minmax(0, 1fr); }
+    }
+}
+@keyframes yani-tourne { to { transform: rotate(360deg); } }

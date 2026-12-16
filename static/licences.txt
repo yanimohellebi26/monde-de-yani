@@ -27,8 +27,8 @@ Son
 
 Polices
 -------
-Amatic SC, Bebas Neue, Bricolage Grotesque, Caveat, Fraunces, Nunito et Press Start 2P :
-SIL Open Font License 1.1. Special Elite : Apache 2.0.
+Amatic SC, Bangers, Bebas Neue, Bricolage Grotesque, Caveat, Fraunces, JetBrains Mono, Nunito
+et Press Start 2P : SIL Open Font License 1.1. Special Elite : Apache 2.0.
 Auteurs et textes complets dans /yani/polices/LICENCES.txt.
 
 

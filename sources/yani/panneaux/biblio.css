@@ -1,0 +1,215 @@
+/*
+ * La bibliothèque. Deux vues, un même meuble en noyer :
+ * - les étagères : des tranches de livres debout sur leurs planches, un porte-étiquette en laiton par rayon ;
+ * - le classement : le tiroir du fichier. La fiche de prêt du livre choisi (tapée à la machine,
+ *   tamponnée), des intercalaires pour les genres, puis le registre ligné.
+ */
+#yani-panneau[data-lieu='biblio'] {
+    --fond: #2a1c13;
+    --texte: #f4e9d2;
+    --texte-2: #d3bfa0;
+    --accent: #e0a93f;
+    --sur-accent: #2a1c13;
+    --filet: rgba(244, 233, 210, 0.2);
+    --carte: #f5ecd7;
+    --encre-carte: #2a2420;
+    --encre-carte-2: #5f5348;
+    --police-titre: 'Fraunces', Georgia, serif;
+
+    & .objet { background: linear-gradient(180deg, rgba(20, 12, 7, 0.25), rgba(20, 12, 7, 0.62)), var(--img-noyer) center / 900px, #2a1c13; }
+    /* le porte-étiquette en laiton du meuble */
+    & .tete { padding-bottom: 1.1rem; }
+    & .tete h2 {
+        display: inline-block;
+        padding: 0.45rem 1rem 0.5rem;
+        border: 3px solid #b98b2f;
+        border-radius: 3px;
+        background: linear-gradient(180deg, #f7efdc, #eadfc4);
+        box-shadow: 0 0 0 1px #6b4d12, inset 0 0 0 1px rgba(107, 77, 18, 0.5), 0 3px 8px -2px rgba(0, 0, 0, 0.6);
+        color: var(--encre-carte);
+        font: 600 1.7rem/1.05 var(--police-titre);
+        font-variation-settings: 'opsz' 40;
+    }
+    & .tete p { color: var(--texte); }
+    & .exemple { color: var(--texte-2); }
+
+    /* ---------- les étagères ---------- */
+    & .sous-titre {
+        display: inline-block;
+        margin: 1.5rem 0 0;
+        padding: 0.18rem 0.6rem;
+        border: 2px solid #b98b2f;
+        border-radius: 2px;
+        background: #f1e6cd;
+        color: var(--encre-carte);
+        font: 400 0.9rem/1.3 'Special Elite', 'Courier New', monospace;
+        transform: translateY(7px);
+        position: relative;
+        z-index: 1;
+    }
+    & .sous-titre:first-child { margin-top: 0.2rem; }
+    & .rayon {
+        --rang: 236px;
+        --planche: 16px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--planche) 2px;
+        padding: 0 0.5rem var(--planche);
+        /* une planche sous chaque rangée de livres */
+        background:
+            repeating-linear-gradient(180deg, transparent 0 var(--rang), #5d4028 var(--rang) calc(var(--rang) + 3px), #7a5636 calc(var(--rang) + 3px) calc(var(--rang) + 11px), #3a2616 calc(var(--rang) + 11px) calc(var(--rang) + var(--planche))),
+            linear-gradient(180deg, rgba(0, 0, 0, 0.42), rgba(0, 0, 0, 0.3));
+        box-shadow: inset 0 14px 18px -12px rgba(0, 0, 0, 0.8);
+    }
+    & .tranche {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: var(--large);
+        height: var(--rang);
+        padding: 0;
+        border: 0;
+        background: none;
+        cursor: pointer;
+    }
+    /* le dos du livre : plus ou moins haut, deux filets dorés */
+    & .tranche::before {
+        content: '';
+        position: absolute;
+        inset: auto 0 0;
+        height: var(--haut);
+        border-radius: 3px 3px 1px 1px;
+        background:
+            radial-gradient(120px circle at var(--lx) var(--ly), rgba(255, 244, 214, var(--eclat, 0)), transparent 70%),
+            linear-gradient(90deg, rgba(0, 0, 0, 0.34), rgba(255, 255, 255, 0.1) 22%, rgba(255, 255, 255, 0.04) 70%, rgba(0, 0, 0, 0.38)),
+            linear-gradient(180deg, transparent 12px, rgba(224, 169, 63, 0.75) 12px 14px, transparent 14px calc(100% - 20px), rgba(224, 169, 63, 0.75) calc(100% - 20px) calc(100% - 18px), transparent calc(100% - 18px)),
+            var(--dos);
+        box-shadow: 0 1px 0 rgba(255, 255, 255, 0.18) inset;
+        transition: transform 0.22s var(--survol);
+    }
+    & .tranche span {
+        position: relative;
+        align-self: flex-end;
+        max-height: calc(var(--haut) - 44px);
+        margin-bottom: 26px;
+        overflow: hidden;
+        writing-mode: vertical-rl;
+        color: var(--encre-dos);
+        font: 600 0.8rem/1.12 var(--police-titre);
+        font-variation-settings: 'opsz' 14;
+        text-align: left;
+        transition: transform 0.22s var(--survol);
+    }
+    /* en français, le titre d'un dos se lit de bas en haut ; en anglais, de haut en bas */
+    html[lang='fr'] & .tranche span { transform: rotate(180deg); }
+    & .tranche:hover { --eclat: 0.4; }
+    & .tranche:hover::before,
+    & .tranche:focus-visible::before { transform: translateY(-12px); }
+    & .tranche:hover span,
+    & .tranche:focus-visible span { transform: translateY(-12px); }
+    html[lang='fr'] & .tranche:hover span,
+    html[lang='fr'] & .tranche:focus-visible span { transform: translateY(-12px) rotate(180deg); }
+    & .tranche:focus-visible { outline-offset: -2px; }
+
+    /* ---------- le classement : fiche de prêt, intercalaires, registre ---------- */
+    & .fiche-pret {
+        position: relative;
+        display: grid;
+        grid-template-columns: 128px minmax(0, 1fr);
+        gap: 1.2rem;
+        align-items: start;
+        margin-bottom: 1.3rem;
+        padding: 1.5rem 1.3rem 1.9rem;
+        border-radius: 3px;
+        color: var(--encre-carte);
+        background:
+            radial-gradient(circle at 50% calc(100% - 15px), #2a1c13 0 5px, transparent 5.5px),
+            linear-gradient(180deg, transparent 2.9rem, #c9665a 2.9rem calc(2.9rem + 1.5px), transparent calc(2.9rem + 1.5px)),
+            repeating-linear-gradient(180deg, transparent 0 1.74rem, rgba(110, 150, 185, 0.5) 1.74rem calc(1.74rem + 1px)) 0 2.95rem,
+            var(--img-papier) center / 400px,
+            var(--carte);
+        background-blend-mode: normal, normal, normal, multiply, normal;
+        box-shadow: 0 1px 0 #fff inset, 0 14px 26px -14px rgba(0, 0, 0, 0.9);
+    }
+    & .fiche-pret img,
+    & .fiche-pret .vide { display: block; width: 128px; aspect-ratio: 2 / 3; object-fit: cover; background: #d9cdb4; box-shadow: 0 6px 14px -6px rgba(0, 0, 0, 0.6); transform: rotate(-1.2deg); }
+    & .fiche-pret h3 { margin: 0 0 0.2rem; padding-right: 9rem; font: 400 1.4rem/1.2 'Special Elite', 'Courier New', monospace; }
+    & .fiche-pret .discret { color: var(--encre-carte-2); font: 400 0.95rem/1.4 'Special Elite', 'Courier New', monospace; }
+    & .fiche-pret p { margin: 0; max-width: 34em; font: italic 400 1.05rem/1.6 var(--police-titre); }
+    & .fiche-pret .etoiles { color: #a3271d; }
+    & .fiche-pret .bouton { background: var(--encre-carte); color: var(--carte); border-radius: 2px; font: 400 0.95rem 'Special Elite', monospace; }
+    & .tampons { position: absolute; top: 3.4rem; right: 1.3rem; display: grid; justify-items: end; gap: 1rem; }
+    & .tampons:empty { display: none; }
+    & .tampon {
+        display: inline-block;
+        padding: 0.22rem 0.65rem 0.14rem;
+        border: 2.5px solid currentColor;
+        border-radius: 3px;
+        color: #27408b;
+        font: 400 1.1rem/1.2 'Bebas Neue', Impact, sans-serif;
+        letter-spacing: 0.08em;
+        transform: rotate(-3deg);
+        mix-blend-mode: multiply;
+        opacity: 0.85;
+    }
+    & .tampon.rouge { color: #b3261e; border-radius: 50px; transform: rotate(2.5deg); }
+
+    & .intro { margin: 0 0 0.9rem; color: var(--texte); }
+    & .recherche { border: 0; border-radius: 2px; background: var(--carte); color: var(--encre-carte); font: 400 1rem 'Special Elite', 'Courier New', monospace; box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.25); }
+    & .recherche::placeholder { color: var(--encre-carte-2); }
+    & .outils { gap: 0.9rem; margin-bottom: 0; }
+    /* les intercalaires du fichier */
+    & .filtres { gap: 0 3px; align-items: flex-end; padding: 0 0.3rem; }
+    & .filtres button {
+        min-height: 44px;
+        margin-top: 0.4rem;
+        padding: 0.5rem 0.85rem 0.35rem;
+        border-radius: 7px 7px 0 0;
+        background: #cdb98f;
+        color: #2a2118;
+        font: 400 0.88rem/1 'Special Elite', 'Courier New', monospace;
+        box-shadow: inset 0 -6px 8px -6px rgba(0, 0, 0, 0.45);
+        transition: background 0.2s var(--survol), transform 0.2s var(--survol);
+    }
+    & .filtres button:hover { background: #dfcda6; }
+    & .filtres button[aria-pressed='true'] { background: var(--carte); box-shadow: none; transform: translateY(1px); padding-top: 0.75rem; }
+    & .filtres { order: 3; }
+    & .tri { order: 2; justify-self: end; margin: -0.5rem 0 -0.6rem; padding-inline: 0.2rem; color: var(--texte); font: 400 0.92rem 'Special Elite', 'Courier New', monospace; text-decoration: underline dotted; text-underline-offset: 0.3em; transition: color 0.2s var(--survol); }
+    & .tri:hover { color: var(--accent); }
+    /* le registre : une page lignée, une ligne par livre */
+    & .catalogue { position: relative; }
+    & .outils { position: relative; }
+    & .liste {
+        padding: 0.5rem 0.6rem 0.9rem;
+        border-radius: 0 0 3px 3px;
+        color: var(--encre-carte);
+        background: var(--img-papier) center / 400px, var(--carte);
+        background-blend-mode: multiply;
+        box-shadow: 0 14px 26px -14px rgba(0, 0, 0, 0.9);
+    }
+    & .liste li { border-bottom: 1px solid rgba(110, 150, 185, 0.55); }
+    & .liste .ligne-liste { padding: 0.45rem 0.3rem; background: linear-gradient(100deg, transparent 0.4rem, rgba(255, 221, 87, 0.62) 0.9rem, rgba(255, 221, 87, 0.5) calc(100% - 0.7rem), transparent calc(100% - 0.2rem)) left center / 0% 78% no-repeat; transition: background-size 0.28s var(--survol); }
+    & .liste .ligne-liste:hover { background-size: 100% 78%; }
+    & .liste li.choisi .ligne-liste { background-size: 100% 78%; }
+    & .liste .rang { color: #b3261e; font: 400 1rem 'Special Elite', monospace; }
+    & .liste .t { font: 400 1.02rem/1.25 'Special Elite', 'Courier New', monospace; }
+    & .liste .s { color: var(--encre-carte-2); }
+    & .liste .etoiles { color: #a3271d; }
+    & .liste .discret { color: var(--encre-carte-2); }
+    & .liste .rien { padding: 0.9rem 0.4rem; border: 0; }
+    & .liste img, & .liste .vide { background: #d9cdb4; box-shadow: 0 2px 5px -2px rgba(0, 0, 0, 0.5); }
+
+    @media (max-width: 560px) {
+        & .fiche-pret { grid-template-columns: 88px minmax(0, 1fr); gap: 0.9rem; padding: 1.3rem 0.9rem 1.8rem; }
+        & .fiche-pret img, & .fiche-pret .vide { width: 88px; }
+        & .fiche-pret h3 { font-size: 1.15rem; padding-right: 0; }
+        & .tampons { position: static; grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.8rem 1.1rem; }
+        & .rayon { --rang: 200px; }
+        & .rayon { padding-inline: 0.2rem; }
+        & .liste .ligne-liste { grid-template-columns: 1.4rem 40px minmax(0, 1fr); }
+        & .liste .ligne-liste .etoiles { grid-column: 3; font-size: 0.85rem; }
+        & .liste img, & .liste .vide { width: 40px; height: 58px; }
+    }
+}

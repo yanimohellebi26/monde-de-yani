@@ -1,0 +1,59 @@
+/*
+ * L'arcade : l'écran cathodique d'une borne. Lignes de balayage, coins assombris, lettres en pixels
+ * avec un léger décalage de couleurs. Mes jeux forment le menu de sélection (le curseur clignote sur
+ * la ligne survolée) ; ceux auxquels je joue sont classés comme un tableau des meilleurs scores.
+ */
+#yani-panneau[data-lieu='arcade'] {
+    --fond: #06051a;
+    --texte: #f2f1ff;
+    --texte-2: #b9b6e6;
+    --accent: #ffe14d;
+    --sur-accent: #06051a;
+    --filet: rgba(242, 241, 255, 0.25);
+    --police-titre: 'Press Start 2P', monospace;
+    --police: 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+    --pixel: 'Press Start 2P', monospace;
+
+    & .objet { background: radial-gradient(130% 90% at 50% 40%, #15104a 0, #0a0826 55%, #030211 100%); }
+    /* le verre du tube : balayage et coins sombres, par-dessus tout sauf les clics */
+    & .objet::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; border-radius: inherit; background: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.22) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 70px 12px rgba(0, 0, 0, 0.75); }
+    & .tete { padding-top: 1.5rem; padding-bottom: 1rem; text-align: left; }
+    & .tete h2 { color: #fff; font: 400 1.35rem/1.4 var(--pixel); letter-spacing: 0; text-transform: uppercase; text-shadow: 3px 0 0 rgba(255, 46, 136, 0.85), -3px 0 0 rgba(46, 230, 255, 0.85); }
+    & .tete p { margin-top: 0.7rem; font-size: 0.8rem; line-height: 1.5; }
+    & .exemple { color: var(--accent); font-size: 0.72rem; }
+    & .corps { padding-top: 0.6rem; font-size: 0.84rem; }
+
+    /* le menu de sélection */
+    & .selection { margin: 0; padding: 0; list-style: none; }
+    & .selection li { position: relative; padding: 0.9rem 0 1rem 1.7rem; border-bottom: 2px dashed var(--filet); }
+    & .selection li::before { content: '▶'; position: absolute; left: 0; top: 1rem; color: var(--couleur); font-size: 0.8rem; opacity: 0; transition: opacity 0.15s var(--survol); }
+    & .selection li:hover::before,
+    & .selection li:focus-within::before { opacity: 1; animation: yani-clignote 0.7s steps(1, end) infinite; }
+    & .selection b { display: block; color: var(--couleur); font: 400 0.9rem/1.5 var(--pixel); text-transform: uppercase; text-shadow: 0 0 14px color-mix(in srgb, var(--couleur) 60%, transparent); }
+    & .selection p { margin: 0.45rem 0 0.2rem; line-height: 1.5; }
+    & .selection small { color: var(--texte-2); font-size: 0.76rem; }
+    & .selection .liens { margin-top: 0.8rem; gap: 0.9rem; }
+    /* des boutons en pixels : les coins sont rognés */
+    & .bouton { min-height: 44px; padding: 0.3rem 1rem 0.2rem; border-radius: 0; background: var(--couleur, var(--accent)); color: #06051a; font: 400 0.62rem/1 var(--pixel); text-transform: uppercase; clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+    & .bouton:hover { filter: none; background: #fff; }
+    & .bouton.discret { background: none; color: #fff; border: 3px solid #fff; clip-path: none; box-shadow: none; }
+    & .bouton.discret:hover { background: #fff; color: #06051a; box-shadow: none; }
+    & :focus-visible { outline-color: #fff; outline-offset: 3px; }
+
+    /* le tableau des meilleurs scores */
+    & .sous-titre { margin: 2rem 0 0.8rem; color: var(--accent); font: 400 0.8rem/1.5 var(--pixel); text-transform: uppercase; text-align: center; }
+    & .scores td { padding: 0.5rem 0.3rem; border-bottom: 0; vertical-align: baseline; }
+    & .scores .place { width: 3.2rem; color: var(--texte-2); font: 400 0.62rem/1.6 var(--pixel); text-transform: uppercase; white-space: nowrap; }
+    & .scores .discret { margin-left: 0.5rem; font-size: 0.72rem; }
+    & .scores .etoiles { letter-spacing: 0.12em; font-size: 0.82rem; }
+    & .scores tr:nth-child(1) :is(.place, td:nth-child(2)) { color: #ffe14d; }
+    & .scores tr:nth-child(2) :is(.place, td:nth-child(2)) { color: #5ee2e8; }
+    & .scores tr:nth-child(3) :is(.place, td:nth-child(2)) { color: #ff8fb8; }
+    & .scores tr:nth-child(-n + 3) td:nth-child(2) { font-weight: 700; }
+
+    @media (max-width: 560px) {
+        & .tete h2 { font-size: 1.15rem; }
+        & .scores .discret { display: block; margin-left: 0; }
+    }
+}
+@keyframes yani-clignote { 50% { opacity: 0; } }
