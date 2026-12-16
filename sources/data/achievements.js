@@ -3,6 +3,7 @@
 // les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike) par sources/yani.
 
 import { anglais } from '../yani/langue.js'
+import placements from '../yani/placements.json'
 
 const donnees =
 [
@@ -103,7 +104,8 @@ const donnees =
         'explosiveCrates',
         'Démolition',
         'Fais sauter toutes les caisses explosives.',
-        16,
+        // autant que de caisses posées sur l'île (28 aujourd'hui ; le 16 du moteur d'origine tombait trop tôt)
+        placements.crates?.length ?? 16,
         true
     ],
     [
