@@ -1,6 +1,6 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
-import { color, distance, float, Fn, max, min, mix, mul, normalWorld, positionWorld, sin, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { color, distance, dot, float, Fn, fract, materialOpacity, max, min, mix, modelPosition, mul, normalWorld, positionWorld, sin, smoothstep, step, texture, time, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import gsap from 'gsap'
 import { Inputs } from './Inputs/Inputs.js'
 
@@ -334,19 +334,26 @@ export class InteractivePoints
          * Halo (Yani) : une lueur qui pulse derrière le losange, forte quand le point attend
          * qu'on s'approche, plus douce quand l'étiquette est ouverte
          */
-        const haloForce = uniform(0)
-        const phase = Math.random() * Math.PI * 2
-        const haloMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true })
-        haloMaterial.outputNode = Fn(() =>
+        // un seul graphe TSL pour tous les halos (donc un seul shader à compiler) : la force passe
+        // par material.opacity et le décalage de pulsation vient de la position du point
+        if(!this.haloNode)
         {
-            const d = uv().sub(0.5).length().mul(2)
-            const pulse = sin(time.mul(3.2).add(phase)).mul(0.5).add(0.5)
-            const anneau = smoothstep(0.35, 0.62, d).mul(smoothstep(1, 0.7, d)).mul(pulse.mul(0.6).add(0.4))
-            const coeur = smoothstep(1, 0, d).pow(2).mul(0.55)
-            const alpha = anneau.add(coeur).mul(haloForce).clamp(0, 1)
-            alpha.lessThan(0.01).discard()
-            return vec4(this.haloColor, alpha)
-        })()
+            this.haloNode = Fn(() =>
+            {
+                const d = uv().sub(0.5).length().mul(2)
+                const phase = fract(sin(dot(modelPosition.xz, vec2(12.9898, 78.233))).mul(43758.5453)).mul(Math.PI * 2)
+                const pulse = sin(time.mul(3.2).add(phase)).mul(0.5).add(0.5)
+                const anneau = smoothstep(0.35, 0.62, d).mul(smoothstep(1, 0.7, d)).mul(pulse.mul(0.6).add(0.4))
+                const coeur = smoothstep(1, 0, d).pow(2).mul(0.55)
+                const alpha = anneau.add(coeur).mul(materialOpacity).clamp(0, 1)
+                alpha.lessThan(0.01).discard()
+                return vec4(this.haloColor, alpha)
+            })()
+        }
+        const haloMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, depthTest: true })
+        haloMaterial.outputNode = this.haloNode
+        haloMaterial.opacity = 0
+        const haloForce = haloMaterial
         const halo = new THREE.Mesh(this.geometries.plane, haloMaterial)
         halo.renderOrder = 6
         halo.scale.setScalar(1.05)
@@ -424,7 +431,7 @@ export class InteractivePoints
             item.intersect.active = false
 
             gsap.to(threshold, { value: 0, ease: 'back.in(4.5)', duration: 0.6, overwrite: true })
-            gsap.to(haloForce, { value: 0, duration: 0.4, overwrite: true, onComplete: () => { halo.visible = false } })
+            gsap.to(haloForce, { opacity: 0, duration: 0.4, overwrite: true, onComplete: () => { halo.visible = false } })
             gsap.to(lineThickness, { value: 0.150, ease: 'back.in(4.5)', duration: 0.6, overwrite: true })
             gsap.to(lineOffset, { value: 0.175, ease: 'back.in(4.5)', duration: 0.6, overwrite: true, onComplete: () =>
             {
@@ -462,7 +469,7 @@ export class InteractivePoints
             diamond.visible = true
             label.visible = true
             halo.visible = true
-            gsap.to(haloForce, { value: 0.55, duration: 0.6, overwrite: true })
+            gsap.to(haloForce, { opacity: 0.55, duration: 0.6, overwrite: true })
 
             group.add(this.keyIcon)
 
@@ -507,7 +514,7 @@ export class InteractivePoints
             
             diamond.visible = true
             halo.visible = true
-            gsap.to(haloForce, { value: 1, duration: 0.8, delay: 0.2, overwrite: true })
+            gsap.to(haloForce, { opacity: 1, duration: 0.8, delay: 0.2, overwrite: true })
 
             const ease = previousState === InteractivePoints.STATE_HIDDEN ? 'power2.out' : 'back.in(4.5)'
 
@@ -588,7 +595,7 @@ export class InteractivePoints
                 // key.visible = true
                 threshold.value = 0.32
                 halo.visible = true
-                haloForce.value = 1
+                haloForce.opacity = 1
             }
         }
 

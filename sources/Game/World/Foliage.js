@@ -1,6 +1,6 @@
 import { alea } from 'seedrandom'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { float, Fn, instance, mix, normalWorld, positionLocal, positionView, rotateUV, screenSize, screenUV, smoothstep, step, texture, uniform, uv, vec2 } from 'three/tsl'
+import { cos, float, Fn, instance, instancedBufferAttribute, mix, normalLocal, normalWorld, positionLocal, positionView, rotateUV, screenSize, screenUV, sin, smoothstep, step, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -156,8 +156,19 @@ export class Foliage
         // this.material.instance.outputNode = vec4(colorNode, 1)
     
         // Position
+        // Yani : les plans sont tournés vers la caméra dans le shader. Chaque feuillage garde son
+        // angle propre (attribut d'instance), puis la base « face à la caméra », commune à tous, est
+        // un uniforme mis à jour à chaque image : plus de matrices recalculées ni renvoyées au GPU.
+        this.material.face = uniform(new THREE.Matrix3())
         this.material.instance.positionNode = Fn( ( { object } ) =>
         {
+            const angle = instancedBufferAttribute(this.anglesAttribute)
+            const c = cos(angle)
+            const s = sin(angle)
+            const tourner = (v) => this.material.face.mul(vec3(v.x.mul(c).sub(v.y.mul(s)), v.x.mul(s).add(v.y.mul(c)), v.z))
+            positionLocal.assign(tourner(positionLocal))
+            normalLocal.assign(tourner(normalLocal))
+
             instance(this.instanceMatrix).toStack()
 
             return positionLocal//.add(vec3(wind.x, 0, wind.y).mul(multiplier))
@@ -172,58 +183,43 @@ export class Foliage
 
     setFromReferences()
     {
+        // Yani : matrices fixes (position et taille) ; l'orientation se fait dans le shader
         this.transformMatrices = []
-        // Yani : on garde l'angle de chaque feuillage pour pouvoir le réorienter quand la caméra tourne
-        this.angles = []
+        const angles = new Float32Array(this.references.length)
 
-        const towardCamera = this.game.view.spherical.offset.clone().normalize()
-
-        for(const _child of this.references)
-        {
-            const size = _child.scale.x
-
-            const object = new THREE.Object3D()
-            
-            // Rotate randomly but always facing the camera default angle
-            const angle = Math.PI * 2 * rng()
-            this.angles.push(angle)
-            object.up.set(Math.sin(angle), Math.cos(angle), 0)
-            object.lookAt(towardCamera)
-
-            object.position.copy(_child.position)
-            object.scale.setScalar(size)
-            object.updateMatrix()
-
-            this.transformMatrices.push(object.matrix)
-        }
-        this.orientation = towardCamera.clone()
-    }
-
-    /**
-     * Yani : les feuillages sont des plans tournés vers la caméra une fois pour toutes (chez Bruno,
-     * elle ne tourne jamais). Ici on peut tourner autour de la voiture : vus de dos ou de profil,
-     * les plans disparaissaient et les arbres avaient l'air morts. On les retourne vers la caméra
-     * dès qu'elle a tourné de quelques degrés.
-     */
-    reorienter(towardCamera)
-    {
-        const object = new THREE.Object3D()
-        const cible = new THREE.Vector3()
         let i = 0
         for(const _child of this.references)
         {
-            const angle = this.angles[i]
-            object.up.set(Math.sin(angle), Math.cos(angle), 0)
-            object.position.set(0, 0, 0)
-            object.lookAt(cible.copy(towardCamera))
+            const object = new THREE.Object3D()
             object.position.copy(_child.position)
             object.scale.setScalar(_child.scale.x)
             object.updateMatrix()
-            object.matrix.toArray(this.instanceMatrix.array, i * 16)
-            i++
+
+            this.transformMatrices.push(object.matrix)
+            angles[i++] = Math.PI * 2 * rng()
         }
-        this.instanceMatrix.needsUpdate = true
-        this.orientation.copy(towardCamera)
+        this.anglesAttribute = new THREE.InstancedBufferAttribute(angles, 1)
+
+        this.directionFace = new THREE.Vector3()
+        this.axeX = new THREE.Vector3()
+        this.axeY = new THREE.Vector3()
+        this.baseFace = new THREE.Matrix4()
+        this.orienter(this.game.view.spherical.offset)
+    }
+
+    /** base commune « face à la caméra » (comme Object3D.lookAt, axe Z vers la caméra) */
+    orienter(versCamera)
+    {
+        if(versCamera.lengthSq() === 0)
+            return
+        const z = this.directionFace.copy(versCamera).normalize()
+        const x = this.axeX.set(0, 1, 0).cross(z)
+        if(x.lengthSq() < 1e-8)
+            return
+        x.normalize()
+        const y = this.axeY.copy(z).cross(x)
+        this.baseFace.makeBasis(x, y, z)
+        this.material.face.value.setFromMatrix4(this.baseFace)
     }
     
     setInstancedMesh()
@@ -236,7 +232,6 @@ export class Foliage
         this.game.scene.add(this.mesh)
 
         this.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(this.mesh.count * 16), 16)
-        this.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
 
         let i = 0
         for(const matrix of this.transformMatrices)
@@ -248,14 +243,7 @@ export class Foliage
 
     update()
     {
-        const versCamera = this.game.view.spherical.offset
-        if(versCamera.lengthSq() > 0)
-        {
-            const direction = this._direction ?? (this._direction = new THREE.Vector3())
-            direction.copy(versCamera).normalize()
-            if(direction.dot(this.orientation) < 0.9986) // 3°
-                this.reorienter(direction)
-        }
+        this.orienter(this.game.view.spherical.offset)
 
         this.material.seeThroughPosition.value.copy(this.game.world.visualVehicle.screenPosition)
 

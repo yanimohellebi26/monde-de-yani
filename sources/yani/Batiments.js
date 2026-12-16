@@ -73,7 +73,36 @@ class Batiment extends Area
         this.setPorte()
         this.setHaut()
         this.setPoints()
-        this.setImages()
+        this.setImagesAuBesoin()
+    }
+
+    /**
+     * Yani : affiches, pochettes et toiles ne sont chargées qu'à l'approche du bâtiment (à moins
+     * de 30 m de ses murs), et non plus toutes au démarrage. Le plan reste bleu nuit d'ici là.
+     */
+    setImagesAuBesoin()
+    {
+        if(!this.images.length)
+            return
+        const d = this.dimensions
+        const rayon = Math.max(d.largeur ?? 10, d.profondeur ?? 10) * 0.5 + 30
+        let compte = 0
+        this.game.ticker.events.on('tick', () =>
+        {
+            if(this.imagesChargees || ++compte % 20)
+                return
+            const game = this.game
+            const p = game.pieton?.actif ? game.pieton.position : game.player?.position
+            if(!p)
+                return
+            const dx = p.x - this.centre.x
+            const dz = p.z - this.centre.z
+            if(dx * dx + dz * dz < rayon * rayon || game.salle?.batiment === this)
+            {
+                this.imagesChargees = true
+                this.setImages()
+            }
+        })
     }
 
     /**
@@ -100,6 +129,7 @@ class Batiment extends Area
             plafond: d.plafond ?? d.hauteur
         }
         this.interieur = info
+        const rel = new THREE.Vector3() // réutilisé à chaque image
 
         this.game.ticker.events.on('tick', () =>
         {
@@ -111,7 +141,7 @@ class Batiment extends Area
             let dedans = false
             if(pieton?.actif)
             {
-                const rel = pieton.position.clone().sub(info.centre)
+                rel.copy(pieton.position).sub(info.centre)
                 const marge = ici ? -0.15 : 0.45
                 dedans = Math.abs(rel.dot(info.axeX)) < info.demiL + d.mur - marge
                     && Math.abs(rel.dot(info.axeZ)) < info.demiP + d.mur - marge

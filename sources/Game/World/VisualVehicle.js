@@ -541,15 +541,16 @@ export class VisualVehicle
             this.parts.cell2.position.y = remapClamp(this.boostAnimation.mix, 0.4, 1, 0.2, 0)
         }
 
-        // Screen position
-        const vector = new THREE.Vector3()
+        // Screen position (Yani : vecteurs temporaires réutilisés, plus d'allocation par image)
+        const vector = this.ecranTmp ?? (this.ecranTmp = new THREE.Vector3())
+        const vue = this.vueTmp ?? (this.vueTmp = new THREE.Vector3())
         vector.setFromMatrixPosition(this.parts.chassis.matrixWorld)
         // Yani : à pied, c'est le personnage qu'on doit voir à travers les feuillages, pas la voiture garée
         const pieton = this.game.pieton
         if(pieton?.actif)
             vector.copy(pieton.position).setY(pieton.position.y + 0.9)
         const camera = this.game.view.camera
-        this.profondeurVue = - vector.clone().applyMatrix4(camera.matrixWorldInverse).z
+        this.profondeurVue = - vue.copy(vector).applyMatrix4(camera.matrixWorldInverse).z
         vector.project(camera)
 
         this.screenPosition.x = (vector.x * 0.5 + 0.5)
