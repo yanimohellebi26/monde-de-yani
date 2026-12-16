@@ -24,7 +24,9 @@ export class ResourcesLoader
         {
             loader = new THREE.TextureLoader()
         }
-        else if(_type === 'textureKtx')
+        // Yani : sans VITE_COMPRESSED (aucun modèle ni texture KTX2 dans l'île), Vite retire cette
+        // branche et le KTX2Loader avec son décodeur ne sont plus dans le bundle
+        else if(_type === 'textureKtx' && import.meta.env.VITE_COMPRESSED)
         {
             loader = new KTX2Loader()
             loader.setTranscoderPath('./basis/')
@@ -40,11 +42,10 @@ export class ResourcesLoader
         {
             const dracoLoader = this.getLoader('draco')
 
-            const ktx2Loader = this.getLoader('textureKtx')
-            
             loader = new GLTFLoader()
             loader.setDRACOLoader(dracoLoader)
-            loader.setKTX2Loader(ktx2Loader)
+            if(import.meta.env.VITE_COMPRESSED)
+                loader.setKTX2Loader(this.getLoader('textureKtx'))
         }
 
         this.loaders.set(_type, loader)

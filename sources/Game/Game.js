@@ -85,6 +85,7 @@ export class Game
 
         // First batch for intro
         this.scene = new THREE.Scene()
+        await Debug.preparer()
         this.debug = new Debug()
         this.resourcesLoader = new ResourcesLoader()
         this.quality = new Quality()

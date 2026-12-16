@@ -1,5 +1,3 @@
-import msgpack from 'msgpack-lite'
-import { v4 as uuidv4 } from 'uuid'
 import { Events } from './Events.js'
 import { Game } from './Game.js'
 
@@ -9,13 +7,10 @@ export class Server
     {
         this.game = Game.getInstance()
 
-        // Unique session ID
-        this.uuid = localStorage.getItem('uuid')
-        if(!this.uuid)
-        {
-            this.uuid = uuidv4()
-            localStorage.setItem('uuid', this.uuid)
-        }
+        // Yani : sans VITE_SERVER_URL (le cas de ce jeu), rien n'est chargé ni écrit dans le
+        // navigateur ; msgpack-lite et l'identifiant de session ne viennent qu'à la connexion.
+        // Un stockage refusé (Safari, cookies bloqués) ne bloque plus le démarrage.
+        this.uuid = null
 
         this.connected = false
         this.initData = null
@@ -39,8 +34,21 @@ export class Server
         }
     }
 
-    connect()
+    async connect()
     {
+        if(!this.msgpack)
+            this.msgpack = (await import('msgpack-lite')).default
+
+        if(!this.uuid)
+        {
+            try { this.uuid = localStorage.getItem('uuid') } catch(e) {}
+            if(!this.uuid)
+            {
+                this.uuid = crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+                try { localStorage.setItem('uuid', this.uuid) } catch(e) {}
+            }
+        }
+
         this.socket = new WebSocket(import.meta.env.VITE_SERVER_URL)
         this.socket.binaryType = 'arraybuffer'
 
@@ -123,11 +131,11 @@ export class Server
 
     decode(data)
     {
-        return msgpack.decode(new Uint8Array(data))
+        return this.msgpack.decode(new Uint8Array(data))
     }
 
     encode(data)
     {
-        return msgpack.encode(data)
+        return this.msgpack.encode(data)
     }
 }

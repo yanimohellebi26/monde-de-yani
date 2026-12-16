@@ -1,5 +1,5 @@
-import Stats from 'stats-gl'
 import { Game } from './Game.js'
+import { Debug } from './Debug.js'
 
 export class Monitoring
 {
@@ -11,7 +11,8 @@ export class Monitoring
         if(!this.game.debug.active)
             return
 
-        // Stats
+        // Stats (stats-gl, chargé par Debug.preparer avec #debug)
+        const Stats = Debug.modules.Stats
         this.stats = new Stats({
             trackGPU: true,
             trackHz: true,

@@ -1,17 +1,32 @@
 import * as THREE from 'three/webgpu'
-import { Pane } from 'tweakpane'
-import * as EssentialsPlugin from '@tweakpane/plugin-essentials'
-import * as CamerakitPlugin from '@tweakpane/plugin-camerakit'
 
 export class Debug
 {
+    /**
+     * Yani : Tweakpane et ses greffons (environ 450 Ko) ne sont chargés qu'avec #debug dans
+     * l'adresse. Game.init() attend ce chargement avant de créer le Debug.
+     */
+    static async preparer()
+    {
+        if(!location.hash.match(/debug/i))
+            return
+        const [ tweakpane, essentials, camerakit, stats ] = await Promise.all([
+            import('tweakpane'),
+            import('@tweakpane/plugin-essentials'),
+            import('@tweakpane/plugin-camerakit'),
+            import('stats-gl'),
+        ])
+        Debug.modules = { Pane: tweakpane.Pane, EssentialsPlugin: essentials, CamerakitPlugin: camerakit, Stats: stats.default }
+    }
+
     constructor()
     {
         
-        this.active = location.hash.match(/debug/i)
+        this.active = location.hash.match(/debug/i) && Debug.modules
 
         if(this.active)
         {
+            const { Pane, EssentialsPlugin, CamerakitPlugin } = Debug.modules
             this.panel = new Pane()
             this.panel.registerPlugin(EssentialsPlugin)
             this.panel.registerPlugin(CamerakitPlugin)

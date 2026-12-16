@@ -5,7 +5,7 @@ import basicSsl from '@vitejs/plugin-basic-ssl'
 import { nodePolyfills } from 'vite-plugin-node-polyfills'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 
 // Yani : empreinte des modèles et textures de l'île. Elle change dès qu'un fichier change,
 // et le navigateur recharge alors ce qui était gardé en cache (sept jours sur Vercel).
@@ -33,6 +33,15 @@ export default {
     envDir: '../',  // Directory where the env file is located
     publicDir: '../static/', // Path from "root" to static assets (files that are served as they are)
     base: './', // Public path (what's after the domain)
+    resolve:
+    {
+        alias:
+        [
+            // Yani : seedrandom réclamait le module crypto de Node (environ 690 Ko de polyfill) ;
+            // seul son générateur Alea sert, recopié à l'identique ici
+            { find: /^seedrandom$/, replacement: resolve(import.meta.dirname, 'sources/Game/utilities/alea.js') },
+        ]
+    },
     define:
     {
         __EMPREINTE__: JSON.stringify(empreinte([ 'static/yani', 'static/terrain' ]))
@@ -55,7 +64,8 @@ export default {
     [
         wasm(),
         restart({ restart: [ '../static/**', ] }), // Restart server on static file change
-        nodePolyfills(),
+        // Yani : seuls les modules utiles à msgpack-lite (serveur multijoueur, chargé à la demande)
+        nodePolyfills({ include: [ 'buffer', 'events', 'stream', 'util' ] }),
         // basicSsl()
     ]
 }
