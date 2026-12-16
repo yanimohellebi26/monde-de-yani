@@ -1,7 +1,7 @@
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import genere from '../../blender/genere.json'
-import { t } from './langue.js'
+import { decimal, t } from './langue.js'
 
 /**
  * Le circuit automobile (blender/decor.py, scripts/reseau.py) : un chrono au tour, en voiture.
@@ -19,7 +19,7 @@ const DEMI_LARGEUR = C.w / 2 + 3.5
 function format(s)
 {
     const m = Math.floor(s / 60)
-    const r = (s - m * 60).toFixed(2).replace('.', ',')
+    const r = decimal(s - m * 60)
     return m ? `${m} min ${r.padStart(5, '0')} s` : `${r} s`
 }
 
@@ -224,6 +224,25 @@ export class Circuit
 
     // ------------------------------------------------------------------ affichage
 
+    /**
+     * le HUD : trois lignes créées une fois, puis seul le texte qui change est remplacé
+     * (avant, tout le HTML était réécrit à chaque image)
+     */
+    ecrire(haut, temps, bas)
+    {
+        if(!this.lignes)
+        {
+            this.el.innerHTML = '<small></small><b></b><small></small>'
+            this.lignes = [ ...this.el.children ]
+        }
+        const textes = [ haut, temps, bas ]
+        this.lignes.forEach((ligne, i) =>
+        {
+            if(ligne.textContent !== textes[i])
+                ligne.textContent = textes[i]
+        })
+    }
+
     afficher(temps)
     {
         if(temps === null)
@@ -233,7 +252,7 @@ export class Circuit
         }
         this.el.classList.remove('record')
         const bas = this.meilleur ? t({ fr: `Meilleur tour : ${format(this.meilleur)}`, en: `Best lap: ${format(this.meilleur)}` }) : t({ fr: `${this.balise}/${BALISES - 1} balises`, en: `${this.balise}/${BALISES - 1} checkpoints` })
-        this.el.innerHTML = `<small>${t({ fr: `Circuit, tour ${this.tour}`, en: `Circuit, lap ${this.tour}` })}</small><b>${format(temps)}</b><small>${bas}</small>`
+        this.ecrire(t({ fr: `Circuit, tour ${this.tour}`, en: `Circuit, lap ${this.tour}` }), format(temps), bas)
         this.el.classList.add('visible')
     }
 
@@ -246,7 +265,7 @@ export class Circuit
             localStorage.setItem('yaniMeilleurCircuit', String(temps))
         }
         this.game.achievements.setProgress('tourDeCircuit', 1)
-        this.el.innerHTML = `<small>${record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: `Tour ${this.tour} bouclé`, en: `Lap ${this.tour} done` })}</small><b>${format(temps)}</b><small>${record ? t({ fr: 'Le tour suivant est lancé', en: 'Next lap started' }) : t({ fr: `Meilleur tour : ${format(this.meilleur)}`, en: `Best lap: ${format(this.meilleur)}` })}</small>`
+        this.ecrire(record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: `Tour ${this.tour} bouclé`, en: `Lap ${this.tour} done` }), format(temps), record ? t({ fr: 'Le tour suivant est lancé', en: 'Next lap started' }) : t({ fr: `Meilleur tour : ${format(this.meilleur)}`, en: `Best lap: ${format(this.meilleur)}` }))
         this.el.classList.toggle('record', record)
         this.el.classList.add('visible')
         this.resultatJusqua = this.game.ticker.elapsed + 3

@@ -2,7 +2,7 @@ import { Game } from '../Game/Game.js'
 import layout from '../../blender/layout.json'
 import { course } from './contenu/sport.ts'
 import { majChrono } from './Affiches.js'
-import { t } from './langue.js'
+import { decimal, t } from './langue.js'
 
 /**
  * Chrono du tour de piste. La ligne d'arrivée est sur la droite nord (x = +4) ;
@@ -28,7 +28,7 @@ function distancePiste(x, z)
 
 function format(s)
 {
-    return `${s.toFixed(2).replace('.', ',')} s`
+    return `${decimal(s)} s`
 }
 
 export class Piste
@@ -114,6 +114,25 @@ export class Piste
         }
     }
 
+    /**
+     * le HUD : trois lignes créées une fois, puis seul le texte qui change est remplacé
+     * (avant, tout le HTML était réécrit à chaque image)
+     */
+    ecrire(haut, temps, bas)
+    {
+        if(!this.lignes)
+        {
+            this.el.innerHTML = '<small></small><b></b><small></small>'
+            this.lignes = [ ...this.el.children ]
+        }
+        const textes = [ haut, temps, bas ]
+        this.lignes.forEach((ligne, i) =>
+        {
+            if(ligne.textContent !== textes[i])
+                ligne.textContent = textes[i]
+        })
+    }
+
     afficher(temps)
     {
         if(temps === null)
@@ -123,7 +142,7 @@ export class Piste
         }
         const balises = t({ fr: `${this.balise}/${BALISES.length} balises`, en: `${this.balise}/${BALISES.length} checkpoints` })
         this.el.classList.remove('record')
-        this.el.innerHTML = `<small>${t({ fr: 'Tour de piste', en: 'Track lap' })}</small><b>${format(temps)}</b><small>${this.meilleur ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` }) : balises}</small>`
+        this.ecrire(t({ fr: 'Tour de piste', en: 'Track lap' }), format(temps), this.meilleur ? t({ fr: `Meilleur : ${format(this.meilleur)}`, en: `Best: ${format(this.meilleur)}` }) : balises)
         this.el.classList.add('visible')
     }
 
@@ -140,7 +159,7 @@ export class Piste
         majChrono(this.meilleur, temps, course.tourDePiste)
 
         const battu = temps < course.tourDePiste
-        this.el.innerHTML = `<small>${record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: 'Tour bouclé', en: 'Lap done' })}</small><b>${format(temps)}</b><small>${battu ? t({ fr: 'Tu bats mon temps', en: 'You beat my time' }) : t({ fr: `Mon temps : ${course.tourDePiste} s`, en: `My time: ${course.tourDePiste} s` })}</small>`
+        this.ecrire(record ? t({ fr: 'Nouveau record', en: 'New record' }) : t({ fr: 'Tour bouclé', en: 'Lap done' }), format(temps), battu ? t({ fr: 'Tu bats mon temps', en: 'You beat my time' }) : t({ fr: `Mon temps : ${course.tourDePiste} s`, en: `My time: ${course.tourDePiste} s` }))
         this.el.classList.toggle('record', record)
         this.el.classList.add('visible')
         this.resultatJusqua = this.game.ticker.elapsed + 3
