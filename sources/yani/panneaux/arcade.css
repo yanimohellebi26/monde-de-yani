@@ -34,7 +34,7 @@
     & .selection small { color: var(--texte-2); font-size: 0.76rem; }
     & .selection .liens { margin-top: 0.8rem; gap: 0.9rem; }
     /* des boutons en pixels : les coins sont rognés */
-    & .bouton { min-height: 44px; padding: 0.3rem 1rem 0.2rem; border-radius: 0; background: var(--couleur, var(--accent)); color: #06051a; font: 400 0.62rem/1 var(--pixel); text-transform: uppercase; clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
+    & .bouton { min-height: 44px; padding: 0.3rem 1rem 0.2rem; border-radius: 0; background: var(--couleur, var(--accent)); color: #06051a; font: 400 max(0.62rem, 11px)/1 var(--pixel); text-transform: uppercase; clip-path: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px)); }
     & .bouton:hover { filter: none; background: #fff; }
     & .bouton.discret { background: none; color: #fff; border: 3px solid #fff; clip-path: none; box-shadow: none; }
     & .bouton.discret:hover { background: #fff; color: #06051a; box-shadow: none; }
@@ -43,7 +43,7 @@
     /* le tableau des meilleurs scores */
     & .sous-titre { margin: 2rem 0 0.8rem; color: var(--accent); font: 400 0.8rem/1.5 var(--pixel); text-transform: uppercase; text-align: center; }
     & .scores td { padding: 0.5rem 0.3rem; border-bottom: 0; vertical-align: baseline; }
-    & .scores .place { width: 3.2rem; color: var(--texte-2); font: 400 0.62rem/1.6 var(--pixel); text-transform: uppercase; white-space: nowrap; }
+    & .scores .place { width: 4.2em; color: var(--texte-2); font: 400 max(0.62rem, 11px)/1.6 var(--pixel); text-transform: uppercase; white-space: nowrap; }
     & .scores .discret { margin-left: 0.5rem; font-size: 0.72rem; }
     & .scores .etoiles { letter-spacing: 0.12em; font-size: 0.82rem; }
     & .scores tr:nth-child(1) :is(.place, td:nth-child(2)) { color: #ffe14d; }
