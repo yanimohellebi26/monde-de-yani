@@ -57,7 +57,7 @@ export class Map
             { name: t({ fr: 'Écrits', en: 'Writing' }), respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
             { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
-            { name: t({ fr: 'Piste et piscine', en: 'Track and pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Piste et <br>piscine', en: 'Track and <br>pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
             { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
             { name: 'Bowling', respawnName: 'bowling', offset: { x: 0, y: 0 }, dessous: true },
             { name: t({ fr: 'Pêche', en: 'Fishing' }), respawnName: 'peche', offset: { x: 0, y: -0.03 } },
@@ -81,7 +81,9 @@ export class Map
             const element = document.createElement('button')
             element.type = 'button'
             element.classList.add('location')
-            element.setAttribute('aria-label', t({ fr: `${item.name} : y aller`, en: `${item.name}: go there` }))
+            // <br> : le nom passe sur deux lignes sur téléphone (map.styl), pas dans le nom lu
+            const nom = item.name.replace(/\s*<br>\s*/g, ' ')
+            element.setAttribute('aria-label', t({ fr: `${nom} : y aller`, en: `${nom}: go there` }))
             element.innerHTML = /* html */`
                 <span class="pin" aria-hidden="true"></span>
                 <span class="name-container" aria-hidden="true">
@@ -113,10 +115,16 @@ export class Map
         const consigne = document.createElement('p')
         consigne.className = 'consigne'
         consigne.setAttribute('aria-hidden', 'true')
-        const toucher = document.documentElement.classList.contains('is-mode-touch')
-        consigne.textContent = toucher
-            ? t({ fr: 'Touche un lieu pour t\'y rendre', en: 'Tap a place to go there' })
-            : t({ fr: 'Clique sur un lieu pour t\'y rendre', en: 'Click a place to go there' })
+        // le mode (tactile ou souris) se décide au premier geste : le texte suit
+        const ecrire = () =>
+        {
+            const toucher = document.documentElement.classList.contains('is-mode-touch')
+            consigne.textContent = toucher
+                ? t({ fr: 'Touche un lieu pour t\'y rendre', en: 'Tap a place to go there' })
+                : t({ fr: 'Clique sur un lieu pour t\'y rendre', en: 'Click a place to go there' })
+        }
+        ecrire()
+        this.game.inputs.events.on('modeChange', ecrire)
         this.element.append(consigne)
     }
 

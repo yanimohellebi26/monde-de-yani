@@ -122,6 +122,12 @@ export class Guide
         this.element.classList.add('visible')
         this.afficher()
         this.game.ticker.events.on('tick', () => this.update(), 15)
+        // passage au tactile (premier toucher) ou au clavier : le texte de l'étape suit
+        this.game.inputs.events.on('modeChange', () =>
+        {
+            if(!this.pause && this.etape < ETAPES.length)
+                this.carte.querySelector('.texte').textContent = t(ETAPES[this.etape].texte())
+        })
     }
 
     /** bâtiments qui ont une pièce (hors fontaine, arche, piste, circuit, bowling, étang) */
@@ -214,6 +220,10 @@ export class Guide
 
         if(this.pause)
         {
+            // caché sous un panneau (la prise d'un poisson), le menu ou la carte : le temps
+            // d'affichage attend qu'on revienne au jeu, sinon le dernier message passait sans être vu
+            if([ 'menu', 'modal', 'aide', 'panneau', 'intro', 'cinematic' ].some((f) => this.game.inputs.filters.has(f)))
+                this.pause += this.game.ticker.delta
             if(this.game.ticker.elapsed < this.pause)
                 return
             this.pause = 0
