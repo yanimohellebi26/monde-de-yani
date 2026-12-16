@@ -14,16 +14,6 @@
     "img": "/media/covers/album-daft-punk-random-access-memories.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/7f/49/a67f4928-fa77-8bab-fbc1-64e0db29e890/mzaf_11570231507585519471.plus.aac.p.m4a"
   },
-  "album/frank-ocean-blonde": {
-    "link": "https://music.apple.com/fr/album/moon-river-single/1349524897?uo=4",
-    "img": "/media/covers/album-frank-ocean-blonde.jpg",
-    "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5e/8d/f7/5e8df7d6-b37d-4f60-5c8f-1bed12d02f57/mzaf_1175748968697392479.plus.aac.p.m4a"
-  },
-  "album/frank-ocean-channel-orange": {
-    "link": "https://music.apple.com/fr/album/moon-river-single/1349524897?uo=4",
-    "img": "/media/covers/album-frank-ocean-channel-orange.jpg",
-    "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5e/8d/f7/5e8df7d6-b37d-4f60-5c8f-1bed12d02f57/mzaf_1175748968697392479.plus.aac.p.m4a"
-  },
   "album/hans-zimmer-interstellar-original-motion-picture-soundtrack": {
     "link": "https://music.apple.com/fr/album/interstellar-original-motion-picture-soundtrack-expanded/1533983552?uo=4",
     "img": "/media/covers/album-hans-zimmer-interstellar-original-motion-picture-soundtrack.jpg",
@@ -53,11 +43,6 @@
     "link": "https://music.apple.com/fr/album/kind-of-blue/268443092?uo=4",
     "img": "/media/covers/album-miles-davis-kind-of-blue.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/54/e8/0a/54e80a8b-1d60-6b59-e908-6fd65c4ff783/mzaf_2469862574651846302.plus.aac.p.m4a"
-  },
-  "album/nirvana-nevermind": {
-    "link": "https://music.apple.com/fr/album/mtv-unplugged-in-new-york-live-acoustic/1440892370?uo=4",
-    "img": "/media/covers/album-nirvana-nevermind.jpg",
-    "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/29/81/5f/29815fb5-3bee-196d-b23e-8eebd33f4969/mzaf_8432476780808121556.plus.aac.p.m4a"
   },
   "album/orelsan-civilisation": {
     "link": "https://music.apple.com/fr/album/civilisation-%C3%A9dition-ultime/1788305915?uo=4",
