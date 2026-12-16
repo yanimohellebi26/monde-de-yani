@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game/Game.js'
 import { projets } from './contenu/projets.ts'
 import { t } from './langue.js'
+import layout from '../../blender/layout.json'
 
 /**
  * La pêche, au bout du ponton de l'étang (blender/decor.py, zone « peche »).
@@ -55,6 +56,7 @@ export class Peche
 
         this.setObjets()
         this.setInterface()
+        this.setRampe()
 
         window.addEventListener('yani:contenu', (e) =>
         {
@@ -80,6 +82,35 @@ export class Peche
     }
 
     // ------------------------------------------------------------------ canne, ligne, bouchon, poisson
+
+    /**
+     * Le bout du ponton (blender/decor.py, « peche ») est une marche de 22 cm : en marchant, le
+     * personnage restait coincé sur l'arête ; seule la course passait. Une rampe invisible de
+     * 1,4 m, en pente de 8°, rejoint le dessus du ponton depuis la rive.
+     */
+    setRampe()
+    {
+        const RAPIER = this.game.RAPIER
+        const monde = this.game.physics.world
+        const P = layout.peche
+        const dessus = 0.22         // hauteur du ponton (decor.py)
+        const sol = 0.03            // la rive au pied du ponton
+        const longueur = 1.4
+        const pente = Math.atan2(dessus - sol, longueur)
+        const demi = { x: longueur / 2 / Math.cos(pente), y: 0.05, z: P.w / 2 }
+        // la rampe descend vers l'est (x croissant) : rotation négative autour de z
+        const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), - pente)
+        const milieu = { x: P.x0 + longueur / 2, y: (dessus + sol) / 2 }
+        const corps = monde.createRigidBody(RAPIER.RigidBodyDesc.fixed())
+        monde.createCollider(
+            RAPIER.ColliderDesc.cuboid(demi.x, demi.y, demi.z)
+                .setTranslation(milieu.x - Math.sin(pente) * demi.y, milieu.y - Math.cos(pente) * demi.y, P.z)
+                .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
+                .setFriction(0.6)
+                .setCollisionGroups(this.game.physics.categories.floor),
+            corps
+        )
+    }
 
     setObjets()
     {
