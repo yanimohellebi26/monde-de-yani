@@ -12,6 +12,7 @@ import { Game } from '../Game/Game.js'
  * la nuit ; à droite l'intérieur des salles (lampes, néons, écrans), allumé quand on est dans une salle.
  */
 const TAILLE_MONDE = 192
+const FORCE_NUIT = 1.25 // dehors, la nuit : assez pour réchauffer le sol sous les lampes sans délaver le bleu
 
 export class Halos
 {
@@ -26,7 +27,7 @@ export class Halos
         this.carte.minFilter = THREE.LinearFilter
         this.carte.magFilter = THREE.LinearFilter
 
-        this.force = uniform(0)          // 0 le jour, 1 la nuit ou en salle
+        this.force = uniform(0)          // 0 le jour, FORCE_NUIT la nuit, la force de la salle dedans
         this.moitie = uniform(0)         // 0 : extérieur ; 0.5 : salles
         this.hauteur = uniform(9)        // au-dessus, la lumière s'éteint (les toits restent dans la nuit)
         this.nuit = false
@@ -69,7 +70,7 @@ export class Halos
         const enSalle = this.salle !== null
         this.moitie.value = enSalle ? 0.5 : 0
         this.hauteur.value = enSalle ? 30 : 9
-        const cible = enSalle ? this.salle : (this.nuit ? 1 : 0)
+        const cible = enSalle ? this.salle : (this.nuit ? FORCE_NUIT : 0)
         gsap.killTweensOf(this.force)
         if(duree === 0)
             this.force.value = cible

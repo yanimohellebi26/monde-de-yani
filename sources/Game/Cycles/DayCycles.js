@@ -1,12 +1,13 @@
 import * as THREE from 'three/webgpu'
 import { Cycles } from './Cycles.js'
 
-// Palette de l'île de Yani : journée douce aux ombres bleues, longue nuit bleu profond
+// Palette de l'île de Yani : journée douce aux ombres bleues, longue nuit bleu profond.
+// Ombres éclaircies au crépuscule, à l'aube et la nuit : à soleil bas elles sont longues et noyaient le décor.
 const presets = {
     day:   { revealColor: new THREE.Color('#7fa8ff'), revealIntensity: 10, electricField: 0, temperature: 2, lightColor: new THREE.Color('#fff0dc'), lightIntensity: 1.25, shadowColor: new THREE.Color('#4659b8'), fogColorA: new THREE.Color('#9fd8ff'), fogColorB: new THREE.Color('#b9b8ff'), fogNearRatio: 0.32, fogFarRatio: 1.25 },
-    dusk:  { revealColor: new THREE.Color('#ff9fc6'), revealIntensity: 5.5, electricField: 0.2, temperature: 0, lightColor: new THREE.Color('#ffb08f'), lightIntensity: 1.2, shadowColor: new THREE.Color('#3f2f94'), fogColorA: new THREE.Color('#4f66ff'), fogColorB: new THREE.Color('#ff94b8'), fogNearRatio: 0, fogFarRatio: 1.25 },
-    night: { revealColor: new THREE.Color('#8fa2ff'), revealIntensity: 10, electricField: 1, temperature: -7.5, lightColor: new THREE.Color('#4a66ff'), lightIntensity: 3.4, shadowColor: new THREE.Color('#1a2a9e'), fogColorA: new THREE.Color('#0b1e5c'), fogColorB: new THREE.Color('#1b1f63'), fogNearRatio: -0.85, fogFarRatio: 1 },
-    dawn:  { revealColor: new THREE.Color('#ffb59d'), revealIntensity: 4.8, electricField: 0.2, temperature: 0, lightColor: new THREE.Color('#ffc4a0'), lightIntensity: 1.2, shadowColor: new THREE.Color('#5a3d9e'), fogColorA: new THREE.Color('#8fb0ff'), fogColorB: new THREE.Color('#ffb38a'), fogNearRatio: 0.3, fogFarRatio: 1.25 },
+    dusk:  { revealColor: new THREE.Color('#ff9fc6'), revealIntensity: 5.5, electricField: 0.2, temperature: 0, lightColor: new THREE.Color('#ffb08f'), lightIntensity: 1.2, shadowColor: new THREE.Color('#5848ae'), fogColorA: new THREE.Color('#4f66ff'), fogColorB: new THREE.Color('#ff94b8'), fogNearRatio: 0, fogFarRatio: 1.25 },
+    night: { revealColor: new THREE.Color('#8fa2ff'), revealIntensity: 10, electricField: 1, temperature: -7.5, lightColor: new THREE.Color('#4a66ff'), lightIntensity: 3.4, shadowColor: new THREE.Color('#2234a4'), fogColorA: new THREE.Color('#0b1e5c'), fogColorB: new THREE.Color('#1b1f63'), fogNearRatio: -0.85, fogFarRatio: 1 },
+    dawn:  { revealColor: new THREE.Color('#ffb59d'), revealIntensity: 4.8, electricField: 0.2, temperature: 0, lightColor: new THREE.Color('#ffc4a0'), lightIntensity: 1.2, shadowColor: new THREE.Color('#6c56b4'), fogColorA: new THREE.Color('#8fb0ff'), fogColorB: new THREE.Color('#ffb38a'), fogNearRatio: 0.3, fogFarRatio: 1.25 },
 }
 
 export class DayCycles extends Cycles
