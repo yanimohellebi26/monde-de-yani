@@ -78,3 +78,16 @@ export function garderFocus(conteneur, event)
         premier.focus()
     }
 }
+
+/**
+ * L coupe ou remet le son, comme dans le jeu. L'aide et les panneaux gardent leurs touches pour eux
+ * (stopPropagation), et le son ne réagit pas dans leurs modes : on relaie la touche nous-mêmes.
+ */
+export function toucheSon(event)
+{
+    if(event.key?.toLowerCase() !== 'l' || event.repeat || event.ctrlKey || event.metaKey || event.altKey)
+        return
+    if(event.target.closest?.('input, textarea, select, [contenteditable]'))
+        return
+    Game.getInstance().audio?.mute?.toggle()
+}

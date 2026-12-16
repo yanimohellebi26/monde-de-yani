@@ -44,6 +44,13 @@ export function t(texte)
     return texte[langue] ?? texte.fr ?? ''
 }
 
+/** un nombre à virgule : 12,34 en français, 12.34 en anglais */
+export function decimal(x, chiffres = 2)
+{
+    const s = Number(x).toFixed(chiffres)
+    return langue === 'en' ? s : s.replace('.', ',')
+}
+
 const avantChangement = []
 
 /** fn est appelée juste avant le rechargement (yani/reprise.js y note la place du joueur) */

@@ -13,8 +13,8 @@ import { cover } from './contenu/covers.ts'
 import { loadStatus, ago, texte } from './contenu/statut.ts'
 import { afficherFilm } from './Affiches.js'
 import { projets } from './contenu/projets.ts'
-import { langue, t, mot } from './langue.js'
-import { garderFocus, rendreFocus } from './focus.js'
+import { langue, t, mot, decimal } from './langue.js'
+import { garderFocus, rendreFocus, toucheSon } from './focus.js'
 
 /**
  * Le panneau de contenu. Les points d'interaction des bâtiments envoient
@@ -87,7 +87,9 @@ function h(tag, props = {}, ...enfants)
 
 function etoiles(n, max = 5)
 {
-    const s = h('span', { class: 'etoiles', 'aria-label': t({ fr: `${n} sur ${max}`, en: `${n} out of ${max}` }) })
+    // role="img" : sans lui, le nom donné à un simple span n'est pas lu ; les étoiles ne passent pas que par la couleur
+    const note = Number.isInteger(n) ? String(n) : decimal(n, 1)
+    const s = h('span', { class: 'etoiles', role: 'img', 'aria-label': t({ fr: `${note} sur ${max}`, en: `${note} out of ${max}` }) })
     for(let i = 1; i <= max; i++)
     {
         const plein = n >= i
@@ -151,7 +153,10 @@ function courbe(points, couleur)
     const x = (i) => 14 + (i / (points.length - 1)) * (W - 28)
     const y = (v) => H - 22 - ((v - min) / (max - min || 1)) * (H - 40)
     const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
-    return h('div', { 'aria-label': 'Progression', html: `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img">
+    // le lecteur d'écran lit la suite de valeurs, pas le dessin
+    const resume = points.map((p) => `${p[0]} : ${p[1]}`).join(', ')
+    const label = t({ fr: `Progression : ${resume}`, en: `Progress: ${resume.replaceAll(' : ', ': ')}` }).replaceAll('"', '&quot;')
+    return h('div', { html: `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
         <path d="${d}" fill="none" stroke="${couleur}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
         ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="4" fill="${couleur}"/><text x="${x(i)}" y="${y(p[1]) - 9}" fill="#e8eef9" font-size="12" text-anchor="middle" font-weight="700">${p[1]}</text><text x="${x(i)}" y="${H - 4}" fill="#a9b6d3" font-size="11" text-anchor="middle">${p[0]}</text>`).join('')}
     </svg>` })
@@ -248,13 +253,13 @@ function picto(type)
 // ------------------------------------------------------------------ données → éléments de catalogue
 
 const itemsLivres = livres.map((l, i) => ({
-    cle: `l${i}`, titre: l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
+    cle: `l${i}`, titre: langue === 'en' && l.titreEn ? l.titreEn : l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
     img: l.couverture ?? cover('livre', l.titre, l.auteur)?.img, coeur: l.coupDeCoeur, texte: l.avis, extra: l.lu ? t({ fr: `Lu ${l.lu}`, en: `Read ${l.lu}` }) : '',
     liens: l.lien ? [ { label: t({ fr: 'Voir le livre', en: 'See the book' }), href: l.lien } ] : undefined,
 }))
 
 const itemsFilms = films.map((f, i) => ({
-    cle: `f${i}`, titre: f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
+    cle: `f${i}`, titre: langue === 'en' && f.titreEn ? f.titreEn : f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
     img: f.affiche ?? cover('film', f.titre, String(f.annee))?.img, coeur: f.coupDeCoeur, texte: f.avis, extra: f.vu ? t({ fr: `Vu ${f.vu}`, en: `Seen ${f.vu}` }) : '', film: f,
 }))
 
@@ -311,6 +316,7 @@ export class Panneau
             this.el.addEventListener(type, (e) =>
             {
                 e.stopPropagation()
+                toucheSon(e)
                 garderFocus(this.el, e)
                 if(type === 'keydown' && e.key === 'Escape')
                 {
@@ -569,6 +575,17 @@ export class Panneau
         {
             this.audio = new Audio(a.extrait)
             this.audio.volume = 0.6
+            // le bouton du son du jeu coupe aussi l'extrait
+            this.audio.muted = !!this.game.audio?.mute?.active
+            if(!this.suitMuet)
+            {
+                this.suitMuet = true
+                this.game.audio?.events?.on('muteChange', (muet) =>
+                {
+                    if(this.audio)
+                        this.audio.muted = muet
+                })
+            }
             this.audio.play().catch(() => {})
         }
         this.album(a)
@@ -576,11 +593,44 @@ export class Panneau
 
     album(a)
     {
+        // un seul bouton pour l'extrait : écouter, arrêter ; l'état se lit aussi au lecteur d'écran
+        const audio = this.enLecture === a ? this.audio : null
+        const statut = h('div', { class: 'discret', role: 'status' })
+        const bascule = a.extrait ? h('button', { type: 'button', class: 'bouton discret' }) : ''
+        const maj = () =>
+        {
+            const joue = !!(this.audio && this.enLecture === a && !this.audio.paused)
+            statut.textContent = !a.extrait
+                ? t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })
+                : joue ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Extrait de 30 secondes à l\'arrêt.', en: '30-second preview, stopped.' })
+            if(bascule)
+            {
+                bascule.textContent = joue ? t({ fr: 'Arrêter l\'extrait', en: 'Stop the preview' }) : t({ fr: 'Écouter l\'extrait', en: 'Play the preview' })
+                bascule.setAttribute('aria-pressed', String(joue))
+            }
+        }
+        if(bascule)
+        {
+            bascule.addEventListener('click', () =>
+            {
+                if(this.audio && this.enLecture === a && !this.audio.paused)
+                    this.audio.pause()
+                else if(this.audio && this.enLecture === a)
+                    this.audio.play().catch(() => {})
+                else
+                    return this.jouer(a)
+                maj()
+            })
+        }
+        audio?.addEventListener('play', maj)
+        audio?.addEventListener('pause', maj)
+        audio?.addEventListener('ended', maj)
+        maj()
         const corps = h('div', { class: 'pile' },
             h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${mot(a.groupe)}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
-            h('div', { class: 'discret' }, a.extrait ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })),
+            statut,
             h('div', { class: 'liens' },
-                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.audio?.pause(); this.enLecture = null } }, t({ fr: 'Arrêter', en: 'Stop' })) : '',
+                bascule,
                 ...(a.liens ?? []).map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label)),
                 h('button', { class: 'bouton discret', onclick: () => this.bac() }, t({ fr: 'Retour au bac', en: 'Back to the crate' })),
             ),
@@ -693,7 +743,7 @@ export class Panneau
             corps.append(
                 h('div', { class: 'sous-titre' }, t({ fr: 'Le tour de piste', en: 'The track lap' })),
                 h('p', {}, t({ fr: `Passe la ligne d'arrivée, fais le tour dans le sens inverse des aiguilles d'une montre et repasse-la : le chrono part tout seul. En voiture, mon temps à battre est de ${course.tourDePiste} secondes.`, en: `Cross the finish line, go round anticlockwise and cross it again: the timer starts on its own. By car, my time to beat is ${course.tourDePiste} seconds.` })),
-                meilleur ? h('div', { class: 'case' }, h('small', {}, t({ fr: 'Ton meilleur tour', en: 'Your best lap' })), h('b', {}, `${meilleur.toFixed(2)} s`)) : '',
+                meilleur ? h('div', { class: 'case' }, h('small', {}, t({ fr: 'Ton meilleur tour', en: 'Your best lap' })), h('b', {}, `${decimal(meilleur)} s`)) : '',
             )
         }
         if(profil.liens.strava)
@@ -794,8 +844,8 @@ export class Panneau
         {
             corps.append(h('div', { class: 'case', style: { borderLeft: `4px solid ${j.couleur}` } },
                 h('b', { style: { fontFamily: POLICES.pixel, fontSize: '0.95rem', lineHeight: 1.5 } }, j.titre),
-                h('p', { style: { margin: '0.4rem 0' } }, j.pitch),
-                h('small', {}, j.tech),
+                h('p', { style: { margin: '0.4rem 0' } }, t(j.pitch)),
+                h('small', {}, t(j.tech)),
                 h('div', { class: 'liens', style: { marginTop: '0.6rem' } },
                     j.jouer ? h('a', { class: 'bouton', href: j.jouer, target: '_blank', rel: 'noopener', style: { background: j.couleur } }, t({ fr: 'Jouer', en: 'Play' })) : '',
                     j.code ? h('a', { class: 'bouton discret', href: j.code, target: '_blank', rel: 'noopener' }, t({ fr: 'Le code', en: 'The code' })) : '',

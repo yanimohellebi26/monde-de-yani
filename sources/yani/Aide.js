@@ -1,7 +1,7 @@
 import { Game } from '../Game/Game.js'
 import './aide.css'
 import { langue, t, changerLangue } from './langue.js'
-import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus } from './focus.js'
+import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus, toucheSon } from './focus.js'
 import { Guide } from './Guide.js'
 
 /**
@@ -75,6 +75,7 @@ export class Aide
         this.element.addEventListener('keydown', (event) =>
         {
             event.stopPropagation()
+            toucheSon(event)
             garderFocus(this.element.querySelector('.carte') ?? this.element, event)
             // Entrée ferme la carte, sauf sur un bouton ou un lien : c'est lui qu'elle active (« English »…)
             const surCommande = event.target.closest?.('button, a, input')
