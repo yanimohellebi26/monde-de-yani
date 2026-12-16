@@ -158,15 +158,15 @@ export class Audio
         this.playlist.songs = [
             {
                 path: 'sounds/musics/Sudo.mp3',
-                name: 'Sudo.mp3'
+                name: t({ fr: 'Sudo, de Kounine', en: 'Sudo, by Kounine' })
             },
             {
                 path: 'sounds/musics/Boy.mp3',
-                name: 'Boy.mp3'
+                name: t({ fr: 'Boy, de Kounine', en: 'Boy, by Kounine' })
             },
             {
                 path: 'sounds/musics/Baguira.mp3',
-                name: 'Baguira.mp3'
+                name: t({ fr: 'Baguira, de Kounine', en: 'Baguira, by Kounine' })
             },
         ]
         this.playlist.index = (Math.floor(Date.now() / 1000 / 60 / 3) % this.playlist.songs.length) // Different music every X minutes
@@ -227,7 +227,7 @@ export class Audio
                 // Notification
                 const html = /* html */`
                     <div class="top">
-                        <div class="title">${t({ fr: 'En écoute', en: 'Now playing' })}<br /><span class="song-name">${t({ fr: `${this.playlist.current.name.replace(/\.\w+$/, '')}, de Kounine`, en: `${this.playlist.current.name.replace(/\.\w+$/, '')}, by Kounine` })}</span></div>
+                        <div class="title">${t({ fr: 'En écoute', en: 'Now playing' })}<br /><span class="song-name">${this.playlist.current.name}</span></div>
                         <div class="music-note-icon"></div>
                     </div>
                 `
