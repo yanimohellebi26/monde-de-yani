@@ -1,0 +1,39 @@
+/* Intro : le bouton « Jouer », sous le texte 3D (« Clique pour jouer ») */
+.yani-jouer {
+    position: fixed;
+    left: 50%;
+    bottom: max(9vh, 48px);
+    z-index: 20;
+    min-width: 132px;
+    min-height: 48px;
+    padding: 0 28px;
+    border: none;
+    border-radius: 999px;
+    background: #ffd36b;
+    color: #132445;
+    font: 800 18px/1 "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    letter-spacing: 0.01em;
+    box-shadow: 0 10px 30px rgba(5, 9, 24, 0.45);
+    cursor: pointer;
+    opacity: 0;
+    transform: translate(-50%, 10px);
+    pointer-events: none;
+    transition: opacity 0.4s ease-in, transform 0.4s ease-in, background 0.15s ease-in;
+}
+.yani-jouer.visible {
+    opacity: 1;
+    transform: translate(-50%, 0);
+    pointer-events: auto;
+}
+/* le menu ou la carte ouverts pendant l'intro : le bouton s'efface dessous */
+html.input-filter-menu .yani-jouer.visible,
+html.input-filter-modal .yani-jouer.visible {
+    opacity: 0;
+    pointer-events: none;
+}
+.yani-jouer:hover { background: #ffe199; }
+.yani-jouer:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+    .yani-jouer { transition: none; }
+}

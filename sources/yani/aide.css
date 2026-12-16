@@ -48,7 +48,7 @@ html.input-filter-cinematic .yani-aide-bouton .interieur { transform: translateX
 }
 html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur { transform: translateX(-4px); }
 html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.8; }
-.yani-aide-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: 2px; }
+.yani-aide-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: -4px; }
 
 /* carte */
 .yani-aide {
@@ -151,6 +151,7 @@ html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.
     margin-top: 22px;
 }
 .yani-aide .partir {
+    min-height: 44px;
     padding: 12px 22px;
     border: none;
     border-radius: 12px;
@@ -175,6 +176,17 @@ html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.
     .yani-aide .gestes li { grid-template-columns: 1fr; gap: 6px; }
 }
 
+/* écrans bas (1280 × 760, portable) : la fiche tient sans défiler, boutons de langue compris */
+@media (max-height: 820px) and (min-width: 561px) {
+    .yani-aide { padding: 12px; }
+    .yani-aide .carte { max-height: calc(100vh - 24px); padding: 22px 28px 18px; }
+    .yani-aide h2 { font-size: 26px; margin-bottom: 6px; }
+    .yani-aide .chapeau { margin-bottom: 12px; font-size: 15px; line-height: 1.42; }
+    .yani-aide .gestes li { padding: 6px 0; }
+    .yani-aide kbd { height: 28px; min-width: 28px; }
+    .yani-aide .pied { margin-top: 14px; gap: 10px 16px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .yani-aide, .yani-aide .carte, .yani-aide-bouton .interieur { transition: none; }
 }
@@ -186,9 +198,19 @@ html:not(.is-mode-touch) .yani-tactile { display: none; }
 /* choix de la langue (accueil du menu, carte d'aide) */
 .yani-langues { display: flex; gap: 0.4rem; flex-wrap: wrap; }
 .yani-langues button {
-    padding: 0.35rem 0.9rem; border-radius: 999px; border: 1px solid rgba(232, 238, 249, 0.25);
+    min-height: 44px;
+    padding: 0.35rem 1rem; border-radius: 999px; border: 1px solid rgba(232, 238, 249, 0.25);
     background: transparent; color: inherit; font: inherit; font-size: 0.9em; cursor: pointer;
     transition: background 0.2s ease-in, border-color 0.2s ease-in;
 }
 .yani-langues button:hover { border-color: rgba(232, 238, 249, 0.6); }
 .yani-langues button[aria-pressed='true'] { background: #f2c14e; border-color: #f2c14e; color: #0d1730; font-weight: 700; }
+
+/* boutons du coin (Menu, Carte, « ? ») : à l'écart des bords arrondis et des encoches
+   (sans effet tant que la page n'est pas en viewport-fit=cover : les marges valent alors 0) */
+html .menu-trigger,
+html .map-trigger,
+html .yani-aide-bouton { right: env(safe-area-inset-right, 0px); }
+html .menu-trigger { top: calc(20px + env(safe-area-inset-top, 0px)); }
+html .map-trigger { top: calc(70px + env(safe-area-inset-top, 0px)); }
+html .yani-aide-bouton { top: calc(120px + env(safe-area-inset-top, 0px)); }

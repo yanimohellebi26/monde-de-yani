@@ -1,0 +1,148 @@
+/* Premiers pas : la carte d'étape en haut à gauche, puis le rappel discret de ce qui reste à voir */
+
+.yani-guide {
+    position: fixed;
+    top: max(18px, env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left));
+    z-index: 7;
+    display: none;
+    max-width: min(340px, calc(100vw - 96px));
+    font-family: "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    transition: opacity 0.3s ease-in, transform 0.3s ease-in;
+}
+.yani-guide.visible { display: block; }
+
+/* dans une pièce, le nom de la salle et « Sortir » prennent le coin : on passe dessous */
+html.yani-dans-salle .yani-guide { transform: translateY(104px); }
+
+/* menu, carte, aide, panneau, intro : le guide s'efface */
+html.input-filter-menu .yani-guide,
+html.input-filter-modal .yani-guide,
+html.input-filter-aide .yani-guide,
+html.input-filter-panneau .yani-guide,
+html.input-filter-intro .yani-guide,
+html.input-filter-cinematic .yani-guide {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.yani-guide .carte-guide {
+    position: relative;
+    padding: 14px 16px 14px;
+    border-radius: 14px;
+    background: rgba(12, 21, 48, 0.86);
+    box-shadow: 0 12px 32px rgba(3, 7, 20, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+    color: #eef1ff;
+    backdrop-filter: blur(6px);
+}
+.yani-guide .carte-guide[hidden] { display: none; }
+
+.yani-guide .entete {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 0 6px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #8f9cc8;
+}
+.yani-guide .points { display: inline-flex; gap: 5px; }
+.yani-guide .points i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.18);
+    transition: background 0.3s ease-in;
+}
+.yani-guide .points i.ici { background: #ffd36b; }
+.yani-guide .points i.fait { background: #7dffa8; }
+
+.yani-guide .titre {
+    margin: 0 0 4px;
+    font-size: 19px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #ffffff;
+}
+.yani-guide .titre::before {
+    content: '';
+    display: inline-block;
+    width: 0;
+    height: 14px;
+    margin-right: 0;
+    border-radius: 50%;
+    background: #7dffa8 no-repeat center / 10px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5 5 9l5-6' fill='none' stroke='%23132445' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    vertical-align: -1px;
+    transition: width 0.25s ease-in, margin-right 0.25s ease-in;
+}
+.yani-guide .reussi .titre::before { width: 14px; margin-right: 7px; }
+
+.yani-guide .texte {
+    margin: 0;
+    font-size: 14.5px;
+    line-height: 1.4;
+    color: #c4cdee;
+}
+
+.yani-guide .passer {
+    display: block;
+    min-height: 44px;
+    margin: 6px -8px -10px auto;
+    padding: 0 8px;
+    border: none;
+    background: none;
+    color: #8f9cc8;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+    transition: color 0.15s ease-in;
+}
+.yani-guide .passer:hover { color: #ffffff; }
+
+.yani-guide .rappel {
+    min-height: 44px;
+    padding: 0 16px;
+    border: none;
+    border-radius: 999px;
+    background: rgba(12, 21, 48, 0.78);
+    color: #eef1ff;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    line-height: 1;
+    box-shadow: 0 8px 20px rgba(3, 7, 20, 0.3);
+    cursor: pointer;
+    transition: background 0.15s ease-in;
+}
+.yani-guide .rappel[hidden] { display: none; }
+.yani-guide .rappel::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: 9px;
+    border-radius: 50%;
+    background: #ffd36b;
+    vertical-align: 1px;
+}
+.yani-guide .rappel:hover { background: rgba(27, 48, 92, 0.92); }
+
+.yani-guide button:focus-visible { outline: 2px solid #ffd36b; outline-offset: 2px; }
+
+@media (max-width: 560px) {
+    .yani-guide { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - 80px); }
+    html.yani-dans-salle .yani-guide { transform: translateY(86px); }
+    .yani-guide .carte-guide { padding: 11px 13px 12px; }
+    .yani-guide .titre { font-size: 17px; }
+    .yani-guide .texte { font-size: 13.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .yani-guide, .yani-guide .points i, .yani-guide .titre::before { transition: none; }
+}

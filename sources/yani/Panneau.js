@@ -10,10 +10,11 @@ import { oeuvres, EXEMPLE as EX_ANIME } from './contenu/anime.ts'
 import { mesJeux, jeuxJoues, EXEMPLE as EX_JEUX } from './contenu/jeux.ts'
 import { profil } from './contenu/profil.ts'
 import { cover } from './contenu/covers.ts'
-import { loadStatus, ago } from './contenu/statut.ts'
+import { loadStatus, ago, texte } from './contenu/statut.ts'
 import { afficherFilm } from './Affiches.js'
 import { projets } from './contenu/projets.ts'
-import { langue, t, mot } from './langue.js'
+import { langue, t, mot, decimal } from './langue.js'
+import { garderFocus, rendreFocus, toucheSon } from './focus.js'
 
 /**
  * Le panneau de contenu. Les points d'interaction des bâtiments envoient
@@ -44,7 +45,10 @@ const THEMES = {
     peche: { accent: '#6fc3ff', police: POLICES.ui },
 }
 
+// les fichiers qui commencent par « 00- » sont des notes pour moi (mode d'emploi) : visibles en
+// développement, jamais publiés
 const ECRITS = Object.entries(import.meta.glob('./contenu/ecrits/*.md', { query: '?raw', import: 'default', eager: true }))
+    .filter(([chemin]) => !(import.meta.env.PROD && chemin.split('/').pop().startsWith('00-')))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([chemin, brut]) =>
     {
@@ -83,7 +87,9 @@ function h(tag, props = {}, ...enfants)
 
 function etoiles(n, max = 5)
 {
-    const s = h('span', { class: 'etoiles', 'aria-label': t({ fr: `${n} sur ${max}`, en: `${n} out of ${max}` }) })
+    // role="img" : sans lui, le nom donné à un simple span n'est pas lu ; les étoiles ne passent pas que par la couleur
+    const note = Number.isInteger(n) ? String(n) : decimal(n, 1)
+    const s = h('span', { class: 'etoiles', role: 'img', 'aria-label': t({ fr: `${note} sur ${max}`, en: `${note} out of ${max}` }) })
     for(let i = 1; i <= max; i++)
     {
         const plein = n >= i
@@ -96,9 +102,9 @@ function etoiles(n, max = 5)
 function image(src, alt, cls = '')
 {
     if(!src)
-        return h('div', { class: `vide ${cls}`, 'aria-hidden': 'true' }, alt.slice(0, 40))
+        return h('span', { class: `vide ${cls}`, 'aria-hidden': 'true' }, alt.slice(0, 40))
     const i = h('img', { src, alt, loading: 'lazy', decoding: 'async', class: cls })
-    i.addEventListener('error', () => i.replaceWith(h('div', { class: `vide ${cls}` }, alt.slice(0, 40))))
+    i.addEventListener('error', () => i.replaceWith(h('span', { class: `vide ${cls}`, 'aria-hidden': 'true' }, alt.slice(0, 40))))
     return i
 }
 
@@ -147,7 +153,10 @@ function courbe(points, couleur)
     const x = (i) => 14 + (i / (points.length - 1)) * (W - 28)
     const y = (v) => H - 22 - ((v - min) / (max - min || 1)) * (H - 40)
     const d = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[1]).toFixed(1)}`).join(' ')
-    return h('div', { 'aria-label': 'Progression', html: `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img">
+    // le lecteur d'écran lit la suite de valeurs, pas le dessin
+    const resume = points.map((p) => `${p[0]} : ${p[1]}`).join(', ')
+    const label = t({ fr: `Progression : ${resume}`, en: `Progress: ${resume.replaceAll(' : ', ': ')}` }).replaceAll('"', '&quot;')
+    return h('div', { html: `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
         <path d="${d}" fill="none" stroke="${couleur}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
         ${points.map((p, i) => `<circle cx="${x(i)}" cy="${y(p[1])}" r="4" fill="${couleur}"/><text x="${x(i)}" y="${y(p[1]) - 9}" fill="#e8eef9" font-size="12" text-anchor="middle" font-weight="700">${p[1]}</text><text x="${x(i)}" y="${H - 4}" fill="#a9b6d3" font-size="11" text-anchor="middle">${p[0]}</text>`).join('')}
     </svg>` })
@@ -182,7 +191,11 @@ function catalogue(o)
                 it.liens?.length ? h('div', { class: 'liens' }, ...it.liens.map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label))) : '',
             ),
         ))
-        liste.querySelectorAll('li').forEach((li) => li.classList.toggle('choisi', li.dataset.cle === it.cle))
+        liste.querySelectorAll('li').forEach((li) =>
+        {
+            li.classList.toggle('choisi', li.dataset.cle === it.cle)
+            li.querySelector('button')?.setAttribute('aria-current', String(li.dataset.cle === it.cle))
+        })
         o.choisir?.(it)
     }
 
@@ -195,12 +208,14 @@ function catalogue(o)
             .filter((i) => groupe === TOUT || i.groupe === groupe)
             .filter((i) => !q || (i.titre + ' ' + i.sous).toLowerCase().includes(q))
             .sort((a, b) => tri === 'note' ? b.note - a.note || a.titre.localeCompare(b.titre) : a.titre.localeCompare(b.titre))
-        liste.replaceChildren(...items.map((it, i) => h('li',
-            { 'data-cle': it.cle, tabindex: 0, onclick: () => montrer(it), onkeydown: (e) => e.key === 'Enter' && montrer(it) },
-            h('span', { class: 'rang' }, tri === 'note' ? i + 1 : ''),
-            image(it.img, it.titre),
-            h('div', {}, h('div', { class: 't' }, it.titre), h('div', { class: 's' }, mot(it.sous))),
-            etoiles(it.note),
+        // un vrai bouton par ligne : Entrée et Espace l'activent, le lecteur d'écran annonce un bouton
+        liste.replaceChildren(...items.map((it, i) => h('li', { 'data-cle': it.cle },
+            h('button', { type: 'button', class: 'ligne-liste', onclick: () => montrer(it) },
+                h('span', { class: 'rang' }, tri === 'note' ? i + 1 : ''),
+                image(it.img, ''),
+                h('span', {}, h('span', { class: 't' }, it.titre), h('span', { class: 's' }, mot(it.sous))),
+                etoiles(it.note),
+            ),
         )))
         if(!items.length)
             liste.append(h('li', { style: { display: 'block' } }, h('span', { class: 'discret' }, t({ fr: 'Rien ne correspond à cette recherche.', en: 'Nothing matches this search.' }))))
@@ -214,16 +229,37 @@ function catalogue(o)
     return racine
 }
 
+/** pictogrammes des machines de la salle (contenu/gym.ts, champ type), dessinés au trait */
+const PICTOS = {
+    banc: 'M3 7v4M6 5v8M18 5v8M21 7v4M6 9h12M5 17h14M8 17v4M16 17v4',
+    squat: 'M3 5v4M6 3v8M18 3v8M21 5v4M6 7h12M8 11v10M16 11v10M5 21h14',
+    souleve: 'M3 14v5M6 12v9M18 12v9M21 14v5M6 16.5h12M2 21h20',
+    traction: 'M3 4h18M9 4v5M15 4v5M9 9l3 2 3-2M12 11v5M12 16l-2 5M12 16l2 5',
+    presse: 'M4 21h16M6 18l9-9M13 7l4 4M6 18h5',
+    poulie: 'M12 3a3 3 0 1 0 0 .01M12 6v11M9 17h6M9 17v3M15 17v3',
+    halteres: 'M4 9v6M7 7v10M17 7v10M20 9v6M7 12h10',
+    tapis: 'M3 18h15l3-4M5 18v3M17 18v3M16 14V6h3',
+    velo: 'M6 16m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M18 16m-3.5 0a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0-7 0M6 16l4-7h5l3 7M10 9l2 7',
+}
+
+function picto(type)
+{
+    const d = PICTOS[type]
+    if(!d)
+        return h('span', { class: 'vide machine', 'aria-hidden': 'true' })
+    return h('span', { class: 'vide machine', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>` })
+}
+
 // ------------------------------------------------------------------ données → éléments de catalogue
 
 const itemsLivres = livres.map((l, i) => ({
-    cle: `l${i}`, titre: l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
+    cle: `l${i}`, titre: langue === 'en' && l.titreEn ? l.titreEn : l.titre, sous: `${l.auteur}${l.annee ? ', ' + l.annee : ''}`, note: l.note, groupe: l.genre,
     img: l.couverture ?? cover('livre', l.titre, l.auteur)?.img, coeur: l.coupDeCoeur, texte: l.avis, extra: l.lu ? t({ fr: `Lu ${l.lu}`, en: `Read ${l.lu}` }) : '',
     liens: l.lien ? [ { label: t({ fr: 'Voir le livre', en: 'See the book' }), href: l.lien } ] : undefined,
 }))
 
 const itemsFilms = films.map((f, i) => ({
-    cle: `f${i}`, titre: f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
+    cle: `f${i}`, titre: langue === 'en' && f.titreEn ? f.titreEn : f.titre, sous: `${f.realisateur}, ${f.annee}`, note: f.note, groupe: f.genre,
     img: f.affiche ?? cover('film', f.titre, String(f.annee))?.img, coeur: f.coupDeCoeur, texte: f.avis, extra: f.vu ? t({ fr: `Vu ${f.vu}`, en: `Seen ${f.vu}` }) : '', film: f,
 }))
 
@@ -251,13 +287,18 @@ export class Panneau
     {
         this.game = Game.getInstance()
         this.ouvert = false
-        this.audio = null
         this.enLecture = null
 
-        this.el = h('aside', { id: 'yani-panneau', role: 'dialog', 'aria-modal': 'false', 'aria-hidden': 'true' })
+        this.el = h('aside', { id: 'yani-panneau', role: 'dialog', 'aria-modal': 'true', 'aria-hidden': 'true' })
+        this.el.inert = true
         document.body.append(this.el)
 
         window.addEventListener('yani:contenu', (e) => this.ouvrir(e.detail.piece, e.detail.cle))
+
+        // le menu ou une modale (la carte) s'ouvre par-dessus : le panneau se ferme et leur laisse
+        // les commandes ; sinon, en se fermant, il remettait le jeu en route sous la carte
+        this.game.menu.events.on('open', () => this.fermer({ laisserCommandes: true }))
+        this.game.modals.events.on('open', () => this.fermer({ laisserCommandes: true }))
         window.addEventListener('keydown', (e) =>
         {
             if(this.ouvert && e.key === 'Escape')
@@ -274,7 +315,8 @@ export class Panneau
             this.el.addEventListener(type, (e) =>
             {
                 e.stopPropagation()
-                if(e.key?.toLowerCase() === 'l' && !e.repeat && !e.target.matches('input, textarea')) this.game.audio.mute.toggle()
+                toucheSon(e)
+                garderFocus(this.el, e)
                 if(type === 'keydown' && e.key === 'Escape')
                 {
                     e.preventDefault()
@@ -297,19 +339,22 @@ export class Panneau
             h('div', { class: 'tete' },
                 h('h2', {}, titre),
                 sous ? h('p', {}, sous) : '',
-                exemple ? h('span', { class: 'exemple', title: 'sources/yani/contenu' }, t({ fr: 'Contenu d\'exemple', en: 'Sample content' })) : '',
+                exemple ? h('span', { class: 'exemple' }, t({ fr: 'Contenu d\'exemple', en: 'Sample content' })) : '',
                 fermer,
             ),
             h('div', { class: 'corps' }, corps),
         )
         this.el.setAttribute('aria-label', titre)
         this.el.setAttribute('aria-hidden', 'false')
+        this.el.inert = false
         this.el.querySelector('.corps').scrollTop = 0
 
         if(!this.ouvert)
         {
             this.ouvert = true
             this.dernierFocus = document.activeElement
+            // comme la carte d'aide : on garde les commandes d'avant pour les rendre à la fermeture
+            this.filtresAvant = [ ...this.game.inputs.filters ]
             this.game.inputs.filters.clear()
             this.game.inputs.filters.add('panneau')
         }
@@ -320,16 +365,25 @@ export class Panneau
         })
     }
 
-    fermer()
+    /** laisserCommandes : le menu ou la carte vient de prendre les commandes, on n'y touche pas */
+    fermer({ laisserCommandes = false } = {})
     {
         if(!this.ouvert)
             return
         this.ouvert = false
         this.el.classList.remove('ouvert')
         this.el.setAttribute('aria-hidden', 'true')
-        this.game.inputs.filters.clear()
-        this.game.inputs.filters.add('wandering')
-        this.dernierFocus?.blur?.()
+        const focusDedans = this.el.contains(document.activeElement)
+        this.el.inert = true
+        if(!laisserCommandes)
+        {
+            this.game.inputs.filters.clear()
+            const avant = this.filtresAvant?.filter((f) => f !== 'panneau') ?? []
+            for(const filtre of (avant.length ? avant : [ 'wandering' ]))
+                this.game.inputs.filters.add(filtre)
+            if(focusDedans || document.activeElement === document.body)
+                rendreFocus(this.dernierFocus)
+        }
         window.dispatchEvent(new CustomEvent('yani:panneau-ferme'))
     }
 
@@ -510,6 +564,12 @@ export class Panneau
         this.afficher({ piece: 'disques', titre: t({ fr: 'Le bac à disques', en: 'The record crate' }), sous: t({ fr: 'Choisis un album : il part sur la platine. Les mieux notés sont devant.', en: 'Pick an album and it goes on the turntable. The best rated are at the front.' }), exemple: EX_MUSIQUE, large: true, corps })
     }
 
+    /** l'élément <audio> de l'extrait en cours, lu par game.sons */
+    get audio()
+    {
+        return this.game.sons?.lecteurExtrait?.el ?? null
+    }
+
     jouer(a)
     {
         this.enLecture = a
@@ -519,11 +579,46 @@ export class Panneau
 
     album(a)
     {
+        // un seul bouton pour l'extrait : écouter, arrêter ; l'état se lit aussi au lecteur d'écran
+        const audio = this.enLecture === a ? this.audio : null
+        const statut = h('div', { class: 'discret', role: 'status' })
+        const bascule = a.extrait ? h('button', { type: 'button', class: 'bouton discret' }) : ''
+        const maj = () =>
+        {
+            const joue = !!(this.audio && this.enLecture === a && !this.audio.paused)
+            statut.textContent = !a.extrait
+                ? t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })
+                : joue ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Extrait de 30 secondes à l\'arrêt.', en: '30-second preview, stopped.' })
+            if(bascule)
+            {
+                bascule.textContent = joue ? t({ fr: 'Arrêter l\'extrait', en: 'Stop the preview' }) : t({ fr: 'Écouter l\'extrait', en: 'Play the preview' })
+                bascule.setAttribute('aria-pressed', String(joue))
+            }
+        }
+        if(bascule)
+        {
+            bascule.addEventListener('click', () =>
+            {
+                if(this.audio && this.enLecture === a)
+                {
+                    // arrêter passe par le moteur : la musique remonte
+                    this.game.sons.arreterExtrait()
+                    this.enLecture = null
+                }
+                else
+                    return this.jouer(a)
+                maj()
+            })
+        }
+        audio?.addEventListener('play', maj)
+        audio?.addEventListener('pause', maj)
+        audio?.addEventListener('ended', maj)
+        maj()
         const corps = h('div', { class: 'pile' },
             h('div', { class: 'fiche carre' }, image(a.img, a.titre), h('div', { class: 'pile' }, h('h3', {}, a.titre), h('div', { class: 'discret' }, `${a.sous} · ${mot(a.groupe)}`), etoiles(a.note), a.texte ? h('p', {}, a.texte) : '')),
-            h('div', { class: 'discret' }, a.extrait ? t({ fr: 'Extrait de 30 secondes en cours.', en: 'Playing a 30-second preview.' }) : t({ fr: 'Pas d\'extrait pour cet album.', en: 'No preview for this album.' })),
+            statut,
             h('div', { class: 'liens' },
-                a.extrait ? h('button', { class: 'bouton discret', onclick: () => { this.game.sons.arreterExtrait(); this.enLecture = null } }, t({ fr: 'Arrêter', en: 'Stop' })) : '',
+                bascule,
                 ...(a.liens ?? []).map((l) => h('a', { class: 'bouton', href: l.href, target: '_blank', rel: 'noopener' }, l.label)),
                 h('button', { class: 'bouton discret', onclick: () => this.bac() }, t({ fr: 'Retour au bac', en: 'Back to the crate' })),
             ),
@@ -535,38 +630,52 @@ export class Panneau
 
     galerie()
     {
+        const sous = t({ fr: 'Mes dessins, du plus récent au plus ancien.', en: 'My drawings, newest first.' })
+        if(!dessins.length)
+        {
+            // salle encore vide : on montre les cadres tels qu'ils sont, sans rien inventer
+            const cadres = this.game.world?.batiments?.items.get('musee')?.images?.length || 8
+            const formes = [ 'portrait', 'paysage', 'portrait', 'carre' ]
+            const corps = h('div', { class: 'absence' },
+                h('div', { class: 'cadres-vides', 'aria-hidden': 'true' }, ...Array.from({ length: cadres }, (_, i) => h('span', { class: `cadre-vide ${formes[i % formes.length]}` }))),
+                h('p', {}, t({ fr: 'Les cadres de cette salle attendent encore mes dessins.', en: 'The frames in this room are still waiting for my drawings.' })),
+            )
+            this.afficher({ piece: 'musee', titre: t({ fr: 'Le musée', en: 'The museum' }), sous, large: true, corps })
+            return
+        }
         const grille = h('div', { class: 'grille' }, ...dessins.map((d, i) =>
-            h('button', { title: d.titre, onclick: () => this.dessin(i) }, image(d.image, d.titre), h('span', {}, d.titre))))
-        this.afficher({ piece: 'musee', titre: t({ fr: 'Le musée', en: 'The museum' }), sous: t({ fr: 'Mes dessins, du plus récent au plus ancien.', en: 'My drawings, newest first.' }), large: true, corps: grille })
+            h('button', { type: 'button', onclick: () => this.dessin(i) }, image(d.image, t(d.titre)), h('span', {}, t(d.titre)))))
+        this.afficher({ piece: 'musee', titre: t({ fr: 'Le musée', en: 'The museum' }), sous, large: true, corps: grille })
     }
 
     dessin(i)
     {
         const d = dessins[i]
+        const ratio = d.format === 'paysage' ? '4 / 3' : d.format === 'carre' ? '1' : '3 / 4'
         const corps = h('div', { class: 'pile' },
-            d.image ? h('img', { class: 'toile', src: d.image, alt: d.titre }) : h('div', { class: 'vide toile', style: { aspectRatio: d.format === 'paysage' ? '4 / 3' : d.format === 'carre' ? '1' : '3 / 4' } }, t({ fr: 'image à venir', en: 'picture coming' })),
-            h('div', { class: 'discret' }, [ d.technique, d.date ].filter(Boolean).join(', ')),
-            d.texte ? h('p', {}, d.texte) : '',
-            !d.image ? h('p', { class: 'discret' }, t({ fr: 'Ce cadre attend encore son dessin.', en: 'This frame is still waiting for its drawing.' })) : '',
+            h('img', { class: 'toile', src: d.image, alt: t(d.titre), style: { aspectRatio: ratio, objectFit: 'contain' } }),
+            h('div', { class: 'discret' }, [ t(d.technique), d.date ].filter(Boolean).join(', ')),
+            d.texte ? h('p', {}, t(d.texte)) : '',
             h('div', { class: 'liens' },
-                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + dessins.length - 1) % dessins.length) }, t({ fr: 'Précédent', en: 'Previous' })),
-                h('button', { class: 'bouton discret', onclick: () => this.dessin((i + 1) % dessins.length) }, t({ fr: 'Suivant', en: 'Next' })),
+                dessins.length > 1 ? h('button', { class: 'bouton discret', onclick: () => this.dessin((i + dessins.length - 1) % dessins.length) }, t({ fr: 'Précédent', en: 'Previous' })) : '',
+                dessins.length > 1 ? h('button', { class: 'bouton discret', onclick: () => this.dessin((i + 1) % dessins.length) }, t({ fr: 'Suivant', en: 'Next' })) : '',
                 h('button', { class: 'bouton discret', onclick: () => this.galerie() }, t({ fr: 'Toute la salle', en: 'The whole room' })),
             ),
         )
-        this.afficher({ piece: 'musee', titre: d.titre, large: true, corps })
+        this.afficher({ piece: 'musee', titre: t(d.titre), large: true, corps })
     }
 
     // -------------------------------------------------------------- salle de sport
 
     machines()
     {
-        const liste = h('ol', { class: 'liste carre' }, ...machines.map((m) => h('li',
-            { tabindex: 0, onclick: () => this.machine(m), onkeydown: (e) => e.key === 'Enter' && this.machine(m) },
-            h('span', { class: 'rang' }, m.favori ? '★' : ''),
-            h('div', { class: 'vide' }, mot(m.type)),
-            h('div', {}, h('div', { class: 't' }, mot(m.nom)), h('div', { class: 's' }, mot(m.note) ?? '')),
-            h('b', {}, m.pr ? `${m.pr.kg} kg × ${m.pr.reps}` : ''),
+        const liste = h('ol', { class: 'liste carre' }, ...machines.map((m) => h('li', {},
+            h('button', { type: 'button', class: 'ligne-liste', onclick: () => this.machine(m) },
+                h('span', { class: 'rang', 'aria-label': m.favori ? t({ fr: 'Favori', en: 'Favourite' }) : null }, m.favori ? '★' : ''),
+                picto(m.type),
+                h('span', {}, h('span', { class: 't' }, mot(m.nom)), h('span', { class: 's' }, mot(m.note) ?? '')),
+                h('b', {}, m.pr ? `${m.pr.kg} kg × ${m.pr.reps}` : ''),
+            ),
         )))
         const corps = h('div', { class: 'pile' },
             h('div', { class: 'colonnes' },
@@ -622,7 +731,7 @@ export class Panneau
             corps.append(
                 h('div', { class: 'sous-titre' }, t({ fr: 'Le tour de piste', en: 'The track lap' })),
                 h('p', {}, t({ fr: `Passe la ligne d'arrivée, fais le tour dans le sens inverse des aiguilles d'une montre et repasse-la : le chrono part tout seul. En voiture, mon temps à battre est de ${course.tourDePiste} secondes.`, en: `Cross the finish line, go round anticlockwise and cross it again: the timer starts on its own. By car, my time to beat is ${course.tourDePiste} seconds.` })),
-                meilleur ? h('div', { class: 'case' }, h('small', {}, t({ fr: 'Ton meilleur tour', en: 'Your best lap' })), h('b', {}, `${meilleur.toFixed(2)} s`)) : '',
+                meilleur ? h('div', { class: 'case' }, h('small', {}, t({ fr: 'Ton meilleur tour', en: 'Your best lap' })), h('b', {}, `${decimal(meilleur)} s`)) : '',
             )
         }
         if(profil.liens.strava)
@@ -634,21 +743,28 @@ export class Panneau
 
     textes()
     {
-        const liste = h('ol', { class: 'liste carre' }, ...ECRITS.map((e) => h('li',
-            { tabindex: 0, onclick: () => this.texte(e), onkeydown: (ev) => ev.key === 'Enter' && this.texte(e) },
-            h('span', { class: 'rang' }, ''),
-            h('div', { class: 'vide' }, '✎'),
-            h('div', {}, h('div', { class: 't' }, e.titre), h('div', { class: 's' }, [ e.type, e.date ].filter(Boolean).join(', '))),
-            h('span', { class: 'discret' }, t({ fr: 'Lire', en: 'Read' })),
-        )))
-        this.afficher({ piece: 'ecrits', titre: t({ fr: 'Mes textes', en: 'My writing' }), sous: t({ fr: `${ECRITS.length} texte${ECRITS.length > 1 ? 's' : ''}.`, en: `${ECRITS.length} piece${ECRITS.length > 1 ? 's' : ''}, in French.` }), corps: liste })
+        const date = (d) => d && !Number.isNaN(new Date(d).getTime()) ? new Date(d).toLocaleDateString(langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
+        const corps = ECRITS.length
+            ? h('ol', { class: 'liste carre' }, ...ECRITS.map((e) => h('li', {},
+                h('button', { type: 'button', class: 'ligne-liste', onclick: () => this.texte(e) },
+                    h('span', { class: 'rang' }, ''),
+                    h('span', { class: 'vide', 'aria-hidden': 'true' }, '✎'),
+                    h('span', {}, h('span', { class: 't' }, e.titre), h('span', { class: 's' }, [ e.type, date(e.date) ].filter(Boolean).join(', '))),
+                    h('span', { class: 'discret' }, t({ fr: 'Lire', en: 'Read' })),
+                ))))
+            : h('div', { class: 'absence' },
+                h('span', { class: 'absence-signe', 'aria-hidden': 'true' }, '✎'),
+                h('p', {}, t({ fr: 'Les pages de cette salle sont encore blanches.', en: 'The pages in this room are still blank.' })),
+            )
+        const n = ECRITS.length
+        this.afficher({ piece: 'ecrits', titre: t({ fr: 'Mes textes', en: 'My writing' }), sous: n ? t({ fr: `${n} texte${n > 1 ? 's' : ''}.`, en: `${n} piece${n > 1 ? 's' : ''}, in French.` }) : '', corps })
     }
 
     texte(e)
     {
         const corps = h('div', { class: 'pile' },
-            h('div', { class: 'discret' }, [ e.type, e.date ].filter(Boolean).join(', ')),
-            h('div', { class: 'lecture', html: md(e.corps) }),
+            h('div', { class: 'discret' }, [ e.type, e.date && !Number.isNaN(new Date(e.date).getTime()) ? new Date(e.date).toLocaleDateString(langue === 'en' ? 'en-GB' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '' ].filter(Boolean).join(', ')),
+            h('div', { class: 'lecture', lang: 'fr', html: md(e.corps) }),
             h('button', { class: 'bouton discret', onclick: () => this.textes() }, t({ fr: 'Tous les textes', en: 'All the writing' })),
         )
         this.afficher({ piece: 'ecrits', titre: e.titre, large: true, corps })
@@ -678,21 +794,31 @@ export class Panneau
 
     statut()
     {
-        const corps = h('div', { class: 'pile' }, h('p', { class: 'discret' }, '…'))
+        const corps = h('div', { class: 'pile' }, h('p', { class: 'discret', role: 'status' }, t({ fr: 'Chargement…', en: 'Loading…' })))
+        const liens = () => h('div', { class: 'liens' },
+            profil.liens.github ? h('a', { class: 'bouton', href: profil.liens.github, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon GitHub', en: 'My GitHub' })) : '',
+            profil.liens.portfolioPro ? h('a', { class: 'bouton discret', href: profil.liens.portfolioPro, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon portfolio pro', en: 'My professional portfolio' })) : '',
+        )
         loadStatus().then((l) =>
         {
             const m = l.s.maintenant ?? {}
+            const depuis = l.s.depuis ? ago(new Date(l.s.depuis)) : ''
+            // seules les cases remplies dans statut.json s'affichent
+            const cases = [ [ t({ fr: 'J\'apprends', en: 'Learning' }), m.apprend ], [ t({ fr: 'Je lis', en: 'Reading' }), m.lit ], [ t({ fr: 'J\'écoute', en: 'Listening to' }), m.ecoute ], [ t({ fr: 'Je regarde', en: 'Watching' }), m.regarde ] ]
+                .map(([ k, v ]) => [ k, texte(v) ])
+                .filter(([ , v ]) => v)
             corps.replaceChildren(
-                h('div', { class: 'case' }, h('b', { style: { color: l.view.couleur } }, `${l.view.icone} ${l.view.titre}`), h('small', {}, l.s.detail || ' '), l.s.depuis ? h('div', { class: 'discret', style: { marginTop: '0.3rem', fontSize: '0.85rem' } }, t({ fr: `Mis à jour ${ago(new Date(l.s.depuis))}`, en: `Updated ${ago(new Date(l.s.depuis))}` })) : ''),
-                l.github ? h('div', { class: 'case' }, h('b', {}, l.github.repo), h('small', {}, t({ fr: `Dernier commit public ${ago(l.github.when)}`, en: `Last public commit ${ago(l.github.when)}` })), l.github.msg ? h('div', { class: 'discret', style: { marginTop: '0.3rem' } }, `« ${l.github.msg} »`) : '') : '',
-                h('div', { class: 'colonnes' }, ...[ [ t({ fr: 'J\'apprends', en: 'Learning' }), m.apprend ], [ t({ fr: 'Je lis', en: 'Reading' }), m.lit ], [ t({ fr: 'J\'écoute', en: 'Listening to' }), m.ecoute ], [ t({ fr: 'Je regarde', en: 'Watching' }), m.regarde ] ]
-                    .map(([ k, v ]) => h('div', { class: 'case' }, h('small', {}, k), h('div', { style: { fontWeight: 700, marginTop: '0.2rem' } }, v || '…')))),
-                h('div', { class: 'liens' },
-                    profil.liens.github ? h('a', { class: 'bouton', href: profil.liens.github, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon GitHub', en: 'My GitHub' })) : '',
-                    profil.liens.portfolioPro ? h('a', { class: 'bouton discret', href: profil.liens.portfolioPro, target: '_blank', rel: 'noopener' }, t({ fr: 'Mon portfolio pro', en: 'My professional portfolio' })) : '',
-                ),
+                l.view
+                    ? h('div', { class: 'case' }, h('b', { style: { color: l.view.couleur } }, `${l.view.icone} ${l.view.titre}`), texte(l.s.detail) ? h('small', {}, texte(l.s.detail)) : '', depuis ? h('div', { class: 'discret', style: { marginTop: '0.3rem', fontSize: '0.85rem' } }, t({ fr: `Mis à jour ${depuis}`, en: `Updated ${depuis}` })) : '')
+                    : h('p', { class: 'discret' }, t({ fr: 'Le statut n\'est pas joignable pour l\'instant.', en: 'The status can\'t be reached right now.' })),
+                l.github ? h('div', { class: 'case' }, h('b', {}, l.github.repo), h('small', {}, t({ fr: `Dernier commit public ${ago(l.github.when)}`, en: `Last public commit ${ago(l.github.when)}` })), l.github.msg ? h('div', { class: 'discret', style: { marginTop: '0.3rem' } }, t({ fr: `« ${l.github.msg} »`, en: `"${l.github.msg}"` })) : '') : '',
+                cases.length ? h('div', { class: 'colonnes' }, ...cases.map(([ k, v ]) => h('div', { class: 'case' }, h('small', {}, k), h('div', { style: { fontWeight: 700, marginTop: '0.2rem' } }, v)))) : '',
+                liens(),
                 h('p', { class: 'discret', style: { fontSize: '0.85rem' } }, t({ fr: 'Quand je pousse du code sur GitHub, l\'écran passe tout seul à « en train de coder » pendant 45 minutes.', en: 'When I push code to GitHub, the screen switches to "coding" on its own for 45 minutes.' })),
             )
+        }).catch(() =>
+        {
+            corps.replaceChildren(h('p', { class: 'discret' }, t({ fr: 'Le statut n\'est pas joignable pour l\'instant.', en: 'The status can\'t be reached right now.' })), liens())
         })
         this.afficher({ piece: 'bureau', titre: t({ fr: 'Bureau', en: 'Office' }), sous: t({ fr: 'Ce que je fais en ce moment.', en: 'What I am doing right now.' }), corps })
     }
@@ -706,8 +832,8 @@ export class Panneau
         {
             corps.append(h('div', { class: 'case', style: { borderLeft: `4px solid ${j.couleur}` } },
                 h('b', { style: { fontFamily: POLICES.pixel, fontSize: '0.95rem', lineHeight: 1.5 } }, j.titre),
-                h('p', { style: { margin: '0.4rem 0' } }, j.pitch),
-                h('small', {}, j.tech),
+                h('p', { style: { margin: '0.4rem 0' } }, t(j.pitch)),
+                h('small', {}, t(j.tech)),
                 h('div', { class: 'liens', style: { marginTop: '0.6rem' } },
                     j.jouer ? h('a', { class: 'bouton', href: j.jouer, target: '_blank', rel: 'noopener', style: { background: j.couleur } }, t({ fr: 'Jouer', en: 'Play' })) : '',
                     j.code ? h('a', { class: 'bouton discret', href: j.code, target: '_blank', rel: 'noopener' }, t({ fr: 'Le code', en: 'The code' })) : '',

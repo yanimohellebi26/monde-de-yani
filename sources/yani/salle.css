@@ -72,3 +72,11 @@
 @media (prefers-reduced-motion: reduce) {
     .yani-voile, .yani-salle { transition: none; }
 }
+
+/* menu, carte ou panneau ouverts : le bandeau de la salle s'efface (il recouvrait les onglets du menu sur téléphone) */
+html.input-filter-menu .yani-salle,
+html.input-filter-modal .yani-salle,
+html.input-filter-aide .yani-salle {
+    opacity: 0;
+    pointer-events: none;
+}

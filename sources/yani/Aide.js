@@ -1,9 +1,12 @@
 import { Game } from '../Game/Game.js'
 import './aide.css'
 import { langue, t, changerLangue } from './langue.js'
+import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus, toucheSon } from './focus.js'
+import { Guide } from './Guide.js'
 
 /**
- * « Comment jouer » : s'ouvre une fois, à la fin de l'intro, puis revient avec le bouton « ? ».
+ * « Comment jouer » : la fiche complète des commandes, derrière le bouton « ? ».
+ * Au premier lancement, c'est le guide (Guide.js) qui montre les gestes un par un.
  * Deux versions : clavier et souris, ou écran tactile.
  */
 
@@ -37,20 +40,9 @@ export class Aide
         this.setBouton()
         this.setCarte()
 
-        // première visite : on attend la fin de l'intro (Reveal détruit l'intro à l'étape 2)
-        const raccourci = location.hash.includes('skip')
-        if(!this.vue && !raccourci)
-        {
-            const attendre = () =>
-            {
-                if(this.game.world?.intro === null && this.game.inputs.filters.has('wandering'))
-                {
-                    this.game.ticker.events.off('tick', attendre)
-                    setTimeout(() => this.ouvrir(), 700)
-                }
-            }
-            this.game.ticker.events.on('tick', attendre)
-        }
+        // première visite : plus de fiche qui s'ouvre d'office, le guide (Guide.js) montre les gestes
+        // un par un ; la fiche reste derrière le bouton « ? »
+        this.guide = new Guide()
     }
 
     setBouton()
@@ -59,7 +51,12 @@ export class Aide
         this.bouton.className = 'yani-aide-bouton'
         this.bouton.setAttribute('aria-label', t({ fr: 'Comment jouer', en: 'How to play' }))
         this.bouton.innerHTML = '<span class="interieur"><span class="point">?</span></span>'
-        this.bouton.addEventListener('click', () => this.ouvrir())
+        this.bouton.addEventListener('click', (event) =>
+        {
+            lacherSiPointeur(event)
+            this.ouvrir()
+        })
+        boutonHud(this.bouton)
         document.querySelector('.game')?.appendChild(this.bouton) ?? document.body.appendChild(this.bouton)
     }
 
@@ -80,7 +77,11 @@ export class Aide
         this.element.addEventListener('keydown', (event) =>
         {
             event.stopPropagation()
-            if(event.key === 'Escape' || event.key === 'Enter')
+            toucheSon(event)
+            garderFocus(this.element.querySelector('.carte') ?? this.element, event)
+            // Entrée ferme la carte, sauf sur un bouton ou un lien : c'est lui qu'elle active (« English »…)
+            const surCommande = event.target.closest?.('button, a, input')
+            if(event.key === 'Escape' || (event.key === 'Enter' && !surCommande))
             {
                 event.preventDefault()
                 this.fermer()
@@ -140,7 +141,7 @@ export class Aide
         const avant = this.filtresAvant?.filter((f) => f !== 'aide') ?? []
         for(const filtre of (avant.length ? avant : [ 'wandering' ]))
             this.game.inputs.filters.add(filtre)
-        this.game.canvasElement?.focus?.()
+        rendreFocus()
 
         if(!this.vue)
         {

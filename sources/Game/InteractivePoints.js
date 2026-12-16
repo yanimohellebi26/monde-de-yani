@@ -13,6 +13,11 @@ export class InteractivePoints
     static STATE_OPEN = 4
     static STATE_CONCEALED = 5
 
+    // Yani : points plus petits (ils se chevauchaient à l'entrée des salles) et posés plus haut
+    static ECHELLE = 0.55
+    static ECHELLE_ETIQUETTE = 0.95
+    static REHAUSSE = 0.8
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -96,6 +101,13 @@ export class InteractivePoints
 
     setKeyIcon()
     {
+        // Yani : au clavier, on interagit avec E (ou Entrée) ; la lettre E se lit mieux que la flèche d'Entrée
+        const toucheE = new THREE.TextureLoader().load('yani/ui/toucheE.png')
+        toucheE.flipY = false
+        toucheE.generateMipmaps = false
+        toucheE.minFilter = THREE.LinearFilter
+        this.toucheE = toucheE
+
         // Material
         const material = new THREE.MeshLambertNodeMaterial({ transparent: true, depthTest: false })
 
@@ -107,7 +119,7 @@ export class InteractivePoints
             return vec4(vec3(this.frontColor), 1)
         })
 
-        material.outputNode = iconOutput(texture(this.game.resources.interactivePointsKeyIconEnterTexture, vec2(uv().x, uv().y.oneMinus())).r)
+        material.outputNode = iconOutput(texture(this.toucheE, vec2(uv().x, uv().y.oneMinus())).r)
 
         // Mesh
         const mesh = new THREE.Mesh(
@@ -147,7 +159,7 @@ export class InteractivePoints
             }
             else if(this.game.inputs.mode === Inputs.MODE_MOUSEKEYBOARD)
             {
-                material.outputNode = iconOutput(texture(this.game.resources.interactivePointsKeyIconEnterTexture, vec2(uv().x, uv().y.oneMinus())).r)
+                material.outputNode = iconOutput(texture(this.toucheE, vec2(uv().x, uv().y.oneMinus())).r)
                 material.needsUpdate = true
             }
             else if(this.game.inputs.mode === Inputs.MODE_TOUCH)
@@ -192,6 +204,8 @@ export class InteractivePoints
     {
         const newPosition = position.clone()
         // newPosition.y = 2.25
+        // Yani : le point flotte au-dessus de la tête du personnage au lieu de le cacher
+        newPosition.y += InteractivePoints.REHAUSSE
 
         /**
          * Group
@@ -201,7 +215,7 @@ export class InteractivePoints
         group.rotation.x = - Math.PI * 0.15
         group.rotation.y = Math.PI * 0.25
         group.position.copy(newPosition)
-        group.scale.setScalar(0.85)
+        group.scale.setScalar(InteractivePoints.ECHELLE)
         this.game.scene.add(group)
 
         // Materials
@@ -281,8 +295,9 @@ export class InteractivePoints
             labelMaterial
         )
         label.renderOrder = 6
-        label.scale.x = 0.75 * width / height
-        label.scale.y = 0.75
+        // l'étiquette rétrécit moins que le losange : elle reste lisible
+        label.scale.x = InteractivePoints.ECHELLE_ETIQUETTE * width / height
+        label.scale.y = InteractivePoints.ECHELLE_ETIQUETTE
         label.position.z = -0.01
 
         label.position.x = align === InteractivePoints.ALIGN_LEFT ? 0 : - label.scale.x

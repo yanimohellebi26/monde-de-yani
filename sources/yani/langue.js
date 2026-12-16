@@ -3,6 +3,7 @@
  * Ordre : ?lang=fr|en dans l'adresse, puis le choix gardé dans le navigateur, puis la langue du navigateur
  * (français pour un navigateur en français, anglais pour tous les autres).
  * Changer de langue recharge la page : les étiquettes 3D sont dessinées une fois au chargement.
+ * Le joueur revient au même endroit, sans revoir l'intro (yani/reprise.js).
  */
 
 const CLE = 'yaniLangue'
@@ -43,6 +44,21 @@ export function t(texte)
     return texte[langue] ?? texte.fr ?? ''
 }
 
+/** un nombre à virgule : 12,34 en français, 12.34 en anglais */
+export function decimal(x, chiffres = 2)
+{
+    const s = Number(x).toFixed(chiffres)
+    return langue === 'en' ? s : s.replace('.', ',')
+}
+
+const avantChangement = []
+
+/** fn est appelée juste avant le rechargement (yani/reprise.js y note la place du joueur) */
+export function avantChangementDeLangue(fn)
+{
+    avantChangement.push(fn)
+}
+
 export function changerLangue(nouvelle)
 {
     if(nouvelle === langue)
@@ -52,8 +68,18 @@ export function changerLangue(nouvelle)
         localStorage.setItem(CLE, nouvelle)
     }
     catch(e) {}
+    for(const fn of avantChangement)
+    {
+        try
+        {
+            fn(nouvelle)
+        }
+        catch(e) {}
+    }
+    // la langue voyage aussi dans l'adresse : elle tient même si le stockage est refusé
     const url = new URL(location.href)
-    url.searchParams.delete('lang')
+    url.searchParams.set('lang', nouvelle)
+    url.hash = ''
     location.replace(url.toString())
 }
 

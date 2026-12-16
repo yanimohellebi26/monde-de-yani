@@ -2,6 +2,9 @@ import * as THREE from 'three/webgpu'
 import { color, uniform, vec2 } from 'three/tsl'
 import { Game } from './Game.js'
 import gsap from 'gsap'
+import { reprise, reprendre } from '../yani/reprise.js'
+import { t } from '../yani/langue.js'
+import '../yani/intro.css'
 
 export class Reveal
 {
@@ -45,7 +48,9 @@ export class Reveal
 
     updateStep(step)
     {
-        const speedMultiplier = location.hash.match(/skip/i) ? 4 : 1
+        // Yani : après un changement de langue, on saute l'intro (yani/reprise.js)
+        const passer = !!location.hash.match(/skip/i) || !!reprise
+        const speedMultiplier = passer ? 4 : 1
 
         // Step 0
         if(step === 0)
@@ -97,19 +102,59 @@ export class Reveal
                     this.game.world.cherryTrees.leaves.seeThroughMultiplier = 0.5
 
                 // Click
-                if(location.hash.match(/skip/i))
+                if(passer)
                 {
+                    reprendre()
                     this.updateStep(1)
                 }
                 else
                 {
                     // Next function
+                    let parti = false
                     const next = () =>
                     {
+                        if(parti)
+                            return
+                        parti = true
                         this.updateStep(1)
                         this.game.inputs.events.off('introStart', inputCallback)
                         this.game.rayCursor.removeIntersect(intersect)
+                        this.game.canvasElement.removeEventListener('click', clicBref)
+                        bouton.classList.remove('visible')
+                        bouton.inert = true
+                        setTimeout(() => bouton.remove(), 400)
+                        this.game.canvasElement.focus({ preventScroll: true })
                     }
+
+                    // Yani : un vrai bouton « Jouer » en plus du texte 3D. Il se voit même si le rendu
+                    // de secours (WebGL) n'affiche pas le texte, et on l'atteint au clavier.
+                    const bouton = document.createElement('button')
+                    bouton.type = 'button'
+                    bouton.className = 'yani-jouer'
+                    bouton.textContent = t({ fr: 'Jouer', en: 'Play' })
+                    bouton.addEventListener('click', next)
+                    bouton.addEventListener('keydown', (event) => event.stopPropagation())
+                    document.body.append(bouton)
+                    setTimeout(() =>
+                    {
+                        if(!parti)
+                            bouton.classList.add('visible')
+                    }, 1500)
+
+                    // Yani : un clic très bref (appui et relâchement dans la même image) échappe au
+                    // pointeur du jeu, lu une fois par image ; l'événement « click » du navigateur, lui, arrive
+                    const clicBref = (event) =>
+                    {
+                        const ndc = new THREE.Vector2(
+                            (event.clientX / this.game.viewport.width) * 2 - 1,
+                            - ((event.clientY / this.game.viewport.height) * 2 - 1),
+                        )
+                        const raycaster = new THREE.Raycaster()
+                        raycaster.setFromCamera(ndc, this.game.view.camera)
+                        if(raycaster.ray.intersectsSphere(intersect.shape))
+                            next()
+                    }
+                    this.game.canvasElement.addEventListener('click', clicBref)
 
                     // Input callback
                     const inputCallback = () =>

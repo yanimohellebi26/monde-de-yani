@@ -1,7 +1,7 @@
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import genere from '../../blender/genere.json'
-import { t } from './langue.js'
+import { decimal, t } from './langue.js'
 
 /**
  * Le circuit automobile (blender/decor.py, scripts/reseau.py) : un chrono au tour, en voiture.
@@ -23,7 +23,7 @@ const HORS_PISTE_MAX = 6
 function format(s)
 {
     const m = Math.floor(s / 60)
-    const r = (s - m * 60).toFixed(2).replace('.', ',')
+    const r = decimal(s - m * 60)
     return m ? `${m} min ${r.padStart(5, '0')} s` : `${r} s`
 }
 
@@ -332,6 +332,25 @@ export class Circuit
     }
 
     // ------------------------------------------------------------------ affichage
+
+    /**
+     * le HUD : trois lignes créées une fois, puis seul le texte qui change est remplacé
+     * (avant, tout le HTML était réécrit à chaque image)
+     */
+    ecrire(haut, temps, bas)
+    {
+        if(!this.lignes)
+        {
+            this.el.innerHTML = '<small></small><b></b><small></small>'
+            this.lignes = [ ...this.el.children ]
+        }
+        const textes = [ haut, temps, bas ]
+        this.lignes.forEach((ligne, i) =>
+        {
+            if(ligne.textContent !== textes[i])
+                ligne.textContent = textes[i]
+        })
+    }
 
     afficher(temps)
     {

@@ -148,6 +148,7 @@ export class Peche
             <button type="button" class="ferrer">${t({ fr: 'Ferrer', en: 'Strike' })}<small>E</small></button>
             <button type="button" class="ranger">${t({ fr: 'Ranger la canne', en: 'Put the rod away' })}</button>
         `
+        this.el.inert = true    // caché : hors de portée de Tab et des lecteurs d'écran
         this.boutonFerrer = this.el.querySelector('.ferrer')
         this.boutonFerrer.addEventListener('click', () => this.ferrer())
         this.el.querySelector('.ranger').addEventListener('click', () => this.arreter())
@@ -211,6 +212,7 @@ export class Peche
 
         this.groupe.visible = true
         this.el.classList.add('visible')
+        this.el.inert = false
         this.indice(t({ fr: 'Attends que le bouchon plonge, puis ferre', en: 'Wait for the float to go under, then strike' }), 3)
         this.lancer()
     }
@@ -300,6 +302,7 @@ export class Peche
         this.groupe.visible = false
         this.poisson.visible = false
         this.el.classList.remove('visible')
+        this.el.inert = true
         this.boutonFerrer.classList.remove('mord')
         this.game.pieton?.cacherIndice()
     }

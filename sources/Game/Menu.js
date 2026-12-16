@@ -3,6 +3,7 @@ import { Game } from './Game.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { Tabs } from './Tabs.js'
 import { CircuitArea } from './World/Areas/CircuitArea.js'
+import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus } from '../yani/focus.js'
 
 export class Menu
 {
@@ -25,6 +26,13 @@ export class Menu
         this.setClose()
         this.setItems()
         this.setGamepad()
+
+        // Yani : un vrai dialogue pour le clavier et les lecteurs d'écran ; Tab reste dans le menu
+        this.element.setAttribute('role', 'dialog')
+        this.element.setAttribute('aria-modal', 'true')
+        this.element.setAttribute('aria-label', 'Menu')
+        this.element.inert = true
+        this.element.addEventListener('keydown', (event) => garderFocus(this.element.querySelector('.inner'), event))
         
         this.element.addEventListener('transitionend', () =>
         {
@@ -57,16 +65,15 @@ export class Menu
         element.addEventListener('click', (event) =>
         {
             event.preventDefault()
+            lacherSiPointeur(event)
 
             if(this.game.world.areas?.circuit?.state === CircuitArea.STATE_RUNNING || this.game.world.areas?.circuit?.state === CircuitArea.STATE_STARTING)
                 this.open('circuit')
             else
                 this.open()
         })
-        element.addEventListener('keydown', (event) =>
-        {
-            event.preventDefault()
-        })
+        // Yani : Entrée et Espace ouvrent le menu sans passer au jeu ; Tab n'est plus bloqué
+        boutonHud(element)
     }
 
     setClose()
@@ -212,6 +219,13 @@ export class Menu
         item.navigationElement.classList.add('is-active')
         item.previewElement.classList.add('is-visible')
         item.contentElement.classList.add('is-visible')
+
+        // Yani : les rubriques cachées (transparentes) ne doivent pas être atteintes avec Tab
+        this.items.forEach((other) =>
+        {
+            other.contentElement.inert = other !== item
+            other.navigationElement.setAttribute('aria-current', String(other === item))
+        })
         
         item.isOpen = true
         
@@ -240,6 +254,8 @@ export class Menu
         // Need open
         if(this.state === Menu.CLOSED || this.state === Menu.CLOSING)
         {
+            this.element.inert = false
+
             this.state = Menu.OPENING
 
             this.element.classList.add('is-displayed')
@@ -248,6 +264,8 @@ export class Menu
                 requestAnimationFrame(() =>
                 {
                     this.element.classList.add('is-visible')
+                    if(!this.element.contains(document.activeElement))
+                        this.current.navigationElement.focus({ preventScroll: true })
                 })
             })
         }
@@ -264,6 +282,12 @@ export class Menu
             sound.play(false)
 
         this.element.classList.remove('is-visible')
+
+        // Yani : le menu fermé, le focus revient au jeu (Espace y fait sauter, Tab mène au menu)
+        const focusDedans = this.element.contains(document.activeElement) || document.activeElement === document.body
+        this.element.inert = true
+        if(focusDedans)
+            rendreFocus()
 
         this.state = Menu.CLOSING
         this.events.trigger('close')

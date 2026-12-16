@@ -53,6 +53,14 @@ cat > "$cible/vercel.json" <<'EOF'
 {
   "headers": [
     {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+        { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=(), payment=()" }
+      ]
+    },
+    {
       "source": "/(.*)\\.(glb|png|webp|ktx|wasm|mp3|svg)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800" }]
     },

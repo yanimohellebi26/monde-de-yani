@@ -1,6 +1,8 @@
+import * as THREE from 'three/webgpu'
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
 import { t } from '../yani/langue.js'
+import { boutonHud, lacherSiPointeur } from '../yani/focus.js'
 
 export class Map
 {
@@ -14,6 +16,8 @@ export class Map
 
         this.setTrigger()
         this.setInputs()
+
+        this.modal.element.setAttribute('aria-label', t({ fr: 'Carte de l\'île', en: 'Island map' }))
 
         this.modal.events.on('open', () =>
         {
@@ -29,6 +33,7 @@ export class Map
         this.initiated = true
         
         this.setLocations()
+        this.setConsigne()
         this.setPlayer()
         this.setTexture()
 
@@ -42,7 +47,7 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: t({ fr: 'Place', en: 'Square' }), respawnName: 'landing', offset: { x: 0, y: -0.02 } },
+            { name: t({ fr: 'Place et CV', en: 'Square and CV' }), respawnName: 'landing', offset: { x: 0, y: -0.02 } },
             { name: t({ fr: 'Bibliothèque', en: 'Library' }), respawnName: 'biblio', offset: { x: 0, y: -0.03 }, dessous: true },
             { name: t({ fr: 'Cinéma', en: 'Cinema' }), respawnName: 'cine', offset: { x: 0, y: -0.03 } },
             { name: t({ fr: 'Disquaire', en: 'Record shop' }), respawnName: 'disques', offset: { x: 0, y: -0.03 } },
@@ -52,30 +57,42 @@ export class Map
             { name: t({ fr: 'Écrits', en: 'Writing' }), respawnName: 'ecrits', offset: { x: 0, y: -0.03 } },
             { name: 'Anime & manga', respawnName: 'anime', offset: { x: 0, y: -0.03 } },
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
-            { name: t({ fr: 'Piste et piscine', en: 'Track and pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Piste et <br>piscine', en: 'Track and <br>pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
             { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
+            { name: 'Bowling', respawnName: 'bowling', offset: { x: 0, y: 0 }, dessous: true },
             { name: t({ fr: 'Pêche', en: 'Fishing' }), respawnName: 'peche', offset: { x: 0, y: -0.03 } },
-        ].filter((item) => this.game.respawns.getByName(item.respawnName))
+        ]
+
+        // Yani : le bowling n'a pas de point de réapparition dans placements.json ;
+        // on en pose un à côté de la piste, voiture tournée vers les quilles
+        this.ajouterBowling()
+
+        this.locations.items = this.locations.items.filter((item) => this.game.respawns.getByName(item.respawnName))
 
         for(const item of this.locations.items)
         {
             const respawn = this.game.respawns.getByName(item.respawnName)
-            const mapPosition = this.worldToMap(respawn.position)
+            // l'épingle se pose sur le bâtiment quand il existe (le point de réapparition est sur la route,
+            // à côté) ; le clic emmène toujours au point de réapparition
+            const batiment = this.game.world.batiments?.items.get(item.respawnName)
+            const mapPosition = this.worldToMap(batiment?.centre ?? respawn.position)
 
-            // HTML
-            const html = /* html */`
-                <div class="pin"></div>
-                <div class="name-container">
-                    <div class="name">${item.name}</div>
-                </div>
-            `
-
-            const element = document.createElement('div')
+            // un vrai bouton : nommé, atteint avec Tab, activé à Entrée ; le nom grossit au survol et au focus
+            const element = document.createElement('button')
+            element.type = 'button'
             element.classList.add('location')
+            // <br> : le nom passe sur deux lignes sur téléphone (map.styl), pas dans le nom lu
+            const nom = item.name.replace(/\s*<br>\s*/g, ' ')
+            element.setAttribute('aria-label', t({ fr: `${nom} : y aller`, en: `${nom}: go there` }))
+            element.innerHTML = /* html */`
+                <span class="pin" aria-hidden="true"></span>
+                <span class="name-container" aria-hidden="true">
+                    <span class="name">${item.name}</span>
+                </span>
+            `
             // deux bâtiments voisins : l'étiquette de l'un passe sous son repère pour ne pas cacher l'autre
             if(item.dessous)
                 element.classList.add('dessous')
-            element.innerHTML = html
             element.style.left = `${(mapPosition.x + item.offset.x)* 100}%`
             element.style.top = `${(mapPosition.y + item.offset.y)* 100}%`
             element.style.zIndex = Math.round(mapPosition.y * 1000)
@@ -91,6 +108,41 @@ export class Map
                 this.game.modals.close()
             })
         }
+    }
+
+    setConsigne()
+    {
+        const consigne = document.createElement('p')
+        consigne.className = 'consigne'
+        consigne.setAttribute('aria-hidden', 'true')
+        // le mode (tactile ou souris) se décide au premier geste : le texte suit
+        const ecrire = () =>
+        {
+            const toucher = document.documentElement.classList.contains('is-mode-touch')
+            consigne.textContent = toucher
+                ? t({ fr: 'Touche un lieu pour t\'y rendre', en: 'Tap a place to go there' })
+                : t({ fr: 'Clique sur un lieu pour t\'y rendre', en: 'Click a place to go there' })
+        }
+        ecrire()
+        this.game.inputs.events.on('modeChange', ecrire)
+        this.element.append(consigne)
+    }
+
+    ajouterBowling()
+    {
+        if(this.game.respawns.getByName('bowling'))
+            return
+        const zone = this.game.world.batiments?.items.get('bowling')
+        if(!zone)
+            return
+        const centre = zone.model.position
+        // la piste suit l'axe z (blender/layout.json, bowling) : la boule part vers z = −52, les quilles
+        // sont vers z = −36. La voiture arrive derrière la boule, face aux quilles : il n'y a plus qu'à pousser.
+        this.game.respawns.items.set('bowling', {
+            name: 'bowling',
+            position: new THREE.Vector3(centre.x, 4, centre.z - 15.5),
+            rotation: - Math.PI * 0.5,
+        })
     }
     
     setPlayer()
@@ -120,6 +172,9 @@ export class Map
                 this.texture.element.classList.remove('is-visible')
                 this.texture.previousUrl = url
                 this.texture.element.src = url
+                // déjà en cache : « load » peut être passé avant qu'on l'écoute
+                if(this.texture.element.complete && this.texture.element.naturalWidth)
+                    this.texture.element.classList.add('is-visible')
             }
         }
     }
@@ -130,12 +185,11 @@ export class Map
         
         element.addEventListener('click', (event) =>
         {
+            lacherSiPointeur(event)
             this.game.modals.open('map')
         })
-        element.addEventListener('keydown', (event) =>
-        {
-            event.preventDefault()
-        })
+        // Yani : Entrée et Espace ouvrent la carte sans passer au jeu ; Tab n'est plus bloqué
+        boutonHud(element)
     }
 
     setInputs()

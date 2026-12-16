@@ -2,7 +2,7 @@ import { Game } from '../Game/Game.js'
 import layout from '../../blender/layout.json'
 import { course } from './contenu/sport.ts'
 import { majChrono } from './Affiches.js'
-import { t } from './langue.js'
+import { decimal, t } from './langue.js'
 
 /**
  * Chrono du tour de piste. La ligne d'arrivée est sur la droite nord (x = +4) ;
@@ -36,7 +36,7 @@ function distancePiste(x, z)
 
 function format(s)
 {
-    return `${s.toFixed(2).replace('.', ',')} s`
+    return `${decimal(s)} s`
 }
 
 export class Piste
@@ -165,6 +165,25 @@ export class Piste
         }
         else if(maintenant > this.resultatJusqua && this.el.classList.contains('visible'))
             this.afficher(null)
+    }
+
+    /**
+     * le HUD : trois lignes créées une fois, puis seul le texte qui change est remplacé
+     * (avant, tout le HTML était réécrit à chaque image)
+     */
+    ecrire(haut, temps, bas)
+    {
+        if(!this.lignes)
+        {
+            this.el.innerHTML = '<small></small><b></b><small></small>'
+            this.lignes = [ ...this.el.children ]
+        }
+        const textes = [ haut, temps, bas ]
+        this.lignes.forEach((ligne, i) =>
+        {
+            if(ligne.textContent !== textes[i])
+                ligne.textContent = textes[i]
+        })
     }
 
     afficher(temps)
