@@ -1,3 +1,4 @@
+import { Howler } from 'howler'
 import { Game } from './Game.js'
 import { t } from '../yani/langue.js'
 
@@ -9,6 +10,8 @@ export class Options
         this.element = this.game.menu.items.get('options').contentElement
 
         this.setSound()
+        this.setVolume()
+        this.setJour()
         this.setQuality()
         this.setRespawn()
         this.setReset()
@@ -20,6 +23,85 @@ export class Options
         const element = this.element.querySelector('.js-audio-toggle')
 
         element.addEventListener('click', this.game.audio.mute.toggle)
+    }
+
+    // Yani : volume général (musique et sons), gardé d'une visite à l'autre
+    setVolume()
+    {
+        const element = this.element.querySelector('.js-volume')
+        if(!element)
+            return
+        let volume = 100
+        try
+        {
+            const garde = Number(localStorage.getItem('yaniVolume'))
+            if(localStorage.getItem('yaniVolume') !== null && garde >= 0 && garde <= 100)
+                volume = garde
+        }
+        catch(e) {}
+        const appliquer = () =>
+        {
+            Howler.volume(volume / 100)
+            element.value = volume
+            element.setAttribute('aria-valuetext', `${volume} %`)
+            element.style.setProperty('--niveau', `${volume}%`)
+        }
+        appliquer()
+        element.addEventListener('input', () =>
+        {
+            volume = Number(element.value)
+            appliquer()
+            try
+            {
+                localStorage.setItem('yaniVolume', String(volume))
+            }
+            catch(e) {}
+        })
+        // les flèches règlent le volume, elles ne pilotent pas la voiture
+        element.addEventListener('keydown', (event) => event.stopPropagation())
+    }
+
+    // Yani : « Journée seulement » arrête le cycle du jour et de la nuit en pleine journée
+    setJour()
+    {
+        const element = this.element.querySelector('.js-jour')
+        if(!element)
+            return
+        const texte = element.querySelector('span')
+        const cycle = this.game.dayCycles
+        let actif = false
+        try
+        {
+            actif = localStorage.getItem('yaniJour') === '1'
+        }
+        catch(e) {}
+        const appliquer = (duree) =>
+        {
+            texte.textContent = actif ? t({ fr: 'Oui', en: 'On' }) : t({ fr: 'Non', en: 'Off' })
+            element.setAttribute('aria-pressed', String(actif))
+            // dans une salle, Salle.js règle déjà la lumière : il reprendra ce choix à la sortie
+            if(this.game.salle?.batiment)
+            {
+                if(this.game.salle.cycleAvant)
+                    this.game.salle.cycleAvant = actif ? { strength: 1, progress: 0.15 } : { strength: 0, progress: cycle.override.progress }
+                return
+            }
+            if(actif)
+                cycle.override.start({ progress: 0.15 }, duree)
+            else if(cycle.override.strength > 0)
+                cycle.override.end(duree)
+        }
+        appliquer(0)
+        element.addEventListener('click', () =>
+        {
+            actif = !actif
+            try
+            {
+                localStorage.setItem('yaniJour', actif ? '1' : '0')
+            }
+            catch(e) {}
+            appliquer(2)
+        })
     }
 
     setQuality()
