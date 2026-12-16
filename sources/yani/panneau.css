@@ -143,18 +143,28 @@
 }
 
 #yani-panneau .liste { list-style: none; margin: 0; padding: 0; }
-#yani-panneau .liste li {
+#yani-panneau .liste .ligne-liste {
     display: grid;
     grid-template-columns: 2.2rem 52px 1fr auto;
     gap: 0.8rem;
     align-items: center;
+    width: 100%;
+    min-height: 44px;
     padding: 0.55rem 0.4rem;
+    border: 0;
     border-radius: 12px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-align: left;
     cursor: pointer;
     transition: background 0.25s var(--survol);
 }
-#yani-panneau .liste li:hover,
-#yani-panneau .liste li.choisi { background: rgba(232, 238, 249, 0.07); }
+#yani-panneau .liste .ligne-liste > span:nth-child(3) { min-width: 0; }
+#yani-panneau .liste .t,
+#yani-panneau .liste .s { display: block; }
+#yani-panneau .liste .ligne-liste:hover,
+#yani-panneau .liste li.choisi .ligne-liste { background: rgba(232, 238, 249, 0.07); }
 #yani-panneau .liste .rang { text-align: right; font-weight: 800; color: var(--lune-2); font-variant-numeric: tabular-nums; }
 #yani-panneau .liste img,
 #yani-panneau .liste .vide {
@@ -287,3 +297,19 @@
     border-radius: 10px; border: 1px dashed rgba(232, 238, 249, 0.2); color: var(--lune-2);
 }
 #yani-panneau .collection .inconnu b { font: 800 1.6rem/1 var(--police); opacity: 0.6; }
+
+/* absence de contenu (musée sans dessin, écrits sans texte) : on montre la salle telle qu'elle est */
+#yani-panneau .absence { display: grid; justify-items: center; gap: 1.2rem; padding: 1.5rem 0 0.5rem; text-align: center; color: var(--lune-2); }
+#yani-panneau .absence p { margin: 0; max-width: 32ch; }
+#yani-panneau .absence-signe { font-size: 2.4rem; line-height: 1; color: var(--accent); opacity: 0.7; }
+#yani-panneau .cadres-vides { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 0.9rem; max-width: 560px; }
+#yani-panneau .cadre-vide {
+    display: block; width: 72px; aspect-ratio: 3 / 4;
+    border: 5px solid color-mix(in srgb, var(--accent) 55%, #3a2a12);
+    border-radius: 3px;
+    background: repeating-linear-gradient(135deg, rgba(232, 238, 249, 0.05) 0 6px, transparent 6px 12px), #1a2747;
+    box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), 0 8px 18px -10px rgba(0, 0, 0, 0.8);
+}
+#yani-panneau .cadre-vide.paysage { width: 96px; aspect-ratio: 4 / 3; }
+#yani-panneau .cadre-vide.carre { width: 80px; aspect-ratio: 1; }
+#yani-panneau .vide.machine { color: var(--accent); }

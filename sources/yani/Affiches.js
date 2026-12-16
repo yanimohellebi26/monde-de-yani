@@ -6,6 +6,7 @@ import { dessins } from './contenu/dessins.ts'
 import { machines } from './contenu/gym.ts'
 import { oeuvres } from './contenu/anime.ts'
 import { cover } from './contenu/covers.ts'
+import { loadStatus, texte } from './contenu/statut.ts'
 
 /**
  * Remplit les plans « image… » des bâtiments : pochettes, affiches, toiles, tableaux.
@@ -210,6 +211,7 @@ function toileMusee(mesh, index)
         loader.load(dessin.image, (texture) => materiau(mesh, texture))
         return
     }
+    // cadre encore vide : une toile claire au cadre pointillé, sans faux titre
     materiau(mesh, toile(512, 380, (ctx, w, h) =>
     {
         ctx.fillStyle = '#efe6d2'
@@ -222,9 +224,7 @@ function toileMusee(mesh, index)
         ctx.fillStyle = '#8c7f66'
         ctx.textAlign = 'center'
         ctx.font = `700 34px ${POLICE}`
-        ctx.fillText(dessin?.titre ?? (anglais ? 'Empty frame' : 'Cadre libre'), w / 2, h / 2 - 6)
-        ctx.font = `500 24px ${POLICE}`
-        ctx.fillText(dessin ? (anglais ? 'picture coming' : 'image à venir') : (anglais ? 'a future drawing' : 'un prochain dessin'), w / 2, h / 2 + 34)
+        ctx.fillText(anglais ? 'Empty frame' : 'Cadre libre', w / 2, h / 2 + 12)
     }))
 }
 
@@ -285,21 +285,41 @@ function tierList(mesh)
 
 // ------------------------------------------------------------------ bureau
 
-const STATUTS = {
-    code: { titre: anglais ? 'Coding' : 'En train de coder', couleur: '#8fd8c0', icone: '</>' },
-    revise: { titre: anglais ? 'Revising' : 'En révision', couleur: '#f2c14e', icone: '✎' },
-    revision: { titre: anglais ? 'Revising' : 'En révision', couleur: '#f2c14e', icone: '✎' },
-    dehors: { titre: anglais ? 'Outside' : 'Dehors', couleur: '#8fb8ff', icone: '☀' },
-    dort: { titre: anglais ? 'Asleep' : 'Je dors', couleur: '#b9a5f0', icone: '☾' },
+// même source que le panneau du bureau (contenu/statut.ts) : l'écran et le panneau disent la même chose
+let live = null
+const ecransBureau = []
+
+function redessinerBureau()
+{
+    for(const texture of ecransBureau)
+        texture.userData.redessiner?.()
 }
 
-let statut = null
+function suivreStatut()
+{
+    if(ecransBureau.length > 1)
+        return
+    const charger = () =>
+    {
+        if(document.hidden)
+            return
+        loadStatus().then((l) =>
+        {
+            live = l
+            redessinerBureau()
+        })
+    }
+    charger()
+    // statut.ts garde la réponse 5 minutes ; onglet caché : on ne demande rien
+    setInterval(charger, 5 * 60000)
+    document.addEventListener('visibilitychange', charger)
+}
 
 function ecranStatut(mesh)
 {
     const texture = toile(1024, 576, (ctx, w, h) =>
     {
-        const s = STATUTS[statut?.statut] ?? { titre: anglais ? 'Offline' : 'Hors ligne', couleur: '#6f7688', icone: '…' }
+        const s = live?.view ?? { titre: live ? (anglais ? 'Status unknown' : 'Statut inconnu') : '…', couleur: '#6f7688', glyphe: '…' }
         ctx.fillStyle = '#0b1020'
         ctx.fillRect(0, 0, w, h)
         ctx.fillStyle = s.couleur
@@ -309,31 +329,24 @@ function ecranStatut(mesh)
         ctx.font = `800 40px ${POLICE}`
         ctx.fillText(anglais ? 'LIVE' : 'EN DIRECT', 160, 134)
         ctx.font = `900 150px ${POLICE}`
-        ctx.fillText(s.icone, 80, 340)
+        ctx.fillText(s.glyphe, 80, 340)
         ctx.fillStyle = CREME
         ctx.font = `800 84px ${POLICE}`
         ctx.fillText(s.titre, 80, 450)
         ctx.font = `500 40px ${POLICE}`
         ctx.fillStyle = '#c9cfe8'
-        if(statut?.detail)
-            ctx.fillText(statut.detail, 80, 515)
+        const detail = texte(live?.s?.detail)
+        if(detail)
+            ctx.fillText(detail, 80, 515)
     })
     materiau(mesh, texture)
-    const charger = () => fetch(`${import.meta.env.BASE_URL}statut.json?t=${Date.now()}`)
-        .then((r) => r.json())
-        .then((json) =>
-        {
-            statut = json
-            texture.userData.redessiner?.()
-        })
-        .catch(() => {})
-    charger()
-    setInterval(charger, 60000)
+    ecransBureau.push(texture)
+    suivreStatut()
 }
 
 function tableauBureau(mesh)
 {
-    materiau(mesh, toile(800, 520, (ctx, w, h) =>
+    const texture = toile(800, 520, (ctx, w, h) =>
     {
         ctx.fillStyle = '#f7f7f2'
         ctx.fillRect(0, 0, w, h)
@@ -341,20 +354,30 @@ function tableauBureau(mesh)
         ctx.font = `800 46px ${POLICE}`
         ctx.fillText(anglais ? 'This week' : 'Cette semaine', 40, 72)
         ctx.font = `600 32px ${POLICE}`
-        const m = statut?.maintenant ?? {}
+        const m = live?.s?.maintenant ?? {}
+        // seules les lignes remplies dans statut.json ; rien de rempli : le tableau le dit simplement
         const lignesTexte = [
             [ 'apprend', t({ fr: 'J\'apprends', en: 'Learning' }) ], [ 'lit', t({ fr: 'Je lis', en: 'Reading' }) ], [ 'ecoute', t({ fr: 'J\'écoute', en: 'Listening to' }) ], [ 'regarde', t({ fr: 'Je regarde', en: 'Watching' }) ],
-        ]
+        ].map(([ cle, label ]) => [ label, texte(m[cle]) ]).filter(([ , v ]) => v)
         let y = 150
-        for(const [ cle, label ] of lignesTexte)
+        if(!lignesTexte.length)
+        {
+            ctx.fillStyle = '#7a8296'
+            ctx.fillText(live ? (anglais ? 'Nothing pinned up yet.' : 'Rien d\'épinglé pour l\'instant.') : '…', 40, y)
+            return
+        }
+        for(const [ label, valeur ] of lignesTexte)
         {
             ctx.fillStyle = '#e0483f'
             ctx.fillText('•', 40, y)
             ctx.fillStyle = '#1f2536'
-            ctx.fillText(anglais ? `${label}: ${m[cle] || '…'}` : `${label} : ${m[cle] || '…'}`, 76, y)
+            ctx.fillText(anglais ? `${label}: ${valeur}` : `${label} : ${valeur}`, 76, y)
             y += 70
         }
-    }))
+    })
+    materiau(mesh, texture)
+    ecransBureau.push(texture)
+    suivreStatut()
 }
 
 // ------------------------------------------------------------------ piste : tableau du chrono

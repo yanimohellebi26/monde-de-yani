@@ -1,6 +1,9 @@
 {
   "statut": "code",
-  "detail": "sur le monde de Yani",
+  "detail": {
+    "fr": "sur le monde de Yani",
+    "en": "on Yani's World"
+  },
   "depuis": "2026-12-15T01:00:00+01:00",
   "maintenant": {
     "apprend": "",
