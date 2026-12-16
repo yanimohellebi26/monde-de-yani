@@ -2,10 +2,11 @@ import { Game } from '../Game/Game.js'
 import './aide.css'
 import { langue, t, changerLangue } from './langue.js'
 import { boutonHud, garderFocus, lacherSiPointeur, rendreFocus } from './focus.js'
-import { reprise } from './reprise.js'
+import { Guide } from './Guide.js'
 
 /**
- * « Comment jouer » : s'ouvre une fois, à la fin de l'intro, puis revient avec le bouton « ? ».
+ * « Comment jouer » : la fiche complète des commandes, derrière le bouton « ? ».
+ * Au premier lancement, c'est le guide (Guide.js) qui montre les gestes un par un.
  * Deux versions : clavier et souris, ou écran tactile.
  */
 
@@ -37,20 +38,9 @@ export class Aide
         this.setBouton()
         this.setCarte()
 
-        // première visite : on attend la fin de l'intro (Reveal détruit l'intro à l'étape 2)
-        const raccourci = location.hash.includes('skip') || !!reprise
-        if(!this.vue && !raccourci)
-        {
-            const attendre = () =>
-            {
-                if(this.game.world?.intro === null && this.game.inputs.filters.has('wandering'))
-                {
-                    this.game.ticker.events.off('tick', attendre)
-                    setTimeout(() => this.ouvrir(), 700)
-                }
-            }
-            this.game.ticker.events.on('tick', attendre)
-        }
+        // première visite : plus de fiche qui s'ouvre d'office, le guide (Guide.js) montre les gestes
+        // un par un ; la fiche reste derrière le bouton « ? »
+        this.guide = new Guide()
     }
 
     setBouton()
