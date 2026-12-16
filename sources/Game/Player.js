@@ -300,30 +300,8 @@ export class Player
         this.game.inputs.events.on('suspensionsBackRight', suspensionsUpdate)
         this.game.inputs.events.on('suspensionsBackLeft', suspensionsUpdate)
 
-        this.game.inputs.events.on('suspensions', () =>
-        {
-            if(this.game.inputs.mode === Inputs.MODE_TOUCH)
-                this.game.inputs.nipple.jump()
-        })
-
-        // Nipple tap jump
-        let nippleJumpTimeout = null
-        this.game.inputs.nipple.events.on('tap', () =>
-        {
-            this.game.inputs.nipple.jump()
-
-            for(let i = 0; i < 4; i++)
-                this.suspensions[i] = 'high'
-
-            if(nippleJumpTimeout)
-                clearTimeout(nippleJumpTimeout)
-            
-            nippleJumpTimeout = setTimeout(() =>
-            {
-                for(let i = 0; i < 4; i++)
-                    this.suspensions[i] = 'low'
-            }, 200)
-        })
+        // Yani : au tactile, le bouton « Sauter » passe par l'action « suspensions » (sources/yani/Tactile.js) ;
+        // l'ancien « toucher la voiture pour sauter » est retiré
     }
 
     setDistanceDriven()
@@ -550,6 +528,12 @@ export class Player
         if(this.game.inputs.actions.get('backward').active)
             this.accelerating -= this.game.inputs.actions.get('backward').value
 
+        // Yani : joystick tactile, le haut accélère, le bas freine puis recule
+        const tactile = this.game.inputs.tactile
+        const joystick = tactile?.actif ? tactile.sortieCarree() : null
+        if(joystick && this.accelerating === 0)
+            this.accelerating = joystick.y
+
         /**
          * Boosting
          */
@@ -578,36 +562,9 @@ export class Player
         if(this.steering === 0 && this.game.inputs.gamepad.joysticks.left.active)
             this.steering = - this.game.inputs.gamepad.joysticks.left.safeX
 
-        /**
-         * Nipple
-         */
-        if(this.game.inputs.nipple.active && this.game.inputs.nipple.progress > 0)
-        {
-            if(!this.game.view.focusPoint.isTracking)
-            {
-                // Wait a few frames in case it a multi-touch
-                this.game.ticker.wait(5, () =>
-                {
-                    if(this.game.inputs.nipple.active)
-                        this.game.view.focusPoint.isTracking = true
-                })
-            }
-            this.accelerating = Math.pow(this.game.inputs.nipple.progress, 3)
-            // this.boosting = this.game.inputs.nipple.progress > 0.999
-
-            const angleDeltaAbs = Math.abs(this.game.inputs.nipple.smallestAngle)
-            const angleDeltaAbsNormalized = angleDeltaAbs / ((Math.PI * 2 - this.game.inputs.nipple.forwardAmplitude) / 2)
-            const angleDeltaSign = Math.sign(this.game.inputs.nipple.smallestAngle)
-            const steering = - Math.min(angleDeltaAbsNormalized, 1) * angleDeltaSign
-
-            this.steering = steering
-
-            if(!this.game.inputs.nipple.forward)
-            {
-                this.accelerating *= -1
-                this.steering *= -1
-            }
-        }
+        // Yani : joystick tactile, gauche et droite tournent
+        if(this.steering === 0 && joystick)
+            this.steering = - joystick.x
     }
 
     updatePostPhysics()

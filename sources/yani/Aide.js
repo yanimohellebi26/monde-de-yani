@@ -10,16 +10,18 @@ import { langue, t, changerLangue } from './langue.js'
 const CLAVIER = [
     [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler, puis marcher une fois descendu', en: 'Drive, then walk once you get out' } ],
     [ { fr: [ 'Souris' ], en: [ 'Mouse' ] }, null, { fr: 'Vers un bord de l\'écran : la vue tourne de ce côté', en: 'Toward an edge of the screen: the view turns that way' } ],
-    [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner la caméra. La molette zoome.', en: 'Rotate the camera. The wheel zooms.' } ],
+    [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner et incliner la caméra. La molette zoome.', en: 'Turn and tilt the camera. The wheel zooms.' } ],
     [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ [ 'F' ], null, { fr: 'Descendre de la voiture ou y remonter', en: 'Get out of the car or back in' } ],
-    [ { fr: [ 'Maj', 'Espace', 'P' ], en: [ 'Shift', 'Space', 'P' ] }, null, { fr: 'Courir, sauter, mettre les patins', en: 'Run, jump, put on skates' } ],
-    [ [ 'M' ], null, { fr: 'La carte, pour trouver les bâtiments', en: 'The map, to find the buildings' } ],
+    [ { fr: [ 'Maj', 'Espace', 'B' ], en: [ 'Shift', 'Space', 'B' ] }, null, { fr: 'Turbo ou courir, sauter, freiner', en: 'Boost or run, jump, brake' } ],
+    [ [ 'P' ], null, { fr: 'Mettre ou enlever les patins (à pied)', en: 'Put on or take off skates (on foot)' } ],
+    [ [ 'M', 'R' ], null, { fr: 'La carte ; revenir sur la route la plus proche si tu es coincé', en: 'The map; back to the nearest road if you are stuck' } ],
 ]
 
 const TACTILE = [
-    [ { fr: [ 'Un doigt' ], en: [ 'One finger' ] }, null, { fr: 'Pose-le et glisse : on roule, on marche', en: 'Put it down and slide: you drive, you walk' } ],
-    [ { fr: [ 'Deux doigts' ], en: [ 'Two fingers' ] }, null, { fr: 'Tourner la caméra, pincer pour zoomer', en: 'Rotate the camera, pinch to zoom' } ],
+    [ { fr: [ 'Pouce gauche' ], en: [ 'Left thumb' ] }, null, { fr: 'Le joystick : rouler, marcher. Tout en haut, la course reste verrouillée.', en: 'The stick: drive, walk. All the way up locks running.' } ],
+    [ { fr: [ 'Pouce droit' ], en: [ 'Right thumb' ] }, null, { fr: 'Glisser pour tourner la caméra, pincer pour zoomer', en: 'Slide to turn the camera, pinch to zoom' } ],
+    [ { fr: [ 'Sauter', 'Courir', 'Freiner' ], en: [ 'Jump', 'Run', 'Brake' ] }, null, { fr: 'Les boutons ronds à droite ; « Courir » devient « Turbo » en voiture', en: 'The round buttons on the right; "Run" becomes "Boost" in the car' } ],
     [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture, puis « Monter » pour y revenir', en: 'Leave the car, then "Get in" to drive again' } ],
 ]
@@ -144,7 +146,9 @@ export class Aide
         {
             this.vue = true
             localStorage.setItem('yaniAideVue', '1')
-            setTimeout(() => this.game.pieton?.montrerIndice(t({ fr: 'Astuce : la carte (M) montre où sont les bâtiments', en: 'Tip: the map (M) shows where the buildings are' }), 5), 2500)
+            setTimeout(() => this.game.pieton?.montrerIndice(document.documentElement.classList.contains('is-mode-touch')
+                ? t({ fr: 'Astuce : la carte montre où sont les bâtiments', en: 'Tip: the map shows where the buildings are' })
+                : t({ fr: 'Astuce : la carte (M) montre où sont les bâtiments', en: 'Tip: the map (M) shows where the buildings are' }), 5), 2500)
         }
     }
 }

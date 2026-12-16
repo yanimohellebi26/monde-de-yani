@@ -7,6 +7,7 @@ import { InteractiveButtons } from './InteractiveButtons.js'
 import { Wheel } from './Wheel.js'
 import { Nipple } from './Nipple.js'
 import ObservableSet from '../utilities/ObservableSet.js'
+import { Tactile } from '../../yani/Tactile.js'
 
 export class Inputs
 {
@@ -46,6 +47,8 @@ export class Inputs
         this.setWheel()
         this.setInteractiveButtons()
         this.setNipple()
+        // Yani : joystick et boutons tactiles (remplacent « un doigt pour conduire »)
+        this.tactile = new Tactile(this)
 
         this.addActions(actions)
         
@@ -57,7 +60,9 @@ export class Inputs
             this.update()
         }, 0)
         
-        document.documentElement.classList.add(`is-mode-mouse-keyboard`)
+        // Yani : Tactile a pu passer en mode tactile (téléphone sans souris)
+        if(this.mode === Inputs.MODE_MOUSEKEYBOARD)
+            document.documentElement.classList.add(`is-mode-mouse-keyboard`)
     }
 
     setKeyboard()
@@ -152,18 +157,9 @@ export class Inputs
 
     setNipple()
     {
+        // Yani : l'anneau de folio-2025 (la voiture va vers le doigt) n'est plus alimenté ;
+        // le joystick de sources/yani/Tactile.js le remplace. On garde l'objet, que Player positionne.
         this.nipple = new Nipple()
-        this.addActions([
-            { name: 'nipplePointer', categories: [ 'wandering', 'racing' ], keys: [ 'Pointer.any' ] },
-        ])
-
-        this.events.on('nipplePointer', (action) =>
-        {
-            if(this.mode !== Inputs.MODE_TOUCH)
-                return
-                
-            this.nipple.updateFromPointer(this.pointer, action)
-        })
     }
 
     addActions(actions)
