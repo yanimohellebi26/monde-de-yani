@@ -118,6 +118,10 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             
+            // Yani : halos des lampadaires, des fenêtres et des lampes d'intérieur (sources/yani/Halos.js)
+            if(this.game.halos)
+                outputColor.assign(this.game.halos.noeud(outputColor, baseColor, positionWorld))
+
             // Fog
             if(this.hasFog)
                 outputColor.assign(this.game.fog.strength.mix(outputColor, this.game.fog.color))
