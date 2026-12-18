@@ -139,6 +139,40 @@ export class WindLines
         displayInterval()
     }
 
+    /** panneaux à lire : centre et rayon (m) dans lesquels aucun trait ne doit passer */
+    panneaux()
+    {
+        if(this.zonesCalmes)
+            return this.zonesCalmes
+        const items = this.game.world.batiments?.items
+        if(!items)
+            return []
+        this.zonesCalmes = []
+        for(const [ id, item ] of items)
+        {
+            if(id === 'cv')
+                this.zonesCalmes.push({ x: item.centre.x, z: item.centre.z, r: 5 })
+            else if(id.startsWith('projet-'))
+                this.zonesCalmes.push({ x: item.centre.x, z: item.centre.z, r: 3 })
+        }
+        return this.zonesCalmes
+    }
+
+    /** le trait (10 m de long, centré en x, z, orienté selon angle) passe-t-il près d'un panneau ? */
+    gene(x, z, angle)
+    {
+        const dx = Math.sin(angle)
+        const dz = Math.cos(angle)
+        for(const zone of this.panneaux())
+        {
+            // distance du centre du panneau au segment, en tenant compte du glissement du trait
+            const t = Math.max(- 5, Math.min(5 + this.translation, (zone.x - x) * dx + (zone.z - z) * dz))
+            if(Math.hypot(x + dx * t - zone.x, z + dz * t - zone.z) < zone.r)
+                return true
+        }
+        return false
+    }
+
     display()
     {
         // Yani : pas de traits de vent derrière le menu ouvert
@@ -161,8 +195,24 @@ export class WindLines
         // Position and rotation
         const angle = this.game.wind.angle
 
-        windLine.mesh.position.x = this.game.view.focusPoint.position.x + (Math.random() - 0.5) * this.game.view.optimalArea.radius
-        windLine.mesh.position.z = this.game.view.focusPoint.position.z + (Math.random() - 0.5) * this.game.view.optimalArea.radius
+        // Yani : un trait ne passe pas devant un panneau à lire (CV, kiosques des projets) : on tire
+        // jusqu'à quatre places, puis on renonce pour cette fois (audit, chapitre 13, capture 05b)
+        let place = null
+        for(let essai = 0; essai < 4 && !place; essai++)
+        {
+            const x = this.game.view.focusPoint.position.x + (Math.random() - 0.5) * this.game.view.optimalArea.radius
+            const z = this.game.view.focusPoint.position.z + (Math.random() - 0.5) * this.game.view.optimalArea.radius
+            if(!this.gene(x, z, angle))
+                place = { x, z }
+        }
+        if(!place)
+        {
+            windLine.mesh.visible = false
+            windLine.available = true
+            return
+        }
+        windLine.mesh.position.x = place.x
+        windLine.mesh.position.z = place.z
 
         windLine.mesh.rotation.y = angle
 
