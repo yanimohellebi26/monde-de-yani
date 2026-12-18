@@ -336,6 +336,8 @@ class Batiment extends Area
         sortir.disponible = () => this.game.salle.batiment === this
         // on arrive à 4,4 m de la porte : avec le rayon par défaut (2,5), « Sortir » était proposé d'emblée
         sortir.rayon = 1.7
+        // à distance presque égale, le présentoir voisin passe avant « Sortir » (N-08, revue du 17)
+        sortir.retrait = 0.6
         this.sortie = () =>
         {
             if(this.game.salle.batiment !== this)

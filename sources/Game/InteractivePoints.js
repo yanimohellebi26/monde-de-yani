@@ -17,6 +17,10 @@ export class InteractivePoints
     static ECHELLE = 0.55
     static ECHELLE_ETIQUETTE = 0.95
     static REHAUSSE = 0.8
+    // losange des points en retrait (0.32 en temps normal, 0.5 ouvert)
+    static SEUIL_DISCRET = 0.17
+    // autour du point proposé, les autres passent en retrait dans ce rayon (m)
+    static RAYON_DISCRET = 7
 
     constructor()
     {
@@ -529,11 +533,11 @@ export class InteractivePoints
             
             diamond.visible = true
             halo.visible = true
-            gsap.to(haloForce, { opacity: 1, duration: 0.8, delay: 0.2, overwrite: true })
+            gsap.to(haloForce, { opacity: item.discret ? 0 : 1, duration: 0.8, delay: 0.2, overwrite: true })
 
             const ease = previousState === InteractivePoints.STATE_HIDDEN ? 'power2.out' : 'back.in(4.5)'
 
-            gsap.to(threshold, { value: 0.32, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
+            gsap.to(threshold, { value: item.discret ? InteractivePoints.SEUIL_DISCRET : 0.32, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
             gsap.to(lineThickness, { value: 0.150, ease: ease, duration: 0.6, delay: 0.2, overwrite: true })
             gsap.to(lineOffset, { value: 0.175, ease: ease, duration: 0.6, delay: 0.2, overwrite: true, onComplete: () =>
             {
@@ -576,6 +580,20 @@ export class InteractivePoints
             // Callback
             if(typeof item.interactCallback === 'function')
                 item.interactCallback()
+        }
+
+        // Yani : point en retrait (un autre point est proposé tout près, ou on est en salle) : petit
+        // losange sans halo, pour que seule l'action la plus proche se voie (audit, chapitre 13, § 1.4)
+        item.discret = false
+        item.setDiscret = (discret) =>
+        {
+            if(item.discret === discret)
+                return
+            item.discret = discret
+            if(item.state !== InteractivePoints.STATE_CONCEALED)
+                return
+            gsap.to(haloForce, { opacity: discret ? 0 : 1, duration: 0.4, overwrite: true })
+            gsap.to(threshold, { value: discret ? InteractivePoints.SEUIL_DISCRET : 0.32, ease: 'power2.out', duration: 0.4, overwrite: true })
         }
 
         // Show
@@ -660,6 +678,8 @@ export class InteractivePoints
                 // Yani : « proche » force le point (voiture arrêtée contre la façade, Batiments.js)
                 const force = typeof item.proche === 'function' && item.proche()
                 const itemDistance = force ? 0 : Math.hypot(item.position.x - this.game.player.position2.x, item.position.y - this.game.player.position2.y)
+                // Yani : « retrait » laisse passer devant un point voisin (Sortir face à un présentoir)
+                const rang = itemDistance + (item.retrait ?? 0)
                 // Yani : un point peut n'être proposé que dans certains cas (« Sortir » seulement dans la pièce)
                 const disponible = typeof item.disponible !== 'function' || item.disponible()
                 const isIn = disponible && itemDistance < (item.rayon ?? 2.5)
@@ -667,10 +687,10 @@ export class InteractivePoints
                 if(isIn)
                 {
                     // Yani : on garde le plus proche (la distance n'était jamais mise à jour : le dernier gagnait)
-                    if(itemDistance < distance && item.state !== InteractivePoints.STATE_HIDDEN)
+                    if(rang < distance && item.state !== InteractivePoints.STATE_HIDDEN)
                     {
                         activeItem = item
-                        distance = itemDistance
+                        distance = rang
                     }
                 }
                 else
@@ -685,6 +705,31 @@ export class InteractivePoints
                         }
                     }
                 }
+            }
+
+            // Yani : un seul point bien visible à la fois. En salle (caméra proche, points serrés), les
+            // autres restent de petits losanges ; dehors, seulement ceux qui entourent le point proposé.
+            const enSalle = !!this.game.salle?.batiment
+            // en salle, la caméra est proche : losange, halo et étiquette réduits d'un tiers
+            if(enSalle !== this.echelleSalle)
+            {
+                this.echelleSalle = enSalle
+                for(const item of this.items)
+                    item.group.scale.setScalar(InteractivePoints.ECHELLE * (enSalle ? 0.65 : 1))
+            }
+            const px = this.game.player.position2.x
+            const pz = this.game.player.position2.y
+            for(const item of this.items)
+            {
+                let discret = false
+                if(item !== activeItem)
+                {
+                    if(enSalle)
+                        discret = true
+                    else if(activeItem)
+                        discret = Math.hypot(item.position.x - px, item.position.y - pz) < InteractivePoints.RAYON_DISCRET
+                }
+                item.setDiscret(discret)
             }
 
             if(activeItem)
