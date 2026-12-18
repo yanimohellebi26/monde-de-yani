@@ -134,6 +134,14 @@ export class Salle
         const scene = game.scene
         scene.updateMatrixWorld(true)
 
+        // on retire les patins en entrant (audit, chapitre 13, § 1.4)
+        const pieton = game.pieton
+        if(pieton?.patins)
+        {
+            pieton.patins = false
+            pieton.p.patinG.visible = pieton.p.patinD.visible = false
+        }
+
         // tout ce dont le centre est dans l'emprise du bâtiment (hors très grands objets : sol, herbe, eau)
         const boite = new THREE.Box3()
         const centre = new THREE.Vector3()

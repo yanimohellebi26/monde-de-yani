@@ -194,6 +194,12 @@ export class Pieton
         {
             if(!action.active || !this.actif || this.nage)
                 return
+            // pas de patins dans les salles (audit, chapitre 13, § 1.4) : on les retire à l'entrée
+            if(!this.patins && this.game.salle?.batiment)
+            {
+                this.montrerIndice(t({ fr: 'Pas de patins à l\'intérieur', en: 'No skates indoors' }), 2)
+                return
+            }
             this.patins = !this.patins
             this.p.patinG.visible = this.patins
             this.p.patinD.visible = this.patins
