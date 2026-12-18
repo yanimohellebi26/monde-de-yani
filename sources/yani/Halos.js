@@ -30,6 +30,7 @@ export class Halos
         this.force = uniform(0)          // 0 le jour, FORCE_NUIT la nuit, la force de la salle dedans
         this.moitie = uniform(0)         // 0 : extérieur ; 0.5 : salles
         this.hauteur = uniform(9)        // au-dessus, la lumière s'éteint (les toits restent dans la nuit)
+        this.allumage = uniform(0)       // lampes du dehors : 0 éteintes (jour), 1 allumées (Materiaux.js, emissiveLanterne)
         this.nuit = false
         this.salle = null
 
@@ -72,9 +73,16 @@ export class Halos
         this.hauteur.value = enSalle ? 30 : 9
         const cible = enSalle ? this.salle : (this.nuit ? FORCE_NUIT : 0)
         gsap.killTweensOf(this.force)
+        gsap.killTweensOf(this.allumage)
         if(duree === 0)
+        {
             this.force.value = cible
+            this.allumage.value = this.nuit ? 1 : 0
+        }
         else
+        {
             gsap.to(this.force, { value: cible, duration: duree, overwrite: true })
+            gsap.to(this.allumage, { value: this.nuit ? 1 : 0, duration: duree, overwrite: true })
+        }
     }
 }

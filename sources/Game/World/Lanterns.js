@@ -58,6 +58,12 @@ export class Lanterns
         // Instanced group
         this.instancedGroup = new InstancedGroup(references, base)
 
+        // Yani : la lumière des lanternes s'éteint le jour (Halos.allumage)
+        const lumiere = this.instancedGroup.meshes.find((mesh) => mesh.instance.name === 'light')?.instance
+        const lanterne = this.game.materials.list.get('emissiveLanterne')
+        if(lumiere && lanterne)
+            lumiere.material = lanterne
+
         // Tick update
         this.game.ticker.events.on('tick', () =>
         {

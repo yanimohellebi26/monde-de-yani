@@ -39,6 +39,11 @@ export class PoleLights
         this.instancedGroup = new InstancedGroup(this.references, base, false)
 
         this.glass = this.instancedGroup.meshes.find(mesh => mesh.instance.name === 'glass').instance
+
+        // Yani : le verre reste en place le jour, éteint (Halos.allumage), au lieu de laisser la cage vide
+        const lanterne = this.game.materials.list.get('emissiveLanterne')
+        if(lanterne)
+            this.glass.material = lanterne
         
         this.setPhysics()
         // this.setEmissives()
@@ -123,18 +128,7 @@ export class PoleLights
 
         const intervalChange = (inInterval) =>
         {
-            if(inInterval)
-            {
-                this.glass.visible = true
-
-                gsap.to(this.firefliesScale, { value: 1, duration: 5, overwrite: true })
-            }
-            else
-            {
-                this.glass.visible = false
-
-                gsap.to(this.firefliesScale, { value: 0, duration: 5, overwrite: true })
-            }
+            gsap.to(this.firefliesScale, { value: inInterval ? 1 : 0, duration: 5, overwrite: true })
         }
 
         this.game.dayCycles.events.on('eclairage', intervalChange)

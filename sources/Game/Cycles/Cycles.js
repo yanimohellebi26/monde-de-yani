@@ -172,9 +172,13 @@ export class Cycles
         })
 
         // Test interval events
+        // Yani : les intervalles suivent l'heure affichée. Quand un forçage l'emporte (« Journée seulement »,
+        // salles, tornade), les lampadaires et les halos suivent ce ciel-là et non l'heure réelle : sinon ils
+        // restaient allumés en plein jour forcé, ou éteints dans une nuit forcée.
+        const heure = this.override && this.override.strength >= 0.5 && this.override.progress !== null ? this.override.progress % 1 : newProgress
         this.intervalEvents.forEach((intervalEvent) =>
         {
-            const inInterval = newProgress > intervalEvent.startProgress && newProgress < intervalEvent.endProgress
+            const inInterval = heure > intervalEvent.startProgress && heure < intervalEvent.endProgress
 
             if(inInterval && !intervalEvent.inInterval)
             {

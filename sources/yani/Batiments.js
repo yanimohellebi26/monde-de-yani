@@ -417,8 +417,36 @@ export class Batiments
             const id = child.name
             this.items.set(id, new Batiment(child, id, { decor: true }))
         }
+        this.eteindreLeJour()
 
         this.surveillerContacts()
+    }
+
+    /**
+     * Lampes du décor (arche, ponts, ponton, kiosques des projets, belvédère) : elles partagent le
+     * dégradé orange des fenêtres et des clignotants, toujours allumé. On leur donne le matériau
+     * emissiveLanterne, éteint le jour et allumé avec les lampadaires (audit, chapitre 13, capture 28).
+     * Le feu du bivouac et les fenêtres des bâtiments gardent leur lumière.
+     */
+    eteindreLeJour()
+    {
+        const materials = this.game.materials
+        const orange = materials.getFromName('emissiveOrangeRadialGradient')
+        const lanterne = materials.list.get('emissiveLanterne')
+        if(!lanterne)
+            return
+        const lampes = /^(portail|pont|peche|projet-|observatoire)/
+        for(const [ id, batiment ] of this.items)
+        {
+            if(!lampes.test(id))
+                continue
+            for(const objet of batiment.objects.items)
+                objet.visual?.object3D.traverse((child) =>
+                {
+                    if(child.isMesh && child.material === orange)
+                        child.material = lanterne
+                })
+        }
     }
 
     /**
