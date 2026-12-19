@@ -42,8 +42,9 @@ PALETTE = [
 ]
 IDX = {n: i for i, (n, _) in enumerate(PALETTE)}
 
-# Couleurs des salles (sols, tissus, verre) : rangées à partir de la case 96 de la palette, pour que les
-# couleurs ajoutées à la suite de PALETTE par un autre script ne les décalent pas. Ajouter à la fin.
+# Couleurs des salles (sols, tissus, verre) : rangées dans les cases 80 à 111 de la palette, pour que les
+# couleurs ajoutées à la suite de PALETTE (cases 60 à 79 libres) ne les décalent pas, et sans toucher la fin de
+# la palette (cases 117 à 127 : couleurs du personnage, dans une autre branche). Ajouter à la fin de la liste.
 PALETTE_SALLES = [
     ("parquetMiel", "#cf9a62"), ("parquetMiel2", "#c48d57"), ("parquetMiel3", "#d9a870"), ("parquetJoint", "#9b6b41"),
     ("parquetBrun", "#a66f45"), ("parquetBrun2", "#99653d"), ("parquetBrun3", "#b27a4e"), ("parquetBrunJoint", "#6f472c"),
@@ -54,8 +55,8 @@ PALETTE_SALLES = [
     ("terreCuite", "#c9744f"), ("terreCuiteFonce", "#a85a3b"), ("laiton", "#c79a45"), ("washi", "#f6e7c4"),
     ("indigo", "#27386e"), ("mousse", "#7c9a5e"), ("velours", "#a8262f"), ("veloursFonce", "#7d1b25"),
 ]
-CASE_SALLES = 96
-assert len(PALETTE) <= CASE_SALLES and CASE_SALLES + len(PALETTE_SALLES) <= 128
+CASE_SALLES = 80
+assert len(PALETTE) <= CASE_SALLES and CASE_SALLES + len(PALETTE_SALLES) <= 112
 IDX.update({n: CASE_SALLES + i for i, (n, _) in enumerate(PALETTE_SALLES)})
 
 
@@ -66,14 +67,14 @@ def hex_rgb(h):
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
     w, h = 128, 4
+    # case -> couleur ; les cases libres restent magenta (une couleur oubliée se voit tout de suite)
+    cases = {i: c for i, (_, c) in enumerate(PALETTE)}
+    cases.update({CASE_SALLES + i: c for i, (_, c) in enumerate(PALETTE_SALLES)})
     rows = []
     for _ in range(h):
         row = bytearray([0])
         for i in range(w):
-            if CASE_SALLES <= i < CASE_SALLES + len(PALETTE_SALLES):
-                row += bytes(hex_rgb(PALETTE_SALLES[i - CASE_SALLES][1]))
-            else:
-                row += bytes(hex_rgb(PALETTE[i][1]) if i < len(PALETTE) else (255, 0, 255))
+            row += bytes(hex_rgb(cases[i]) if i in cases else (255, 0, 255))
         rows.append(bytes(row))
     raw = b"".join(rows)
 
