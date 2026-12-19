@@ -65,6 +65,18 @@ const donnees =
         1
     ],
     [
+        'carFoot',
+        'Lucarne',
+        'Marque <strong>trois</strong> buts au Car-Foot, sur l\'îlot des sports.',
+        3
+    ],
+    [
+        'arretStand',
+        'Arrêt éclair',
+        'Fais un arrêt au stand du circuit en moins de <strong>3 s</strong>.',
+        1
+    ],
+    [
         'sea',
         'Plongée',
         'Va voir les poissons, en voiture.',
@@ -188,6 +200,8 @@ const EN =
     [ 'peche', 'Project angler', 'Fish <strong>five</strong> different projects from the end of the pier.' ],
     [ 'strike', 'Strike', 'Knock down all ten bowling pins in one go.' ],
     [ 'tourDeCircuit', 'Racer', 'Drive a full lap of the circuit, through every checkpoint.' ],
+    [ 'carFoot', 'Top corner', 'Score <strong>three</strong> goals at Car-Foot, on the sports islet.' ],
+    [ 'arretStand', 'Lightning stop', 'Make a pit stop at the circuit in under <strong>3 s</strong>.' ],
     [ 'sea', 'Diving', 'Go and see the fish, by car.' ],
     [ 'upsideDown', 'Turtle', 'End up on your roof.' ],
     [ 'frontFlip', 'Front flip', 'Do a front flip and land on all four wheels.' ],

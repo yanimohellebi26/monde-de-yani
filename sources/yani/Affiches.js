@@ -840,3 +840,6 @@ export function remplirImage(piece, slot, mesh)
         }))
     }
 }
+
+// pour les tableaux tenus par d'autres modules (CarFoot.js, Circuit.js)
+export { toile, materiauDehors }
