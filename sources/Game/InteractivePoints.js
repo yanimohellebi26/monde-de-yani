@@ -585,6 +585,7 @@ export class InteractivePoints
         // Yani : point en retrait (un autre point est proposé tout près, ou on est en salle) : petit
         // losange sans halo, pour que seule l'action la plus proche se voie (audit, chapitre 13, § 1.4)
         item.discret = false
+        item.halo = halo
         item.setDiscret = (discret) =>
         {
             if(item.discret === discret)
@@ -710,12 +711,16 @@ export class InteractivePoints
             // Yani : un seul point bien visible à la fois. En salle (caméra proche, points serrés), les
             // autres restent de petits losanges ; dehors, seulement ceux qui entourent le point proposé.
             const enSalle = !!this.game.salle?.batiment
-            // en salle, la caméra est proche : losange, halo et étiquette réduits d'un tiers
+            // en salle, la caméra est proche : losange et étiquette réduits d'un tiers, et le halo de près de
+            // moitié en plus, pour ne plus couvrir les écrans et les affiches (plan directeur, page 2)
             if(enSalle !== this.echelleSalle)
             {
                 this.echelleSalle = enSalle
                 for(const item of this.items)
+                {
                     item.group.scale.setScalar(InteractivePoints.ECHELLE * (enSalle ? 0.65 : 1))
+                    item.halo.scale.setScalar(enSalle ? 0.85 : 1.05)
+                }
             }
             const px = this.game.player.position2.x
             const pz = this.game.player.position2.y
