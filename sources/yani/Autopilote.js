@@ -315,13 +315,13 @@ export class Autopilote
         return true
     }
 
-    plusProche(x, z, cap = null, voir = false)
+    plusProche(x, z, cap = null, voir = false, exclure = null)
     {
         const scores = []
         for(let i = 0; i < this.noeuds.length; i++)
         {
             const n = this.noeuds[i]
-            if(!n.voisins.length)
+            if(!n.voisins.length || exclure?.(n))
                 continue
             let d = Math.hypot(n.x - x, n.z - z)
             // au départ, on préfère un nœud devant la voiture
@@ -593,28 +593,22 @@ export class Autopilote
         cap.x /= n
         cap.z /= n
         this.degagerPlace()
-        const a = this.plusProche(v.position.x, v.position.z, cap)
-        const b = this.plusProche(x, z, null, true)
-        // les voitures garées (au paddock, ou là où on les a laissées) bouchent les nœuds tout près d'elles
-        this.interdits = new Set()
-        for(const fiche of this.game.garage?.fiches ?? [])
-        {
-            const corps = fiche.objet?.physical.body
-            if(fiche === this.game.garage.active || !corps?.isEnabled())
-                continue
-            const p = corps.translation()
-            this.noeuds.forEach((n, i) =>
-            {
-                if(i !== a && i !== b && Math.hypot(n.x - p.x, n.z - p.z) < 2.3)
-                    this.interdits.add(i)
-            })
-        }
-        // et les liaisons qui passent contre elles : au paddock, la diagonale de la grille de la place passait
-        // entre deux voitures garées (2,75 m d'axe à axe) et le pilote reculait trois fois avant de s'en sortir
-        this.liensInterdits = new Set()
+        // les voitures garées (au paddock, ou là où on les a laissées) bouchent les nœuds à moins de 3 m d'elles :
+        // une voiture qui passe sur un tel nœud frôle leur capot (le paddock est à 2,85 m d'une rangée de la grille)
         const garees = (this.game.garage?.fiches ?? [])
             .filter((f) => f !== this.game.garage.active && f.objet?.physical.body.isEnabled())
             .map((f) => f.objet.physical.body.translation())
+        const presGaree = (n) => garees.some((p) => Math.hypot(n.x - p.x, n.z - p.z) < 3)
+        const a = this.plusProche(v.position.x, v.position.z, cap)
+        this.interdits = new Set()
+        this.noeuds.forEach((n, i) =>
+        {
+            if(i !== a && presGaree(n))
+                this.interdits.add(i)
+        })
+        // et les liaisons qui passent contre elles : au paddock, la diagonale de la grille de la place passait
+        // entre deux voitures garées (2,75 m d'axe à axe) et le pilote reculait trois fois avant de s'en sortir
+        this.liensInterdits = new Set()
         if(garees.length)
             this.noeuds.forEach((n, i) =>
             {
@@ -630,6 +624,29 @@ export class Autopilote
                         this.liensInterdits.add(cle)
                 }
             })
+        // le nœud d'arrivée : parmi ceux qu'on atteint sans frôler une voiture garée (la pêche ne se voyait que
+        // d'un nœud derrière le paddock, relié par la seule place 1 : le pilote passait à travers le 4×4)
+        const atteints = new Set([ a ])
+        const file = [ a ]
+        while(file.length)
+        {
+            const i = file.pop()
+            for(const voisin of this.noeuds[i].voisins)
+            {
+                const j = voisin.i
+                const cle = i < j ? `${i}-${j}` : `${j}-${i}`
+                if(!atteints.has(j) && !this.interdits.has(j) && !this.liensInterdits.has(cle))
+                {
+                    atteints.add(j)
+                    file.push(j)
+                }
+            }
+        }
+        const indexDe = new Map(this.noeuds.map((n, i) => [ n, i ]))
+        let b = this.plusProche(x, z, null, true, (n) => !atteints.has(indexDe.get(n)))
+        if(b < 0)
+            b = this.plusProche(x, z, null, true)
+        this.interdits.delete(b)
         let indices = this.astar(a, b)
         if(!indices && (this.interdits.size || this.liensInterdits.size))
         {
@@ -659,6 +676,21 @@ export class Autopilote
                 points.shift()
             else
                 break
+        }
+        // le chemin repart aussitôt en arrière (nœud de départ choisi devant, le suivant derrière) : on laisse le
+        // premier, la manœuvre de départ fait le demi-tour sur place (au paddock, vers la pêche, derrière les voitures)
+        const devant = (p) => (p.x - pos.x) * cap.x + (p.y - pos.z) * cap.z
+        if(points.length > 2 && devant(points[0]) > 0 && devant(points[0]) < 5 && devant(points[1]) < 0)
+            points.shift()
+        // garée entre deux voitures (paddock) : on sort tout droit de la place avant de tourner, sinon l'arrière
+        // balaie la voisine au premier virage
+        const f = cap
+        const voisine = garees.some((p) => Math.hypot(p.x - pos.x, p.z - pos.z) < 3.6)
+        if(voisine && devant(points[0]) > 0 && this.ligneLibre(pos, { x: pos.x + f.x * 4.5, z: pos.z + f.z * 4.5 }, [ 0, - 0.85, 0.85 ]))
+        {
+            const sortie = new THREE.Vector2(pos.x + f.x * 4.5, pos.z + f.z * 4.5)
+            if(points.length && sortie.distanceTo(points[0]) > 1)
+                points.unshift(new THREE.Vector2(pos.x + f.x * 2.5, pos.z + f.z * 2.5), sortie)
         }
         this.chemin = points
         this.progres = 0
@@ -870,9 +902,10 @@ export class Autopilote
     }
 
     /**
-     * Départ à contresens : la route est derrière (plus de 100°). Demi-tour en plusieurs fois, comme on le
-     * ferait : en avant, braqué vers la route, tant qu'il y a de la place devant ; puis en arrière, braqué de
-     * l'autre côté, tant qu'il y a de la place derrière ; au plus quatre fois. On commence par où il y a la place.
+     * Départ à contresens : la route est derrière (plus de 100°). Demi-tour en plusieurs coups, comme on le
+     * ferait : en avant, braqué vers la route, tant qu'il y a de la place devant et de ce côté ; puis en arrière,
+     * braqué de l'autre côté, tant qu'il y a de la place derrière ; au plus cinq coups. On commence par où il y a
+     * la place (au musée, la façade est devant : on recule d'abord ; au paddock, les voitures garées sont à côté).
      * true tant que la manœuvre tient les commandes.
      */
     manoeuvreDepart(pos, v, maintenant)
@@ -883,9 +916,16 @@ export class Autopilote
         const f = v.forward
         const visee = this.pointDevant(pos.x, pos.z, 6)
         const angle = Math.atan2(f.x * (visee.y - pos.z) - f.z * (visee.x - pos.x), f.x * (visee.x - pos.x) + f.z * (visee.y - pos.z))
-        const point = (recul) => ({ x: pos.x + f.x * recul, z: pos.z + f.z * recul })
-        const placeDevant = (m) => this.ligneLibre(pos, point(m), [ 0, - 0.8, 0.8 ])
-        const placeDerriere = (m) => this.ligneLibre(pos, point(- m), [ 0, - 0.8, 0.8 ])
+        const cote = Math.sign(angle) || 1
+        // place libre dans le sens de marche (1 en avant, -1 en arrière), tout droit et en biais du côté où
+        // part le nez (en avant) ou l'arrière (en arrière, braqué à l'opposé) ; à droite de f : (-f.z, f.x)
+        const place = (sens, m) =>
+        {
+            const biais = sens > 0 ? cote : - cote
+            const droit = { x: pos.x + f.x * sens * m, z: pos.z + f.z * sens * m }
+            const travers = { x: pos.x + f.x * sens * m * 0.75 - f.z * biais * m * 0.6, z: pos.z + f.z * sens * m * 0.75 + f.x * biais * m * 0.6 }
+            return this.ligneLibre(pos, droit, [ 0, - 0.85, 0.85 ]) && this.ligneLibre(pos, travers, [ 0, - 0.85, 0.85 ])
+        }
         const finir = () =>
         {
             this.demiTour = null
@@ -902,25 +942,35 @@ export class Autopilote
                 this.demiTour = null
                 return false
             }
-            const devant = placeDevant(4.2)
-            const derriere = placeDerriere(3.6)
-            if(!devant && !derriere)
+            const devant = place(1, 5)
+            const derriere = place(- 1, 3.8)
+            if(!devant && !derriere && !(Math.abs(angle) > 2.5 && this.ligneLibre(pos, { x: pos.x - f.x * 5, z: pos.z - f.z * 5 }, [ 0, - 0.85, 0.85 ])))
             {
                 this.demiTour = null
                 return false
             }
-            d.sens = devant ? 1 : - 1
+            // la cible presque pile derrière (paddock → pêche) : on recule d'abord, si on peut
+            // (tout droit seulement : on sort de la place sans braquer, le virage se fait une fois dehors)
+            const reculDroit = Math.abs(angle) > 2.5 && this.ligneLibre(pos, { x: pos.x - f.x * 5, z: pos.z - f.z * 5 }, [ 0, - 0.85, 0.85 ])
+            d.sens = devant && !reculDroit ? 1 : - 1
+            // garée contre une autre voiture : on sort de la place tout droit avant de braquer
+            const garees = (this.game.garage?.fiches ?? [])
+                .filter((fiche) => fiche !== this.game.garage.active && fiche.objet?.physical.body.isEnabled())
+                .map((fiche) => fiche.objet.physical.body.translation())
+            d.droitJusqua = (reculDroit && d.sens < 0) || garees.some((p) => Math.hypot(p.x - pos.x, p.z - pos.z) < 3.6) ? maintenant + 1.3 : 0
             d.depuis = maintenant
             d.coups = 1
-            d.jusqua = maintenant + 12
+            d.jusqua = maintenant + 14
         }
         if(Math.abs(angle) < 1.0 || maintenant > d.jusqua)
             return finir()
         // fin d'un coup : plus de place, ou assez longtemps ; on repart dans l'autre sens
-        const bout = d.sens > 0 ? !placeDevant(2.6) : !placeDerriere(2.9)
-        if(bout || maintenant - d.depuis > (d.sens > 0 ? 3.2 : 2.6))
+        const bout = maintenant < d.droitJusqua
+            ? !this.ligneLibre(pos, { x: pos.x + f.x * d.sens * 2.6, z: pos.z + f.z * d.sens * 2.6 }, [ 0, - 0.85, 0.85 ])
+            : !place(d.sens, d.sens > 0 ? 2.9 : 3.0)
+        if(bout || maintenant - d.depuis > (d.sens > 0 ? 3.2 : 2.6) + (d.droitJusqua > d.depuis ? 1.3 : 0))
         {
-            if(d.coups >= 4)
+            if(d.coups >= 5)
                 return finir()
             d.sens = - d.sens
             d.coups++
@@ -928,8 +978,7 @@ export class Autopilote
         }
         // en avant, on braque vers la cible ; en arrière, de l'autre côté : dans les deux cas le nez vient vers elle
         const joueur = this.game.player
-        const cote = Math.sign(angle) || 1
-        joueur.steering = d.sens > 0 ? - cote : cote
+        joueur.steering = maintenant < d.droitJusqua ? 0 : d.sens > 0 ? - cote : cote
         const vitesse = v.xzSpeed ?? 0
         joueur.accelerating = vitesse < 2.2 ? 0.8 * d.sens : 0
         return true
