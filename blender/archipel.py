@@ -40,6 +40,7 @@ from lib import (LUMINEUX, ROOT, IDX, PALETTE, PALETTE_SALLES, PALETTE_PERSO, PA
 import batiments as BT  # noqa: E402 — le labo est bâti avec la classe Bat des neuf bâtiments
 import mobilier as M  # noqa: E402
 import palette_placelabo  # noqa: E402,F401 — couleurs des cases 128 à 159
+import enseignes as EN  # noqa: E402 — enseignes modélisées (sprint 4)
 
 F, T, CUT, FACE = BT.F, BT.T, BT.CUT, BT.FACE
 
@@ -280,8 +281,9 @@ def borne(nom, fr, en, ratio, larg=1.25):
     p = [box("bornePied", (0.56, 0.36, 0.06), (0, 0.05, 0.03), "bleuLabo", bevel=0.015),
          box("borneMat", (0.09, 0.07, 0.66), (0, 0.08, 0.36), "metal"),
          box("borneCadre", (larg + 0.1, 0.06, h + 0.1), (0, 0.035, zc), "sombre", bevel=0.015),
-         box("borneCartel", (lc, 0.04, 0.26), (0, -0.03, 0.5), "bleuNuit", bevel=0.01, rot=(math.radians(-24), 0, 0))]
-    p += texte2("borneTexte", fr, en, 0.115, (0, -0.058, 0.492), rot=(math.radians(66), 0, 0), mat=LUMINEUX["blanc"], depth=0.0)
+         box("borneCartel", (lc, 0.04, 0.26), (0, -0.03, 0.5), "emailFond", bevel=0.01, rot=(math.radians(-24), 0, 0))]
+    # cartel émaillé crème, lettres bleu de Prusse (avant : lettres blanches lumineuses)
+    p += EN.mots("borneTexte", fr, en, 0.105, (0, -0.056, 0.492), "emailBleu", fonte="pally", rot=(math.radians(66), 0, 0), depth=0.004)
     return p, [((max(larg, lc), 0.3, 0.68 + h), (0, 0.03, (0.68 + h) / 2))], [(nom, larg, h, (0, -0.002, zc), (0, 0, 0))]
 
 
@@ -422,7 +424,8 @@ def labo():
     parabole.rotation_euler = (math.radians(52), 0, math.radians(-35))
     parabole.modifiers.new("ep", "SOLIDIFY").thickness = 0.04
     B.haut.append(parabole)
-    B.sign(("LABO IA", "AI LAB"), 0.46, top + 0.86, plaque="bleuNuit", lettres="cyan", y=-hd + 0.12)
+    # lettres de métal clair découpées sur un caisson bleu nuit, lueur blanc bleuté la nuit (avant : cyan lumineux)
+    B.sign(("LABO IA", "AI LAB"), 0.46, top + 0.86, style="relief", col="betonLabo", fond="serveur", froid=True, y=-hd + 0.12, lampes=0, lumiere_=False)
     for sx in (-1, 1):
         B.haut.append(box("enseignePied", (0.1, 0.1, 0.5), (sx * 1.2, -hd + 0.12, top + 0.42), "bleuLabo"))
 
@@ -523,8 +526,9 @@ def esplanade():
         # la planche se lit depuis l'esplanade : sa face avant (-y) regarde le centre
         face = math.atan2(-py, -px)
         rz = face + math.pi / 2
+        # planche peinte, lettres crème (avant : lettres blanches lumineuses)
         planche = [box("planche", (1.75, 0.07, 0.34), (0, 0, 0), col, bevel=0.02)]
-        planche += texte2("plancheTexte", fr, en, 0.2, (0, -0.045, 0), mat=LUMINEUX["blanc"], depth=0.0)
+        planche += EN.mots("plancheTexte", fr, en, 0.19, (0, -0.041, 0), "enseigneCreme", depth=0.008)
         put(planche, (px, py, z), rz)
         Z.dur += planche
     # (les bacs de lavande sont maintenant contre la façade du labo : ils tombaient derrière son mur)
