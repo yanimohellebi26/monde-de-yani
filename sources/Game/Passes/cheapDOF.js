@@ -51,4 +51,16 @@ class CheapDOFNode extends Node
 
 export default CheapDOFNode
 
-export const cheapDOF = (node) => nodeObject(new CheapDOFNode(convertToTexture(node)))
+/**
+ * Yani : l'image passée au flou est opaque et sans valeur négative. Le flou divise par l'alpha moyen de
+ * ses 16 échantillons (premultipliedAlpha) : un pixel d'alpha nul ou négatif (eau, feuilles et pétales
+ * flottants) faisait exploser la division, et le motif en rayons du flou en tirait une étoile noire sur
+ * l'eau, en haut et en bas de l'écran (audit, bug 14). min/max rendent aussi 0 pour un NaN sur ces cartes.
+ */
+const propre = (node) => Fn(() =>
+{
+	const c = vec4(node)
+	return vec4(c.rgb.max(0).min(16), 1)
+})()
+
+export const cheapDOF = (node) => nodeObject(new CheapDOFNode(convertToTexture(propre(node))))

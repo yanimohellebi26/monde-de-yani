@@ -113,7 +113,9 @@ export class Rendering
         const scenePass = pass(this.game.scene, this.game.view.camera)
         const scenePassColor = scenePass.getTextureNode('output')
 
-        this.bloomPass = bloom(scenePassColor)
+        // Yani : le bloom ne reçoit ni NaN ni valeur négative (un seul pixel NaN, la nuit, s'étalait dans ses
+        // niveaux réduits en un grand rectangle noir ; même cause que les étoiles noires du bug 14)
+        this.bloomPass = bloom(vec4(scenePassColor.rgb.max(0).min(64), 1))
         this.bloomPass.threshold.value = 1
         this.bloomPass.strength.value = 0.25
         this.bloomPass.smoothWidth.value = 1
