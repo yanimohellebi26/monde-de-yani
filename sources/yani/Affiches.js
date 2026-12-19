@@ -76,12 +76,23 @@ function preparer(texture)
     texture.anisotropy = 4
 }
 
-/** dans les salles : l'image telle quelle */
+/**
+ * dans les salles : l'image telle quelle. Elle suit quand même le cercle de l'intro : sans lui, une affiche
+ * de salle (12 Angry Men, au cinéma) flottait seule sur le fond quadrillé, hors du cercle (audit, bug 7).
+ */
 function materiau(mesh, texture)
 {
     preparer(texture)
-    mesh.material = new THREE.MeshBasicNodeMaterial({ map: texture })
-    mesh.material.userData.prevent = true
+    const game = Game.getInstance()
+    const m = new THREE.MeshBasicNodeMaterial()
+    m.outputNode = Fn(() =>
+    {
+        const couleur = echantillon(texture, uv()).rgb.toVar()
+        couleur.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, couleur))
+        return vec4(couleur, 1)
+    })()
+    m.userData.prevent = true
+    mesh.material = m
 }
 
 /**

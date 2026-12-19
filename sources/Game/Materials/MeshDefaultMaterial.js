@@ -11,7 +11,9 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             const distanceToCenter = positionWorld.xz.sub(game.reveal.position2Uniform).length()
             distanceToCenter.greaterThan(game.reveal.distance).discard()
 
-            const revealMix = distanceToCenter.step(game.reveal.distance.sub(game.reveal.thickness))
+            // Yani : le liseré lumineux reste au ras du sol. Sur un arbre coupé par le cercle de l'intro, il
+            // montait sinon en un trait vertical jusqu'en haut de l'écran (audit, § 1.1)
+            const revealMix = distanceToCenter.step(game.reveal.distance.sub(game.reveal.thickness)).mul(positionWorld.y.step(1.6).oneMinus())
             // const revealMix = game.reveal.distance.sub(distanceToCenter).oneMinus().max(0).pow(4)
             const revealColor = game.reveal.color.mul(game.reveal.intensity)
             return mix(outputColor.rgb, revealColor, revealMix)
