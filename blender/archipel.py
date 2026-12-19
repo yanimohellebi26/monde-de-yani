@@ -116,16 +116,43 @@ def lanterne_or(x, y, z=0.0, h=2.3):
     return p
 
 
-def rocher(nom, taille, loc, col):
-    o = sphere(nom, 1.0, (0, 0, 0), col, subdiv=1, smooth=False,
-               scale=(taille * R.uniform(1.0, 1.5), taille * R.uniform(0.8, 1.2), taille * R.uniform(0.55, 0.85)))
-    for v in o.data.vertices:
-        v.co.x *= R.uniform(0.82, 1.12)
-        v.co.y *= R.uniform(0.82, 1.12)
-        v.co.z *= R.uniform(0.85, 1.1)
+def _rocher(nom, taille, loc, col, rnd):
+    """rocher de bord de mer. Sprint 5 : plus de facettes (icosphère subdivisée deux fois), quelques grandes faces
+    taillées par des plans au hasard, une assise aplatie qui se pose dans l'eau ; l'ancien polyèdre à 80 faces
+    faisait caillou brut (audit, § 2.5)."""
+    from mathutils import Vector as _V
+    o = sphere(nom, 1.0, (0, 0, 0), col, subdiv=2, smooth=False)
+    me = o.data
+    # grandes cassures : chaque plan rabat les sommets qui le dépassent
+    plans = []
+    for _ in range(4):
+        n = _V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.2, 1))).normalized()
+        plans.append((n, rnd.uniform(0.72, 0.9)))
+    for v in me.vertices:
+        c = v.co
+        for n, d in plans:
+            e = c.dot(n) - d
+            if e > 0:
+                c -= n * e
+        c.x *= rnd.uniform(0.94, 1.06)
+        c.y *= rnd.uniform(0.94, 1.06)
+        if c.z < -0.38:
+            c.z = -0.38 + (c.z + 0.38) * 0.2
+    sx, sy, sz = taille * rnd.uniform(1.0, 1.45), taille * rnd.uniform(0.85, 1.2), taille * rnd.uniform(0.55, 0.8)
+    for v in me.vertices:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
     o.location = loc
-    o.rotation_euler = (R.uniform(-0.15, 0.15), R.uniform(-0.15, 0.15), R.uniform(0, math.tau))
+    o.rotation_euler = (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), rnd.uniform(0, math.tau))
     return o
+
+
+def rocher(nom, taille, loc, col):
+    """les rochers de l'îlot : même taille qu'avant, même forme taillée que ceux du bord de mer (decor.py).
+    On tire de R autant de nombres qu'avant (132) : la suite du tirage, donc le reste de l'îlot, ne bouge pas."""
+    graine = sum(R.random() for _ in range(132))
+    return _rocher(nom, taille, loc, col, random.Random(graine))
 
 
 # ------------------------------------------------------------------ le phare
@@ -190,6 +217,22 @@ def phare():
             x, y = math.cos(a) * r, math.sin(a) * r
             deco.append(box("fenetreCadre", (0.62, 0.2, 0.92), (x, y, zf), "pierre", rot=(0, 0, a + math.pi / 2)))
             deco.append(box("fenetre", (0.42, 0.24, 0.7), (x, y, zf), mat="emissiveVitre", rot=(0, 0, a + math.pi / 2)))
+    # sprint 5 : un balcon de fer sous la fenêtre du milieu, côté porte (dalle, consoles, garde-corps) : vu de la
+    # caméra du jeu, le fût n'était qu'un cylindre à bandes, la galerie du haut restant hors du cadre
+    zb = 6.25
+    rb = rayon_fut(zb)
+    yb = -rb - 0.42
+    deco.append(box("balcon", (1.7, 0.95, 0.1), (0, yb + 0.12, zb), "pierreFonce", bevel=0.02))
+    for sx in (-0.6, 0.6):
+        deco.append(box("console", (0.1, 0.7, 0.1), (sx, yb + 0.25, zb - 0.28), "noir", rot=(-0.7, 0, 0)))
+    for k in range(7):
+        x = -0.78 + k * 0.26
+        deco.append(cyl("barreauBalcon", 0.022, 0.62, (x, yb - 0.3, zb + 0.36), "noir", verts=5))
+    deco.append(box("lisseBalcon", (1.66, 0.05, 0.05), (0, yb - 0.3, zb + 0.68), "noir"))
+    for sx in (-1, 1):
+        deco.append(box("lisseBalcon", (0.05, 0.62, 0.05), (sx * 0.81, yb + 0.0, zb + 0.68), "noir"))
+        for k in range(3):
+            deco.append(cyl("barreauBalcon", 0.022, 0.62, (sx * 0.81, yb - 0.2 + k * 0.22, zb + 0.36), "noir", verts=5))
 
     # maison du gardien, accolée au flanc droit : mur blanc, toit rouge, une fenêtre
     mx, my = 3.25, 0.4
@@ -277,13 +320,14 @@ def borne(nom, fr, en, ratio, larg=1.25):
     # basse (le haut de l'écran sous 1,5 m) : vue de la caméra de la salle, elle ne cache pas le poste derrière elle
     h = larg / ratio
     zc = 0.72 + h / 2
-    lc = max(len(fr), len(en)) * 0.066 + 0.26
+    lc = max(len(fr), len(en)) * 0.082 + 0.3
     p = [box("bornePied", (0.56, 0.36, 0.06), (0, 0.05, 0.03), "bleuLabo", bevel=0.015),
          box("borneMat", (0.09, 0.07, 0.66), (0, 0.08, 0.36), "metal"),
          box("borneCadre", (larg + 0.1, 0.06, h + 0.1), (0, 0.035, zc), "sombre", bevel=0.015),
-         box("borneCartel", (lc, 0.04, 0.26), (0, -0.03, 0.5), "emailFond", bevel=0.01, rot=(math.radians(-24), 0, 0))]
-    # cartel émaillé crème, lettres bleu de Prusse (avant : lettres blanches lumineuses)
-    p += EN.mots("borneTexte", fr, en, 0.105, (0, -0.056, 0.492), "emailBleu", fonte="pally", rot=(math.radians(66), 0, 0), depth=0.004)
+         box("borneCartel", (lc, 0.04, 0.34), (0, -0.03, 0.52), "emailBleu", bevel=0.012, rot=(math.radians(-24), 0, 0))]
+    # cartel émaillé bleu de Prusse, lettres crème (sprint 5 : le bleu sur crème, petit et à l'ombre, ne se lisait
+    # pas depuis la caméra de la salle ; lettres de 10,5 à 13,5 cm)
+    p += EN.mots("borneTexte", fr, en, 0.135, (0, -0.058, 0.512), "enseigneCreme", fonte="pally", rot=(math.radians(66), 0, 0), depth=0.004)
     return p, [((max(larg, lc), 0.3, 0.68 + h), (0, 0.03, (0.68 + h) / 2))], [(nom, larg, h, (0, -0.002, zc), (0, 0, 0))]
 
 
@@ -469,7 +513,9 @@ def labo():
             ("Nuage", "Nuages de points 3D · PointNet++", "3D point clouds · PointNet++", 1.6, 1.15, (2.3, 0.6)),
             ("Rag", "RAG · assistant de cours", "RAG · course assistant", 1.6, 1.15, (-2.3, -2.75))):
         B.presentoir(borne(nom, fr, en, ratio, larg), P, FACE)
-        B.repere("Expo" + nom, *BT.devant(P, FACE, 0.78), F + 1.0)
+        # sprint 5 : le point d'interaction (et son étiquette) au-dessus de l'écran, plus devant lui : l'étiquette
+        # cachait le cartel et l'image du poste (audit, bug 11). Le rayon d'interaction part de là.
+        B.repere("Expo" + nom, *BT.devant(P, FACE, 0.25), F + 1.55)
         B.lum(*BT.devant(P, FACE, 0.3), "ecran", 2.2, 0.5)
 
     # ---- coin salon, à droite de l'entrée : canapé, table basse, lampe, plante, un pouf qu'on peut pousser

@@ -244,24 +244,26 @@
         &::after
             content ''
             position absolute
-            width 80px
-            height 80px
-            top -40px
-            left -40px
             background url('../yani/carte/joueur.webp')
             background-size cover
+            // Yani : plus petite (80 px recouvraient les noms voisins, « Pêche » surtout) ; les noms passent devant
+            width 46px
+            height 46px
+            top -23px
+            left -23px
+            filter drop-shadow(0 0 2px #0c1530)
 
             @media only screen and (max-width 800px)
-                width 60px
-                height 60px
-                top -30px
-                left -30px
+                width 36px
+                height 36px
+                top -18px
+                left -18px
 
             @media only screen and (max-width 440px)
-                width 40px
-                height 40px
-                top -20px
-                left -20px
+                width 28px
+                height 28px
+                top -14px
+                left -14px
     
     .location
         --size 44px
@@ -350,11 +352,10 @@
                 transform-origin 50% 80%
                 transition transform 0.25s ease-in, background 0.15s ease-in, color 0.15s ease-in
 
+                // Yani : les noms longs passent toujours sur deux lignes (« Lighthouse and AI lab » sortait de la
+                // carte à gauche, en anglais)
                 br
-                    display none
-                    
-                    @media only screen and (max-width 520px)
-                        display initial
+                    display initial
 
 // Yani : étiquette sous le repère (Bibliothèque et Bureau ont un voisin juste à côté)
 .map .location.dessous .name-container
@@ -366,6 +367,32 @@
 
     .name
         transform-origin 50% 20%
+
+// Yani : légende des étoiles, en bas à gauche de la carte
+.map .legende
+    position absolute
+    left 14px
+    bottom 14px
+    margin 0
+    padding 6px 12px
+    border-radius 999px
+    background rgba(12, 21, 48, 0.82)
+    color #ffffff
+    font-size 13px
+    white-space nowrap
+    pointer-events none
+    z-index 3000
+
+    .etoile
+        color #f2c84a
+
+    // carte de 768 px ou moins : au-dessus de la consigne, centrée
+    @media only screen and (max-width 1100px)
+        bottom 46px
+        left 50%
+        transform translateX(-50%)
+        font-size 12px
+        padding 4px 10px
 
 // Yani : la consigne, en bas de la carte
 .map .consigne

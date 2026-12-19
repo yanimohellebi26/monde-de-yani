@@ -169,9 +169,10 @@ def plaque(fr, en, size, larg=None, haut=None, fond="emailFond", filet="emailBle
     return p
 
 
-def relief(fr, en, size, col="laitonMat", fond=None, larg=None, haut=None, fonte="pally", froid=False, depth=0.06, ecart=0.05):
+def relief(fr, en, size, col="laitonMat", fond=None, larg=None, haut=None, fonte="pally", froid=False, depth=0.06, ecart=0.05, contour=0.08):
     """lettres découpées en relief, à « ecart » du support ; fond = couleur d'un bandeau derrière elles (sinon
-    rien : les lettres se posent sur le mur de l'appelant). Rétroéclairage doux la nuit."""
+    rien : les lettres se posent sur le mur de l'appelant). Rétroéclairage doux la nuit ; contour = épaisseur de
+    la lueur autour des lettres, en part de leur hauteur (0,08 ; l'arche, vue de près, prend moins)."""
     p = []
     ep = 0.06
     if fond:
@@ -181,7 +182,7 @@ def relief(fr, en, size, col="laitonMat", fond=None, larg=None, haut=None, fonte
     y0 = ep / 2 if fond else 0.0
     # la lueur, collée au bandeau ; les lettres, détachées devant
     p += mots("lettresRetro", fr, en, size, (0, -(y0 + 0.004), 0), fond or col, fonte=fonte, depth=0.006,
-              offset=size * 0.08, mat="enseigneRetroFroid" if froid else "enseigneRetro")
+              offset=size * contour, mat="enseigneRetroFroid" if froid else "enseigneRetro")
     p += mots("lettres", fr, en, size, (0, -(y0 + ecart + depth / 2), 0), col, fonte=fonte, depth=depth)
     return p
 

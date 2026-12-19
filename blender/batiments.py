@@ -587,8 +587,8 @@ def biblio():
         B.window("back", u, 2.6, 1.1, 1.5, cadre="pierre", arc=True)
     top = B.roof_flat("bleuPierre", "pierre", parapet=0.5)
     B.haut.extend(ceinture("corniche", w + 0.7, d + 0.7, 0.22, (0, 0, H - 0.05), "pierre", ep=0.75, bevel=0.04))
-    # bandeau de bois sombre, lettres de laiton découpées
-    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.34, F + DH + 0.66, style="relief", col="laitonMat", fond="boisPeint", fonte="slab", depth=0.04)
+    # bandeau de bois sombre, lettres découpées crème (sprint 5 : le laiton se fondait dans le bois de jour)
+    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.34, F + DH + 0.66, style="relief", col="enseigneCreme", fond="boisPeint", fonte="slab", depth=0.04)
     wall_lamp(B, "front", -1.45, 2.65)
     wall_lamp(B, "front", 1.45, 2.65)
     # le livre géant ouvert sur le toit
@@ -683,10 +683,14 @@ def cine():
     # rétroéclairées la nuit (planche 15 du pack de concepts)
     for sx in (-1, 1):
         B.haut.append(box("jonc", (0.07, 0.08, 4.0), (sx * 0.8, -hd - 0.27, tz + 1.7), "laitonMat", bevel=0.02))
-    for k, ch in enumerate("CINÉ"):
-        zc = tz + 3.2 - k * 0.92
-        B.haut.append(EN.mot("lettreRetro", ch, 0.8, (0, -hd - 0.255, zc), "rouge", fonte="pally", depth=0.006, offset=0.06, mat="enseigneRetro"))
-        B.haut.append(EN.mot("lettre", ch, 0.8, (0, -hd - 0.33, zc), "enseigneCreme", fonte="pally", depth=0.08))
+    # sprint 5 : « CINEMA » en anglais, six lettres plus petites sur la même hauteur (audit, bug 13)
+    for mot_, langue_, taille, pas in (("CINÉ", "Fr", 0.8, 0.92), ("CINEMA", "En", 0.56, 0.62)):
+        for k, ch in enumerate(mot_):
+            zc = tz + 3.2 + (0.8 - taille) / 2 - k * pas
+            lr = EN.mot("lettreRetro", ch, taille, (0, -hd - 0.255, zc), "rouge", fonte="pally", depth=0.006, offset=0.06 * taille / 0.8, mat="enseigneRetro")
+            le = EN.mot("lettre", ch, taille, (0, -hd - 0.33, zc), "enseigneCreme", fonte="pally", depth=0.08)
+            lr["langue"] = le["langue"] = langue_
+            B.haut += [lr, le]
     # marquise
     mz = F + DH + 0.5
     B.haut.append(box("marquise", (4.6, 1.8, 0.5), (0, -hd - 0.75, mz), "saumon", bevel=0.05))
@@ -817,8 +821,9 @@ def disques():
     for f in ("left", "right"):
         B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair")
     top = B.roof_flat("saumon", "boisClair", parapet=0.3)
-    # lettres brunes découpées sur un bandeau crème, rétroéclairées la nuit (planche 16 du pack de concepts)
-    B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, style="relief", col="boisPeint", fond="emailFond", larg=4.2, haut=0.66, fonte="pally", y=-hd - 0.06)
+    # lettres découpées, rétroéclairées la nuit (planche 16 du pack de concepts). Sprint 5 : crème sur un bandeau
+    # rouge brique, comme les stores ; le brun sur crème disparaissait de jour sous la lumière bleutée
+    B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, style="relief", col="enseigneCreme", fond="emailRouge", larg=4.2, haut=0.66, fonte="pally", y=-hd - 0.06)
     # platine géante sur le toit
     s = 6.0
     tt = M.platine(s, "boisClair")[0]
@@ -942,10 +947,11 @@ def musee():
     B.haut.extend(frame)
     B.haut += [box("ciel", (2.6, 0.08, 1.6), (0, fy + 0.04, fz), "ciel"),
                sphere("soleil", 0.25, (0.7, fy - 0.0, fz + 0.4), "jaune", subdiv=1, scale=(1, 0.2, 1)),
-               sphere("colline", 1.0, (-0.6, fy - 0.0, fz - 0.95), "vert", subdiv=2, scale=(1.2, 0.08, 0.6)),
-               sphere("colline", 0.9, (0.8, fy + 0.01, fz - 1.0), "vertFonce", subdiv=2, scale=(1.1, 0.08, 0.55))]
-    # lettres de laiton sur une frise de pierre
-    B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, style="relief", col="laitonMat", fond="pierre", larg=3.4, haut=0.6, fonte="slab", depth=0.04, y=-hd - 2.6, lampes=0)
+               # sprint 5 : les collines restent dans le cadre (elles débordaient dessous et cachaient l'enseigne)
+               sphere("colline", 1.0, (-0.55, fy - 0.0, fz - 0.52), "vert", subdiv=2, scale=(0.95, 0.08, 0.3)),
+               sphere("colline", 0.9, (0.65, fy + 0.01, fz - 0.56), "vertFonce", subdiv=2, scale=(0.75, 0.08, 0.26))]
+    # lettres de laiton sur une frise bleu de Prusse (sprint 5 : sur la pierre claire, le laiton ne se lisait pas)
+    B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, style="relief", col="laitonMat", fond="emailBleu", larg=3.4, haut=0.6, fonte="slab", depth=0.04, y=-hd - 2.6, lampes=0)
     # statues dehors
     # sur le parvis, de part et d'autre des marches (les lanternes du parvis sont plus loin, aux angles)
     for sx in (-1, 1):
@@ -1525,11 +1531,18 @@ def arcade():
     B.lum(-3.6, hd - T - 1.5, "rose", 3.0, 0.9)
     B.add(M.tapis_danse(), (2.9, 1.9))
     B.lum(2.9, 1.9, "cyan", 3.4, 0.9)
-    # néons accrochés au mur du fond, à droite des bornes
-    for forme, mat, x, z in (("etoile", LUMINEUX["or"], 2.3, F + 0.95), ("eclair", LUMINEUX["cyan"], 3.3, F + 0.85), ("coeur", LUMINEUX["rose"], 4.3, F + 0.95)):
-        tubes = M.neon(forme, mat, 0.85)
-        put(tubes, (x, hd - T - 0.04, z), 0)
-        B.bas.extend(tubes)
+    # au mur du fond, à droite des bornes : trois formes en tôle peinte sur des planches, dans le style des
+    # enseignes (sprint 5 : c'étaient trois néons or, cyan et rose). Une applique les éclaire la nuit.
+    for forme, col, x, z in (("etoile", "peintureMoutarde", 2.3, F + 0.95), ("eclair", "enseigneCreme", 3.3, F + 0.85), ("coeur", "emailRouge", 4.3, F + 0.95)):
+        tubes = M.neon(forme, "fonteNoire", 0.85)
+        for o in tubes:
+            EN.peindre(o, col)
+        planche_ = [box("plancheNeon", (0.95, 0.04, 0.95), (0, 0.035, 0), "boisPeint", bevel=0.015)]
+        for sx_ in (-1, 1):
+            for sz_ in (-1, 1):
+                planche_.append(cyl("clou", 0.014, 0.01, (sx_ * 0.4, 0.01, sz_ * 0.4), "laitonMat", axis="Y", verts=6))
+        put(tubes + planche_, (x, hd - T - 0.06, z), 0)
+        B.bas.extend(tubes + planche_)
     B.lum(3.3, hd - T - 1.0, "rose", 4.0, 0.7)
     # table de hockey sur coussin d'air le long du mur droit (basse : elle ne cache rien), tabourets, néons au sol
     hx, hy = hw - T - 0.8, -0.6
@@ -1548,7 +1561,8 @@ def arcade():
         B.add(([cyl("assise", 0.22, 0.08, (0, 0, 0.6), c, verts=12, bevel=0.02), cyl("pied", 0.04, 0.56, (0, 0, 0.28), "chrome", verts=8),
                 cyl("embase", 0.2, 0.03, (0, 0, 0.015), "chrome", verts=12)], [((0.44, 0.44, 0.64), (0, 0, 0.32))]), (x, y))
     for k in range(5):
-        B.bas.append(glow("neonSol", (0.08, 4.4, 0.02), (-2.6 + k * 1.2, 0.0, F + 0.035), "emissivePurpleRadialGradient" if k % 2 == 0 else "emissiveBlueRadialGradient"))
+        # sprint 5 : baguettes de laiton et de peinture au sol (c'étaient des néons violets et bleus)
+        B.bas.append(box("baguetteSol", (0.08, 4.4, 0.02), (-2.6 + k * 1.2, 0.0, F + 0.035), "laitonMat" if k % 2 == 0 else "peintureBleu"))
     B.lum(0, 0, "violet", 6.0, 0.6)
     for k in range(3):
         B.dynamic("peluche", [sphere("peluche", 0.18, (0, 0, 0.18), ["jaune", "rose", "turquoise"][k], subdiv=2),

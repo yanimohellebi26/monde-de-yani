@@ -685,7 +685,9 @@ export class InteractivePoints
                 const rang = itemDistance + (item.retrait ?? 0)
                 // Yani : un point peut n'être proposé que dans certains cas (« Sortir » seulement dans la pièce)
                 const disponible = typeof item.disponible !== 'function' || item.disponible()
-                const isIn = disponible && itemDistance < (item.rayon ?? 2.5)
+                // Yani : 0,6 m de marge pour refermer un point ouvert. Sans elle, une voiture qui dérape au bord du
+                // rayon l'ouvre et le referme sans cesse, et l'étiquette reste figée à mi-glissement (« ENT », bug 10)
+                const isIn = disponible && itemDistance < (item.rayon ?? 2.5) + (item.isIn ? 0.6 : 0)
                 
                 if(isIn)
                 {
