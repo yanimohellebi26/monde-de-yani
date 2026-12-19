@@ -720,6 +720,80 @@ json.dump({"_doc": "Écrit par scripts/placements.py : petit décor des biomes, 
           open(os.path.join(ROOT, "blender", "decor-biomes.json"), "w"), separators=(",", ":"))
 print("décor des biomes :", {g: sum(1 for d_ in decor if d_[0] == g) for g in sorted({d_[0] for d_ in decor})})
 
+# ---------- sprint 5 : sommets des buttes et piles de caisses (corrections après coup) ----------
+# Faites ici, une fois tout le reste tiré, pour ne pas changer le tirage au sort des arbres et du petit décor
+# (blender/decor-biomes.json, déjà écrit, reste tel quel : pas de biomes.glb à refaire).
+# - Le sommet d'une butte reste dégagé (4,5 m autour du point haut) : un cerisier poussait au sommet de la butte
+#   des cerisiers, à 1,1 m du point haut, et le buggy s'y coinçait ; deux autres sur l'étang. Ils sont replantés
+#   plus bas sur le versant, dans leur direction, là où il y a la place.
+# - Une pile de caisses ne se pose que sur du plat : celle des cerisiers était sur le versant (place_libre n'avait
+#   rien trouvé de plat et rendait le point voulu), de travers, et barrait la montée.
+_SOLIDES_K = ("oak", "birch", "cherry", "pine", "oakAutumn", "platane", "poleLights", "lanterns", "benches", "fences", "bricks", "crates")
+
+
+def _loin_des_autres(x, z, r, sauf=None):
+    return all(o is sauf or (x - o[0]) ** 2 + (z - o[2]) ** 2 > r * r for k in _SOLIDES_K for o in out[k])
+
+
+_deplaces_sommets = []
+for _b in (REL or {}).get("buttes", []):
+    if _b.get("plat", 0) > 2:          # arbre géant, belvédère : leur sommet est déjà aménagé
+        continue
+    for k in ("oak", "birch", "cherry", "pine", "oakAutumn", "platane"):
+        for o in out[k]:
+            dx, dz = o[0] - _b["x"], o[2] - _b["z"]
+            d = math.hypot(dx, dz)
+            if d >= 4.5:
+                continue
+            a0 = math.atan2(dz, dx) if d > 0.3 else 0.0
+            pose = None
+            for r in (7.5, 8.5, 9.5, 10.5, 11.5):
+                for da in (0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2):
+                    x, z = _b["x"] + math.cos(a0 + da) * r, _b["z"] + math.sin(a0 + da) * r
+                    if (hors_route(x, z) and loin_eau(x, z, 2) and not near_building(x, z, 1.5) and terrain_praticable(x, z, 1.0)
+                            and not dans_spot(x, z, 1.0) and _loin_des_autres(x, z, 2.6, o)
+                            and degagements.lire_champ(CHAMP, x, z) > DEGAGEMENT + RAYON_COLLIDER.get(k, 0.3) * 1.3 + 0.3):
+                        pose = (x, z)
+                        break
+                if pose:
+                    break
+            if pose:
+                _deplaces_sommets.append((_b["id"], k, round(o[0], 2), round(o[2], 2), round(pose[0], 2), round(pose[1], 2)))
+                o[0], o[2] = round(pose[0], 2), round(pose[1], 2)
+print("sommets dégagés :", _deplaces_sommets)
+
+# piles de caisses : 6 caisses (base 3) ou 10 (base 4), regroupées par proximité
+_piles = []
+for o in out["crates"]:
+    for g in _piles:
+        if abs(g[0][0] - o[0]) < 4 and abs(g[0][2] - o[2]) < 4:
+            g.append(o)
+            break
+    else:
+        _piles.append([o])
+for g in _piles:
+    cx = sum(o[0] for o in g) / len(g)
+    cz = sum(o[2] for o in g) / len(g)
+    if max(haut(o[0], o[2]) for o in g) < 0.15:
+        continue
+    base = 4 if len(g) >= 10 else 3
+    rad = base * 0.7 + 1
+    for kk in range(1, 1500):
+        a, d = kk * 2.4, 0.35 * kk ** 0.5 * 3
+        x, z = cx + math.cos(a) * d, cz + math.sin(a) * d
+        if (a_plat(x, z, rad) and hors_route(x, z) and loin_eau(x, z, 2) and not near_building(x, z, rad) and terrain_praticable(x, z, rad)
+                and not dans_spot(x, z, rad) and all(math.hypot(x - rp[1], z - rp[3]) > rad + 6 for rp in out["respawns"])
+                and free(x, z, rad) and all(o in g or (x - o[0]) ** 2 + (z - o[2]) ** 2 > (rad + 1.0) ** 2 for k in _SOLIDES_K for o in out[k])):
+            break
+    else:
+        continue
+    # même pyramide, posée à plat au nouvel endroit (même angle)
+    dx, dz = x - cx, z - cz
+    for o in g:
+        o[0], o[2] = round(o[0] + dx, 2), round(o[2] + dz, 2)
+        o[1] = round(0.53 + round((o[1] - min(q[1] for q in g)) / 1.07) * 1.07, 2)
+    print(f"pile de caisses déplacée sur du plat : ({cx:.1f} ; {cz:.1f}) → ({x:.1f} ; {z:.1f})")
+
 # tout ce qui est posé au sol monte avec le relief (les briques et les caisses sont sur du plat)
 for k, v in out.items():
     if k in ("respawns", "tornado"):
