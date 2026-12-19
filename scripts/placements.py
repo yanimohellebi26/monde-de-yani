@@ -211,9 +211,9 @@ if CF:
     taken.append((CF["x"] + CF["demiX"] + 4.6, CF["z"], 2.6))
 if STANDS:
     for _k in range(-34, 40, 4):
-        for _e in (6, 11, 16):
-            taken.append((x0 + tx0 * _k - nx0 * _e, z0 + tz0 * _k - nz0 * _e, 4.5))
-            taken.append((x0 + tx0 * _k + nx0 * _e, z0 + tz0 * _k + nz0 * _e, 4.5))
+        for _ec in (6, 11, 16):   # (pas _e : c'est l'esplanade de l'îlot du phare, relue plus bas)
+            taken.append((x0 + tx0 * _k - nx0 * _ec, z0 + tz0 * _k - nz0 * _ec, 4.5))
+            taken.append((x0 + tx0 * _k + nx0 * _ec, z0 + tz0 * _k + nz0 * _ec, 4.5))
 for k in range(-2, 2):
     taken.append((x0 + tx0 * (-10 + k * 4) + nx0 * 9, z0 + tz0 * (-10 + k * 4) + nz0 * 9, 5))
 

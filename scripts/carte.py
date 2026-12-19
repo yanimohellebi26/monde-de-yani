@@ -170,6 +170,16 @@ def dessiner(nom):
         r = t_ * 1.1 / SIZE * N
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["roche"])
 
+    # spots du sprint 3 (blender/biomes.py) : leur emprise en clair, dessinée sous les arbres
+    for id_, sp in L.get("spots", {}).items():
+        for f_ in sp.get("emprise", []) or []:
+            if len(f_) == 3:
+                px, pz = monde_vers_px(f_[0], f_[1])
+                r = f_[2] / SIZE * N
+                d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#e6d3a8", pal["lumiere"]) + (110,))
+            else:
+                (ax, az), (bx, bz) = monde_vers_px(f_[0], f_[1]), monde_vers_px(f_[2], f_[3])
+                d.rounded_rectangle((ax, az, bx, bz), radius=10, fill=teinte("#e6d3a8", pal["lumiere"]) + (110,))
     # arbres et buissons : des pastilles
     for genre, rayon in (("oak", 2.6), ("birch", 2.0), ("cherry", 2.2)):
         for x, y, z, *_ in P.get(genre, []):
@@ -178,6 +188,18 @@ def dessiner(nom):
             d.ellipse((px - r + 6, pz - r + 8, px + r + 6, pz + r + 8), fill=pal["ombre"])
             couleur = {"oak": pal["arbre"], "birch": teinte("#d99a3a", pal["lumiere"]), "cherry": teinte("#e98fb6", pal["lumiere"])}[genre]
             d.ellipse((px - r, pz - r, px + r, pz + r), fill=couleur)
+    # essences des biomes (scripts/placements.py) : sapins, chênes roux ; palmiers et cyprès posés par Blender
+    for genre, rayon, hexa in (("pine", 1.9, "#2f6b4a"), ("oakAutumn", 2.5, "#c8642a")):
+        for x, y, z, *_ in P.get(genre, []):
+            px, pz = monde_vers_px(x, z)
+            r = rayon / SIZE * N
+            d.ellipse((px - r + 6, pz - r + 8, px + r + 6, pz + r + 8), fill=pal["ombre"])
+            d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte(hexa, pal["lumiere"]))
+    for genre, rayon, hexa in (("palmiers", 2.0, "#4f9a3c"), ("cypres", 0.9, "#2c5a3a")):
+        for x, z, *_ in GEN.get("vegetation", {}).get(genre, []):
+            px, pz = monde_vers_px(x, z)
+            r = rayon / SIZE * N
+            d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte(hexa, pal["lumiere"]))
     for x, y, z, *_ in P.get("bushes", []):
         px, pz = monde_vers_px(x, z)
         r = 0.9 / SIZE * N
@@ -251,6 +273,21 @@ def dessiner(nom):
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#f4f1ea", pal["lumiere"]), outline=teinte("#2f5fc0", pal["lumiere"]), width=7)
         r *= 0.45
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=(255, 205, 110, 255) if nom == "nuit" else teinte("#c8463a", pal["lumiere"]))
+
+    # la route musicale en dalles de couleur, une étoile dorée sur chaque spot
+    rm = GEN.get("dalles")
+    if rm:
+        couleurs = ["#e0483f", "#ef7d32", "#f2c230", "#7cc243", "#35c8ec", "#5b6cf0", "#b05be0"]
+        for k_, (x, z, *_) in enumerate(rm["pts"]):
+            px, pz = monde_vers_px(x, z)
+            r = 0.75 / SIZE * N * 1.4
+            d.rectangle((px - r, pz - r, px + r, pz + r), fill=teinte(couleurs[k_ % len(couleurs)], 1.0 if nom == "nuit" else pal["lumiere"]))
+    for id_, sp in L.get("spots", {}).items():
+        px, pz = monde_vers_px(sp["x"], sp["z"])
+        r1, r2 = 17, 7
+        etoile = [(px + (r1 if q % 2 == 0 else r2) * math.sin(q * math.pi / 5), pz - (r1 if q % 2 == 0 else r2) * math.cos(q * math.pi / 5)) for q in range(10)]
+        d.polygon([(x + 4, z + 5) for x, z in etoile], fill=pal["ombre"])
+        d.polygon(etoile, fill=(242, 200, 74, 255), outline=teinte("#7a5a12", 1.0), width=2)
 
     img = Image.alpha_composite(img, calque)
     if nom == "nuit":
