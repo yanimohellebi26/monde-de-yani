@@ -60,6 +60,18 @@ assert len(PALETTE) <= CASE_SALLES and CASE_SALLES + len(PALETTE_SALLES) <= 112
 IDX.update({n: CASE_SALLES + i for i, (n, _) in enumerate(PALETTE_SALLES)})
 
 
+# Couleurs de la place centrale (blender/place.py) : cases 60 à 69. Sol ocre de la place Bellecour, pavés
+# gris de la promenade, pierre dorée du socle du CV, or sombre pour les ombres du lion.
+PALETTE_PLACE = [
+    ("ocre", "#cf8c5c"), ("ocre2", "#c68152"), ("ocre3", "#d89b6e"), ("ocreLigne", "#ecd3b2"),
+    ("pave", "#9d9fa9"), ("pave2", "#8c8e99"), ("pave3", "#aeb0b8"),
+    ("pierreDoree", "#e3be7c"), ("pierreDoreeOmbre", "#c99d5a"), ("orFonce", "#b3832b"),
+]
+CASE_PLACE = 60
+assert len(PALETTE) <= CASE_PLACE and CASE_PLACE + len(PALETTE_PLACE) <= 70
+IDX.update({n: CASE_PLACE + i for i, (n, _) in enumerate(PALETTE_PLACE)})
+
+
 def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
@@ -81,6 +93,7 @@ def write_palette(path):
     # case -> couleur ; les cases libres restent magenta (une couleur oubliée se voit tout de suite)
     cases = {i: c for i, (_, c) in enumerate(PALETTE)}
     cases.update({CASE_SALLES + i: c for i, (_, c) in enumerate(PALETTE_SALLES)})
+    cases.update({CASE_PLACE + i: c for i, (_, c) in enumerate(PALETTE_PLACE)})
     cases.update({127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)})
     rows = []
     for _ in range(h):

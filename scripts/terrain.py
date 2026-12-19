@@ -79,8 +79,9 @@ for b, cx, cz in doors:
     # parvis devant la porte (lv négatif : côté porte)
     fore = (np.abs(lu) < min(b["w"] / 2, 5)) & (lv < -b["d"] / 2) & (lv > -b["d"] / 2 - 4)
     slabs = np.maximum(slabs, fore.astype(float))
+# la place centrale : son sol (ocre, promenade pavée) est un maillage posé par blender/place.py, comme le
+# goudron des routes ; ici on enlève seulement l'herbe dessous (plus bas, avec les clairières)
 P_ = L["place"]
-slabs = np.maximum(slabs, (np.hypot(X - P_["x"], Z - P_["z"]) < P_["r"]).astype(float))
 po = L["portal"]
 slabs = np.maximum(slabs, (np.hypot(X - po["x"], Z - po["z"]) < 4).astype(float))
 bo = L["bowling"]
@@ -137,6 +138,7 @@ for _pn in L.get("panneaux", []):
 _ob = L["observatoire"]
 clair = np.maximum(clair, np.hypot(X - _ob["x"], Z - (_ob["z"] - _ob["rive"] - 2.4)) < 3.3)
 clair = np.maximum(clair, (np.abs(X - _ob["x"]) < 1.9) & (Z > _ob["z"] - _ob["rive"] - 2.4) & (Z < _ob["z"] - _ob["rive"] + 1.0))
+clair = np.maximum(clair, (np.abs(X - P_["x"]) < P_["demiX"] + 0.6) & (np.abs(Z - P_["z"]) < P_["demiZ"] + 0.6))
 _bi = L["bivouac"]
 clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
 clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)
