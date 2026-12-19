@@ -181,7 +181,9 @@ export class Game
         // Load rest of resources
         const resourcesPromise = this.resourcesLoader.load(
             [
-                [ 'foliageTexture',                        `foliage/foliageSDF.${compressedTextureExtension}${cb}`,                              compressedTextureFormat, (resource) => { resource.minFilter = THREE.NearestFilter; resource.magFilter = THREE.NearestFilter; resource.generateMipmaps = false; } ],
+                // Yani : le champ de distance du feuillage en PNG (11 ko) avec mipmaps et filtrage linéaire, compression ou
+            // non : en « nearest » sans mipmaps, les bords des feuilles crénelaient et scintillaient de loin
+            [ 'foliageTexture',                        `foliage/foliageSDF.png${cb}`,                                                       'texture', (resource) => { resource.minFilter = THREE.LinearMipmapLinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = true; } ],
                 [ 'bushesReferences',                      `bushes/bushesReferences${compressedModelSuffix}.glb${cb}`,                           'gltf' ],
                 [ 'vehicle',                               `yani/voiture-draco.glb${cb}`,                                   'gltf' ],
                 [ 'flowersReferencesModel',                `flowers/flowersReferences${compressedModelSuffix}.glb${cb}`,                         'gltf' ],
