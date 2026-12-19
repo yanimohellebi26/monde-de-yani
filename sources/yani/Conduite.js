@@ -4,6 +4,7 @@ import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import { t } from './langue.js'
 import { rayonRivage } from './rivage.js'
+import { biomeEn } from './zonesBiomes.js'
 
 /**
  * Le plaisir de conduire (plan directeur, page 6, « Améliorations directes » et interaction 4) :
@@ -14,7 +15,8 @@ import { rayonRivage } from './rivage.js'
  *   Le réglage « Mouvements réduits » (Options, ou la préférence du système) coupe secousse, champ et pause.
  * - Klaxon à onde de choc : un anneau doré de 8 m qui fait sauter les dégommables (Degommables.js).
  *   Un événement `yani:klaxon` (detail : { x, z }) est envoyé sur window pour les autres modules.
- * - Particules selon le sol : sable près du rivage, gerbes d'eau dans les gués.
+ * - Particules selon le sol : sable près du rivage, gerbes d'eau dans les gués, feuilles rousses (campus d'automne)
+ *   et pétales (sakura) selon biomeEn() de zonesBiomes.js.
  */
 
 const DERIVE_VITESSE_MIN = 3
@@ -295,6 +297,13 @@ export class Conduite
             }
 
             // sol : sable sur les plages, eau dans les gués
+            if(i === 0 && (this.biomeA ?? 0) < this.game.ticker.elapsed)
+            {
+                this.biomeA = this.game.ticker.elapsed + 0.25
+                const v = this.game.physicalVehicle.position
+                const biome = biomeEn(v.x, v.z)
+                this.feuillage = biome === 'automne' ? 'feuille' : biome === 'sakura' ? 'petale' : null
+            }
             if(enVoiture && roue.inContact && roue.contactPoint && vitesse > 3.5 && Math.random() < dt * 18 * Math.min(1, vitesse / 8))
             {
                 const p = roue.contactPoint
@@ -302,6 +311,9 @@ export class Conduite
                     this.emettre('eau', p)
                 else if(p.y < 0.5 && rayonRivage(p.x, p.z) > 0.94)
                     this.emettre('sable', p)
+                // feuilles rousses du campus d'automne, pétales des cerisiers (biome lu 4 fois par seconde)
+                else if(this.feuillage && Math.random() < 0.45)
+                    this.emettre(this.feuillage, p)
             }
         }
 
@@ -511,6 +523,8 @@ export class Conduite
         orange: { duree: [ 0.2, 0.38 ], taille: [ 0.07, 0.02 ], couleur: [ 2.8, 1.2, 0.25, 1 ], vitesse: [ 2.8, 2.6, 2.8 ], gravite: 9 },
         sable: { duree: [ 0.4, 0.6 ], taille: [ 0.09, 0.04 ], couleur: [ 0.82, 0.68, 0.45, 0.9 ], vitesse: [ 1.2, 2.2, 1.2 ], gravite: 9 },
         eau: { duree: [ 0.45, 0.7 ], taille: [ 0.11, 0.05 ], couleur: [ 0.8, 0.93, 1.0, 0.75 ], vitesse: [ 1.4, 3.2, 1.4 ], gravite: 9 },
+        feuille: { duree: [ 0.9, 1.4 ], taille: [ 0.11, 0.08 ], couleur: [ 0.86, 0.42, 0.1, 0.95 ], vitesse: [ 1.8, 2.6, 1.8 ], gravite: 2.4 },
+        petale: { duree: [ 1.0, 1.5 ], taille: [ 0.09, 0.07 ], couleur: [ 1.0, 0.68, 0.8, 0.95 ], vitesse: [ 1.6, 2.4, 1.6 ], gravite: 1.8 },
     }
 
     emettre(sorte, position)
