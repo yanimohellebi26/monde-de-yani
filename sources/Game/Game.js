@@ -27,6 +27,7 @@ import { Degommables } from '../yani/Degommables.js'
 import { Autopilote } from '../yani/Autopilote.js'
 import { Conduite } from '../yani/Conduite.js'
 import { Effets } from '../yani/Effets.js'
+import { Passeport } from '../yani/Passeport.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -261,6 +262,8 @@ export class Game
         // this.monitoring = new Monitoring()
         this.world.step(1)
         this.archipel = new Archipel()
+        // passeport de Lyon : un tampon par bâtiment visité ; à dix, la porte du phare s'ouvre
+        this.passeport = new Passeport()
         this.biomes = new Biomes()
         this.garage = new Garage()
         this.degommables = new Degommables()
