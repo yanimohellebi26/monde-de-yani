@@ -55,7 +55,8 @@ export class ClosingManager
                     this.game.peche.arreter()
 
                 // Nothing opened and used the keyboard Escape key => Open default modal
-                else if(action.activeKeys.has('Keyboard.Escape'))
+                // Yani : Échap qui vient de libérer la souris verrouillée (troisième personne) n'ouvre pas le menu
+                else if(action.activeKeys.has('Keyboard.Escape') && !(this.game.view.tps?.verrou || performance.now() - (this.game.view.tps?.libereA ?? -Infinity) < 400))
                     this.game.menu.open()
             }
         })
