@@ -135,6 +135,61 @@ export class Autopilote
         }
     }
 
+    /**
+     * La place est garnie (kiosque, charrette, lampadaires, jardinières : blender/place.py) : au premier départ,
+     * quand les collisions du décor existent, on retire de la grille les liaisons qu'un obstacle fixe coupe
+     * (trois rayons Rapier à hauteur de capot, au milieu et à 1,5 m de chaque côté : la voiture coupe un peu les virages).
+     */
+    degagerPlace()
+    {
+        if(this.placeDegagee)
+            return
+        const g = this.game
+        const RAPIER = g.RAPIER
+        if(!RAPIER || !g.physics?.world)
+            return
+        this.placeDegagee = true
+        const corps = g.physicalVehicle.chassis.physical.body
+        const fixe = (collider) => collider.parent()?.isFixed() && collider.shapeType() !== RAPIER.ShapeType.HeightField
+        const coupe = (a, b) =>
+        {
+            const dx = b.x - a.x
+            const dz = b.z - a.z
+            const longueur = Math.hypot(dx, dz)
+            const ux = dx / longueur
+            const uz = dz / longueur
+            for(const decalage of [ 0, - 1.5, 1.5 ])
+            {
+                const ox = a.x - uz * decalage
+                const oz = a.z + ux * decalage
+                for(const y of [ 0.45, 1.1 ])
+                {
+                    const rayon = new RAPIER.Ray({ x: ox, y, z: oz }, { x: ux, y: 0, z: uz })
+                    if(g.physics.world.castRay(rayon, longueur, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, corps, fixe))
+                        return true
+                }
+            }
+            return false
+        }
+        let retirees = 0
+        for(const n of this.noeuds)
+        {
+            if(n.route !== 'place')
+                continue
+            for(const voisin of [ ...n.voisins ])
+            {
+                const m = this.noeuds[voisin.i]
+                if(coupe(n, m))
+                {
+                    n.voisins = n.voisins.filter((w) => w !== voisin)
+                    m.voisins = m.voisins.filter((w) => this.noeuds[w.i] !== n)
+                    retirees++
+                }
+            }
+        }
+        this.liaisonsRetirees = retirees
+    }
+
     plusProche(x, z, cap = null)
     {
         let meilleur = -1
@@ -142,6 +197,8 @@ export class Autopilote
         for(let i = 0; i < this.noeuds.length; i++)
         {
             const n = this.noeuds[i]
+            if(!n.voisins.length)
+                continue
             let d = Math.hypot(n.x - x, n.z - z)
             // au départ, on préfère un nœud devant la voiture
             if(cap && d > 0.5)
@@ -267,6 +324,7 @@ export class Autopilote
         const n = Math.hypot(cap.x, cap.z) || 1
         cap.x /= n
         cap.z /= n
+        this.degagerPlace()
         const a = this.plusProche(v.position.x, v.position.z, cap)
         const b = this.plusProche(x, z)
         const indices = this.astar(a, b)
