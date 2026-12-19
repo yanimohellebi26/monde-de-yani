@@ -58,9 +58,11 @@ L = {
  "paddock": {"largeur": PADDOCK_L, "longueur": 5.5,
              "places": [{"x": round(20 - PADDOCK_L * (k + 0.5), 2), "z": 11.1, "angle": 0} for k in range(4)]},
  "bowling": {"x": 21 + NE[0], "z0": -53 + NE[1], "z1": -33 + NE[1], "w": 3},
- # le CV : grand panneau au bord nord de la place, face au sud (angle 0), lisible des deux côtés.
+ # le CV : grand panneau au nord de la place, de l'autre côté de la route, parallèle à elle et face à la place,
+ # lisible des deux côtés. L'esplanade reste libre, et il ne cache pas la place quand la caméra regarde au sud.
+ # Affiches (CV et kiosques) : angle = rotation de Blender, sens antihoraire vu du dessus ; 0 = face au sud.
  # Pour les kiosques : 148 = face à la caméra par défaut (View.js : theta = 0,82 π), −32 = dos à la caméra
- "affiches": {"cv": {"x": 4, "z": 2.8, "angle": 0},
+ "affiches": {"cv": {"x": 13, "z": -10.8, "angle": -10.6},
               "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
                           {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 140},
                           {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -36},

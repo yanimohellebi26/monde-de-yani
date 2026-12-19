@@ -1,7 +1,7 @@
 """
 La place centrale, dans l'esprit de la place Bellecour à Lyon : une esplanade ocre, plate, sans rien au
-milieu, bordée d'une promenade de pavés gris ; au bord nord, le grand panneau du CV sur son socle de pierre
-dorée, coiffé d'un lion ; au sud-est, les quatre places du paddock.
+milieu, bordée d'une promenade de pavés gris ; au nord, de l'autre côté de la route, le grand panneau du CV
+sur son socle de pierre dorée, coiffé d'un lion ; au sud-est, les quatre places du paddock.
 
 Appelé par blender/decor.py (qui fournit sa classe Zone et les tronçons de route de genere.json) :
 
@@ -70,48 +70,13 @@ class Sol:
         return sortie
 
 
-def emprise_paddock():
-    """rectangle du jeu (x0, z0, x1, z1) occupé par les places de parking, avec un peu de marge à l'entrée"""
-    l, L_ = PADDOCK["largeur"], PADDOCK["longueur"]
-    xs = [p["x"] for p in PADDOCK["places"]]
-    zs = [p["z"] for p in PADDOCK["places"]]
-    return min(xs) - l / 2 - 0.45, min(zs) - L_ / 2 - 0.6, max(xs) + l / 2, max(zs) + L_ / 2
-
-
 def esplanade(S):
-    """le sol ocre : de grands champs de 4 m séparés par des bandes claires, deux tons d'ocre en damier discret.
-    Le paddock est d'un seul ton, sans bandes : seuls ses traits blancs s'y lisent."""
+    """le sol ocre, d'un seul ton : pas de quadrillage (il faisait parking géant). Seules les places du paddock
+    sont marquées, par-dessus (marquage_paddock)."""
     x0, x1 = P["x"] - P["demiX"] + P["bordure"], P["x"] + P["demiX"] - P["bordure"]
     z_sud = P["z"] + P["demiZ"] - P["bordure"]
     z_nord = P["z"] - P["demiZ"] - 2.5          # jusque sous le goudron de la route du nord
-    pas, bande = 4.0, 0.26
-    gx = [x0 + k * pas for k in range(1, int(round((x1 - x0) / pas)))]       # axes des bandes nord-sud
-    gz = []
-    while z_sud - (len(gz) + 1) * pas > z_nord + 0.5:
-        gz.append(z_sud - (len(gz) + 1) * pas)                                # axes des bandes est-ouest
-    px0, pz0, px1, pz1 = emprise_paddock()
-    px1, pz1 = max(px1, x1), max(pz1, z_sud)
-    # le ton uni va jusqu'aux bandes claires qui encadrent le paddock : pas de demi-champ plus sombre à côté
-    px0 = max([g for g in gx if g <= px0], default=x0 - bande / 2) + bande / 2
-    pz0 = max([g for g in gz if g <= pz0], default=z_nord - bande / 2) + bande / 2
-
-    def coupes(a, b, axes, extra):
-        c = {a, b} | {v for v in extra if a < v < b}
-        for g in axes:
-            c |= {g - bande / 2, g + bande / 2}
-        return sorted(c)
-
-    cx, cz = coupes(x0, x1, gx, (px0,)), coupes(z_nord, z_sud, gz, (pz0,))
-    for a, b in zip(cx, cx[1:]):
-        for c, d in zip(cz, cz[1:]):
-            mx, mz = (a + b) / 2, (c + d) / 2
-            if px0 < mx < px1 and pz0 < mz < pz1:
-                col = "ocre"
-            elif any(abs(mx - g) < bande / 2 for g in gx) or any(abs(mz - g) < bande / 2 for g in gz):
-                col = "ocreLigne"
-            else:
-                col = "ocre" if (sum(g < mx for g in gx) + sum(g < mz for g in gz)) % 2 else "ocre2"
-            S.rect(a, c, b, d, col)
+    S.rect(x0, z_nord, x1, z_sud, "ocre")
     return x0, x1, z_sud, z_nord
 
 
@@ -309,8 +274,9 @@ def projecteur(x, cote, z):
 
 
 def panneau_cv(Zone):
-    """le CV en grand, lisible depuis la voiture, des deux côtés : face sud vers l'esplanade, face nord vers
-    la route. L'image garde le format de l'affiche d'origine (3:2) ; avec les montants, l'ensemble fait 9 m."""
+    """le CV en grand, lisible depuis la voiture, des deux côtés : face sud vers la route et l'esplanade, face
+    nord vers la plage. Il est au nord de la route : l'esplanade reste libre et il ne cache rien quand la
+    caméra regarde vers le sud. L'image garde le format de l'affiche d'origine (3:2) ; avec les montants, l'ensemble fait 9 m."""
     a = LAYOUT["affiches"]["cv"]
     Z = Zone("cv", a["x"], a["z"])
     rz = math.radians(a["angle"])

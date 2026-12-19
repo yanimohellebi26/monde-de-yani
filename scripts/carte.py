@@ -161,8 +161,8 @@ def dessiner(nom):
                                   monde_vers_px(q["x"] + pk["largeur"] / 2, q["z"] + pk["longueur"] / 2))
         d.line([(cx0, cz0), (cx0, cz1), (cx1, cz1), (cx1, cz0)], fill=pal["ligne"], width=4)
     cv = L["affiches"]["cv"]
-    d.polygon(rectangle(cv["x"], cv["z"], 10.2, 2.6, cv["angle"]), fill=teinte("#e3be7c", pal["lumiere"]))
-    d.polygon(rectangle(cv["x"], cv["z"], 9.2, 0.9, cv["angle"]), fill=teinte("#2a3f7a", pal["lumiere"]), outline=teinte("#d9a63a", pal["lumiere"]), width=3)
+    d.polygon(rectangle(cv["x"], cv["z"], 10.2, 2.6, -cv["angle"]), fill=teinte("#e3be7c", pal["lumiere"]))
+    d.polygon(rectangle(cv["x"], cv["z"], 9.2, 0.9, -cv["angle"]), fill=teinte("#2a3f7a", pal["lumiere"]), outline=teinte("#d9a63a", pal["lumiere"]), width=3)
     # le goudron de la route du nord repasse par-dessus le bord de la place
     for t in GEN["routes"]:
         if t["route"] in ("boucle-ouest", "route-sud", "acces-circuit"):
