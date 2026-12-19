@@ -20,6 +20,9 @@ def dec(pts, d):
 
 PADDOCK_L = 2.75  # largeur d'une place de parking
 
+# Biomes et spots (sprint 3). Centre du bassin koï : au sud de la boutique d'anime.
+ZEN = (67.6, 57.4)
+
 L = {
  "_doc": ("Disposition de l'île, partagée par scripts/ile.py et scripts/reseau.py (terrain, décor, carte), "
           "les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord). "
@@ -41,6 +44,11 @@ L = {
    {"id": "lettres", "pts": [[-62, -36], [-56, -42], [-46, -41], [-42, -33], [-47, -25], [-57, -23], [-63, -28]]},
    {"id": "sud", "pts": [[34, 38], [42, 33], [52, 35], [55, 43], [49, 50], [38, 50]]},
    {"id": "etang", "pts": [[-2, 30], [6, 27], [13, 31], [11, 38], [2, 40], [-3, 36]]},
+   # bassin koï du jardin zen (sprint 3, biomes) : plage = largeur de la berge (1 m au lieu de 3), banc = pas de
+   # banc de série sur sa rive
+   {"id": "koi", "plage": 1.0, "banc": False,
+    "pts": [[ZEN[0] - 3.6, ZEN[1] + 0.2], [ZEN[0] - 2.0, ZEN[1] - 1.8], [ZEN[0] + 0.9, ZEN[1] - 2.1], [ZEN[0] + 3.4, ZEN[1] - 0.8],
+            [ZEN[0] + 3.1, ZEN[1] + 1.5], [ZEN[0] + 0.3, ZEN[1] + 2.2], [ZEN[0] - 2.5, ZEN[1] + 1.9]]},
  ],
  "canaux": [
    {"id": "riviere-ouest", "w": 8, "pts": [[-96, -4], [-80, -8], [-68, -16], [-58, -28]]},
@@ -108,6 +116,93 @@ L = {
    {"id": "pont-sport", "w": 5.5, "pts": [[-64, 32], [-64, 40], [-64, 48], [-64, 56], [-64, 61.5]]},
    {"id": "pont-phare", "w": 5.5, "pts": [[-71, -30], [-78, -31.47], [-88, -33.57], [-98, -35.67], [-104, -36.93]]},
  ],
+
+ # ------------------------------------------------------------------ sprint 3 : biomes, relief, spots
+ # Cinq biomes. Hors du centre, chaque point prend le biome de la graine la plus proche (frontières ondulées,
+ # fondues sur « fondu » mètres) ; le centre est une ellipse (rayon = demi-axes) autour de la place ; un îlot
+ # prend en entier le biome qui le cite. sol = couleur de la terre nue, herbe = couleur de l'herbe,
+ # seuil = décalage du seuil des taches d'herbe (positif : moins d'herbe), dalles = teinte des dalles.
+ # Lus par scripts/ile.py (biomes()), terrain.py (static/terrain/biomes.png), placements.py (essences) et carte.py.
+ "biomes": {
+   "fondu": 11, "ondulation": 7,
+   "liste": [
+     {"id": "centre", "nom": {"fr": "Bellecour", "en": "Bellecour"}, "graine": [4, 8.25], "rayon": [27, 17],
+      "sol": "#d8b282", "herbe": "#79ad4b", "seuil": 0.0},
+     {"id": "pinede", "nom": {"fr": "Pinède et étoiles", "en": "Pines and stars"}, "graine": [48, -58], "ilots": ["ne"],
+      "sol": "#a37c57", "herbe": "#4c8a4a", "seuil": 0.05},
+     {"id": "sakura", "nom": {"fr": "Sakura et culture", "en": "Sakura and culture"}, "graine": [58, 36],
+      "sol": "#e6cdb4", "herbe": "#8fc65a", "seuil": -0.35},
+     {"id": "automne", "nom": {"fr": "Campus d'automne", "en": "Autumn campus"}, "graine": [-45, -46], "ilots": ["no"],
+      "sol": "#c88a60", "herbe": "#bfae48", "seuil": 0.08},
+     {"id": "crique", "nom": {"fr": "Crique et sport", "en": "Cove and sport"}, "graine": [-45, 42], "ilots": ["so"],
+      "sol": "#ecd49c", "herbe": "#83b95a", "seuil": 0.18},
+   ]},
+ # Relief (scripts/terrain.py) : hauteurMax = hauteur codée par 255 dans static/terrain/relief.png ; penteMax =
+ # pente codée par 0 et 255 (canaux G et B). Le relief est nul sur les routes, les bâtiments, la place, les
+ # îlots, les spots à plat et à moins de « rive » mètres de l'eau (marge = distance gardée à plat autour d'une
+ # route ou d'un mur, raccord = largeur de la montée d'une butte ou d'un talus).
+ # collines = chaque poche libre se bombe, jusqu'à « hauteur » à « portee » mètres de tout ce qui est à plat ;
+ # talus = bourrelet le long des berges ; buttes = collines dessinées, avec un plateau de rayon « plat » à la
+ # hauteur h (0 = sommet rond) ; r = rayon d'est en ouest, rz = rayon du nord au sud s'il diffère.
+ "relief": {
+   "hauteurMax": 6.0, "penteMax": 0.8, "marge": 1.3, "raccord": 4.0, "rive": 2.0,
+   "collines": {"graine": 9, "taille": 11, "hauteur": 2.1, "portee": 13},
+   "talus": {"hauteur": 0.7, "debut": 3.0, "crete": 7.5, "fin": 14.0},
+   "buttes": [
+     {"id": "arbre", "x": -27, "z": 25, "r": 11.5, "h": 2.4, "plat": 2.6},
+     # le belvédère : une crête du nord au sud entre le kiosque et la plage ; on y monte en voiture par ses bouts
+     {"id": "belvedere", "x": 73.2, "z": 5.5, "r": 7.7, "rz": 11.5, "h": 2.5, "plat": 2.2},
+     {"id": "ouest", "x": -54, "z": 21, "r": 10, "h": 1.7, "plat": 0},
+     {"id": "etang", "x": 27, "z": 41, "r": 8, "h": 1.4, "plat": 0},
+   ]},
+ # Spots : x, z = centre ; angle = rotation de Blender (sens antihoraire vu du dessus, 0 = face au sud, comme les
+ # affiches) ; emprise = disques [x, z, r] et rectangles [x0, z0, x1, z1] gardés à plat et sans arbre ;
+ # sol = « nu » (pas d'herbe dans l'emprise), « dalles » (dallage du moteur) ou absent (l'herbe reste).
+ "spots": {
+   # jardin zen au sud de la boutique d'anime : bassin koï (lagune « koi »), pont rouge, lanterne, bambou
+   "zen": {"x": ZEN[0], "z": ZEN[1], "angle": 0, "emprise": [[ZEN[0] - 5.8, ZEN[1] - 4.8, ZEN[0] + 7.6, ZEN[1] + 5.0]]},
+   # drive-in à l'est du cinéma : écran au sud, tourné vers le nord-est (la caméra), esplanade pavée
+   "drivein": {"x": 48.4, "z": 20.4, "angle": 0, "demiX": 5.8, "demiZ": 9.6, "sol": "nu",
+               "emprise": [[42.2, 10.2, 54.6, 31.2]],
+               "ecran": {"x": 47.6, "z": 30.0, "angle": 168, "largeur": 7.2, "hauteur": 4.05, "bas": 1.5},
+               "places": {"x": 47.9, "z": 22.6, "largeur": 3.0, "longueur": 5.0, "nombre": 3},
+               "popcorn": {"x": 50.6, "z": 15.2}},
+   # quai des bouquinistes sur la rive sud de la lagune des lettres, kiosque à musique et table d'échecs ;
+   # parapet : la ligne du bord de l'eau, d'ouest en est
+   "quai": {"x": -46.5, "z": -17.5, "angle": 0, "sol": "dalles", "emprise": [[-55.5, -22.6, -36.5, -11.2]],
+            "parapet": [[-55.4, -19.6], [-52.2, -20.9], [-49.9, -21.8], [-47.4, -22.6], [-37.0, -22.8]],
+            "kiosque": {"x": -41.2, "z": -15.6, "rayon": 2.6}, "echecs": {"x": -48.6, "z": -14.2}},
+   # petit moulin à eau sur le canal de l'ouest, près du pont de la boucle : la roue est au nord, dans l'eau
+   # roue : centre dans l'eau, courant = sens du canal (riviere-ouest), axe = distance de la roue à l'axe du canal,
+   # largeur = longueur du seuil de la cascade, en travers du canal
+   "moulin": {"x": -59.6, "z": -17.6, "emprise": [[-59.6, -17.6, 4.0]],
+              "roue": {"x": -61.1, "z": -18.9, "courant": [0.64, -0.768], "axe": 3.0, "largeur": 9.0}},
+   # crique à l'ouest : hamac, barque, parasol, feu de bois flotté (le centre est sur le haut de la plage)
+   "crique": {"x": -80.0, "z": 31.5, "angle": 0, "sol": "nu", "emprise": [[-80.0, 31.5, 7.5]],
+              "details": {"hamac": [[-76.4, 28.4], [-76.0, 32.7]], "barque": [-82.4, 34.6, 168], "parasol": [-79.3, 27.4],
+                          "feu": [-77.4, 36.0]}},
+   # arbre géant et balançoire, sur la butte « arbre » ; feuillage : boules [dx, hauteur, dz, taille] autour du
+   # tronc (le même feuillage que les arbres du moteur, posé par sources/yani/Biomes.js)
+   "arbre": {"x": -27, "z": 25, "butte": "arbre", "balancoire": {"dx": 3.1, "dz": 1.2, "hauteur": 4.7},
+             "feuillage": [[0.0, 10.6, 0.0, 2.3], [2.6, 9.3, 1.0, 2.0], [-2.5, 9.0, -1.2, 2.0], [0.8, 8.9, -2.8, 1.9],
+                           [-1.0, 9.2, 2.7, 1.9], [4.4, 7.4, 1.6, 1.6], [-4.3, 7.2, 0.6, 1.6], [1.6, 7.0, -4.3, 1.5],
+                           [-1.8, 7.3, 4.2, 1.5], [3.0, 7.6, -2.6, 1.5], [-3.2, 7.4, -3.0, 1.4], [0.2, 12.3, 0.4, 1.5]]},
+   # belvédère aux jumelles, sur la butte « belvedere » : on regarde vers le nord (îlot du circuit)
+   # couloir : la crête reste libre d'arbres de bout en bout pour y monter en voiture (placements.py)
+   "belvedere": {"x": 73.2, "z": 5.5, "butte": "belvedere", "jumelles": {"dx": 0.6, "dz": -1.7},
+                 "couloir": [[70.4, -7.5, 76.0, 18.5]]},
+   # observatoire v2 : constellations dorées incrustées dans l'herbe au nord de la lagune (de part et d'autre de la
+   # passerelle), deux transats sur la rive ouest tournés vers l'observatoire
+   "etoiles": {"x": 58.5, "z": -76.3, "centres": [[48.5, -76.3], [53.6, -76.2], [64.0, -76.2], [68.8, -76.4]],
+               "transats": [[41.3, -60.6, 90], [41.3, -57.6, 90]],
+               "emprise": [[45.6, -77.8, 71.4, -74.8], [41.3, -59.1, 2.8]]},
+   # potager, serre et ruches entre la place et le bureau
+   "potager": {"x": -24.6, "z": 5.4, "angle": 0, "sol": "nu", "emprise": [[-30.6, 1.4, -18.6, 9.6]]},
+ },
+ # route musicale : 12 dalles en travers de la route devant le disquaire (positions calculées par terrain.py,
+ # dans genere.json). notes = demi-tons au-dessus du do central (Hymne à la joie, domaine public).
+ "routeMusicale": {"route": "route-sud", "batiment": "disques", "dalles": 12, "pas": 1.5, "longueur": 1.25,
+                   "notes": [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4]},
  "archipel": {
    "chenal": 10,
    "streaming": {"charger": 65, "cacher": 110},

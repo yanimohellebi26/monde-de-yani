@@ -32,10 +32,13 @@ export class Floor
 
     setVisual()
     {
-        this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
-        this.halfSize = this.size * 0.5
+        // Yani : mailles de 1,5 m tout rond et en nombre pair, pour que les sommets tombent sur ceux de la grille
+        // physique (multiples de 1,5 m). Avec le relief, un maillage décalé ne passait pas par les mêmes points
+        // que le sol physique, et glissait de quelques centimètres à chaque recalage sur la caméra.
         this.cellSize = 1.5
-        this.subdivisions = this.size / this.cellSize
+        this.subdivisions = Math.ceil((this.game.view.optimalArea.radius * 2 + 1) / this.cellSize / 2) * 2
+        this.size = this.subdivisions * this.cellSize
+        this.halfSize = this.size * 0.5
 
         // Geometry
         let geometry = new THREE.PlaneGeometry(this.size, this.size, this.subdivisions, this.subdivisions)
@@ -50,13 +53,16 @@ export class Floor
         const slabNoiseFrequency = uniform(0.03)
         const colorNode = Fn(() =>
         {
-            const baseColor = this.game.terrain.colorNode(terrainData)
+            const baseColor = this.game.terrain.colorNode(terrainData, positionWorld.xz)
             
             const slabTerrain = terrainData.r
             const slabNoiseUv = positionWorld.xz.mul(slabNoiseFrequency)
             const slabNoise = texture(this.game.noises.perlin, slabNoiseUv).r
             const slabsTexture = texture(this.game.resources.floorSlabsTexture, positionWorld.xz.mul(slabTextureFrequency)).r
-            const slabColor = mix(slabLowColor, slabHighColor, slabsTexture)
+            // Yani : les dalles prennent la teinte de la terre du biome (briques au nord-ouest, grès au centre)
+            const terre = this.game.terrain.solNode(positionWorld.xz)
+            const teinte = mix(vec3(1), terre.div(terre.r.max(terre.g).max(terre.b)), 0.75)
+            const slabColor = mix(slabLowColor, slabHighColor, slabsTexture).mul(teinte)
             // return vec3(slabsTexture.mul(slabStrength))
 
             const slab = slabTerrain.mul(slabNoise)
@@ -69,7 +75,7 @@ export class Floor
         // Material
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
-            normalNode: vec3(0, 1, 0),
+            normalNode: this.game.terrain.normalNode(positionWorld.xz), // Yani : le relief s'éclaire selon sa pente
             shadowNode: terrainData.g,
             hasWater: false,
             hasLightBounce: false,
@@ -82,6 +88,7 @@ export class Floor
 
             const newPosition = positionLocal
             newPosition.y.addAssign(terrainData.b.mul(-1.5).mul(uvDim))
+            newPosition.y.addAssign(this.game.terrain.elevationNode(positionWorld.xz).mul(uvDim)) // Yani : relief
 
             return newPosition
         })()
@@ -95,11 +102,11 @@ export class Floor
         // Resize
         this.game.viewport.events.on('throttleChange', () =>
         {
-            this.size = Math.round(this.game.view.optimalArea.radius * 2) + 1
-            this.halfSize = this.size * 0.5
             // Yani : même pas de grille qu'à la création (sans « / cellSize », le sol avait 2,25 fois
             // plus de triangles après le premier redimensionnement)
-            this.subdivisions = this.size / this.cellSize
+            this.subdivisions = Math.ceil((this.game.view.optimalArea.radius * 2 + 1) / this.cellSize / 2) * 2
+            this.size = this.subdivisions * this.cellSize
+            this.halfSize = this.size * 0.5
             
             geometry.dispose()
             

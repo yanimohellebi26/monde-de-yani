@@ -129,8 +129,8 @@ export class Grass
         const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass)
 
         this.material = new MeshDefaultMaterial({
-            colorNode: this.game.terrain.colorNode(terrainData),
-            normalNode: vec3(0, 1, 0),
+            colorNode: this.game.terrain.colorNode(terrainData, bladePosition), // Yani : couleur du biome
+            normalNode: this.game.terrain.normalNode(bladePosition),            // Yani : éclairée comme le sol qui la porte
             hasWater: false,
             hasLightBounce: false,
             shadowNode: tipnessShadowMix
@@ -174,6 +174,9 @@ export class Grass
             // Wind
             wind.assign(this.game.wind.offsetNode(worldPosition.xz).mul(tipness).mul(height).mul(2))
             vertexPosition.addAssign(vec3(wind.x, 0, wind.y))
+
+            // Yani : l'herbe suit le relief
+            vertexPosition.y.addAssign(this.game.terrain.elevationNode(bladePosition))
 
             // Hide (far above)
             vertexPosition.y.addAssign(hidden.mul(100))

@@ -84,9 +84,63 @@ def dessiner_polygones(px, polys, sur=2):
     return _rendre(img, px)
 
 
-def lagunes():
-    """contours lissés des lagunes"""
-    return [reseau.lisser(g["pts"], True, 0.8) for g in L.get("lagunes", [])]
+def lagunes(bancs=False):
+    """contours lissés des lagunes ; bancs = seulement celles qui reçoivent des bancs de série"""
+    return [reseau.lisser(g["pts"], True, 0.8) for g in L.get("lagunes", []) if not bancs or g.get("banc", True)]
+
+
+def hex_rgb(h):
+    return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], float)
+
+
+def ondulation(X, Z, s=1.0):
+    """bruit doux et déterministe, entre −1 et 1 environ, identique à toutes les résolutions"""
+    return (np.sin(X * 0.071 * s + np.sin(Z * 0.047 * s) * 1.9)
+            + np.sin(Z * 0.063 * s - X * 0.039 * s + 1.3)
+            + 0.5 * np.sin((X - Z) * 0.117 * s + 0.6)) / 2.5
+
+
+def biomes(X, Z, numeros, m_par_px):
+    """Les biomes (layout.json, clé biomes) : pour chacun, un poids de 0 à 1 par pixel (somme = 1), puis les
+    couleurs mélangées de la terre nue et de l'herbe, et le décalage du seuil des taches d'herbe.
+    numeros = numéro d'îlot de chaque pixel (0 = île principale ou mer)."""
+    Bm = L.get("biomes")
+    if not Bm:
+        return None
+    liste = Bm["liste"]
+    ond = Bm.get("ondulation", 0.0)
+    Xo = X + ond * ondulation(X, Z)
+    Zo = Z + ond * ondulation(Z + 40.0, X - 25.0)
+    T = Bm.get("fondu", 10.0) / 4.0
+    autour = [b for b in liste if "rayon" not in b]
+    d = np.stack([np.hypot(Xo - b["graine"][0], Zo - b["graine"][1]) for b in autour])
+    w = np.exp(-(d - d.min(axis=0)) / T)
+    w /= w.sum(axis=0)
+    # un îlot prend en entier le biome qui le cite (et l'eau à moins de 5 m de lui)
+    ids_ilots = [i["id"] for i in L.get("archipel", {}).get("ilots", [])]
+    sur_ilot = np.zeros(X.shape, bool)
+    for k, b in enumerate(autour):
+        for nom in b.get("ilots", []):
+            if nom not in ids_ilots:
+                continue
+            masque = numeros == ids_ilots.index(nom) + 1
+            masque = ndimage.distance_transform_edt(~masque) * m_par_px < 5.0
+            w[:, masque] = 0
+            w[k, masque] = 1
+            sur_ilot |= masque
+    poids = {}
+    reste = np.ones(X.shape)
+    for b in liste:
+        if "rayon" in b:
+            e = np.hypot((Xo - b["graine"][0]) / b["rayon"][0], (Zo - b["graine"][1]) / b["rayon"][1])
+            poids[b["id"]] = (1 - smooth(e, 0.8, 1.3)) * ~sur_ilot
+            reste = reste - poids[b["id"]]
+    for k, b in enumerate(autour):
+        poids[b["id"]] = w[k] * reste
+    sol = sum(poids[b["id"]][..., None] * hex_rgb(b["sol"]) for b in liste)
+    herbe = sum(poids[b["id"]][..., None] * hex_rgb(b["herbe"]) for b in liste)
+    seuil = sum(poids[b["id"]] * b.get("seuil", 0.0) for b in liste)
+    return {"ids": [b["id"] for b in liste], "poids": poids, "sol": sol, "herbe": herbe, "seuil": seuil}
 
 
 def canaux():
@@ -159,6 +213,11 @@ def calculer(px=512):
     for k, il in enumerate(ILOTS):
         if "plage" in il:
             lp = np.where((numeros == k + 1) & pres_mer, il["plage"], lp)
+    # une lagune peut avoir sa propre largeur de berge (le bassin koï : 1 m)
+    for g in L.get("lagunes", []):
+        if "plage" in g:
+            dans = dessiner_polygones(px, [reseau.lisser(g["pts"], True, 0.8)]) > 0.3
+            lp = np.where(dans[ri, ci], g["plage"], lp)
 
     B = np.zeros_like(R)
     sur_plage = terre & (d > -lp)
@@ -187,6 +246,9 @@ def calculer(px=512):
     b2 = _bruit(px, H.get("graine", 11) + 1, H.get("taille", 7.0) * 0.45, X, Z)
     champ = b1 * 0.8 + b2 * 0.35
     seuil = H.get("seuil", -0.1)
+    BIOMES = biomes(X, Z, numeros, m_par_px)
+    if BIOMES:
+        seuil = seuil + BIOMES["seuil"]
     taches = smooth(champ, seuil, seuil + 0.35)
     for k, il in enumerate(ILOTS):
         if "herbe" in il:
@@ -196,7 +258,8 @@ def calculer(px=512):
     taches *= terre
 
     return {"X": X, "Z": Z, "terre": terre, "mer": mer, "d": d, "B": B, "herbe": taches, "m": m_par_px,
-            "plage": lp, "routes": tout, "ponts": ponts(terre, tout), "chenaux": chenaux, "ilots": numeros}
+            "plage": lp, "routes": tout, "ponts": ponts(terre, tout), "chenaux": chenaux, "ilots": numeros,
+            "biomes": BIOMES}
 
 
 def echantillon(champ, x, z):

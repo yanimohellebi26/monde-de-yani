@@ -6,6 +6,11 @@ Peint le terrain de l'île au format du moteur, à partir de blender/layout.json
 Écrit :
 - static/terrain/terrain.png : 0,375 m par pixel (704×704 pour 264 m), R = dalles, G = herbe, B = profondeur d'eau
   (le sol descend à −1.5·B ; l'eau apparaît dès que B dépasse ~0.2) ;
+- static/terrain/relief.png : même taille, R = hauteur du relief (255 = relief.hauteurMax de layout.json), G et B =
+  pente vers l'est et vers le sud (128 = à plat, 1 et 255 = ∓ relief.penteMax) : le sol du jeu monte de R et
+  s'éclaire selon G et B ;
+- static/terrain/biomes.png : 512×256, moitié gauche = couleur de l'herbe, moitié droite = couleur de la terre nue,
+  toutes deux fondues d'un biome à l'autre ;
 - static/terrain/terrain.glb : grille à mailles de 1,5 m (177×177) aux mêmes hauteurs, pour la physique ;
 - concepts/terrain-apercu.png : un aperçu en couleurs pour vérifier d'un coup d'œil.
 """
@@ -128,6 +133,30 @@ def blur(a, r):
     return np.asarray(img.filter(ImageFilter.GaussianBlur(r))).astype(float) / 255
 
 
+# ---------- spots (layout.json, clé spots) : emprise = disques [x, z, r] et rectangles [x0, z0, x1, z1]
+def emprise(formes, marge=0.0):
+    m = np.zeros(X.shape, bool)
+    for f in formes:
+        if len(f) == 3:
+            m |= np.hypot(X - f[0], Z - f[1]) < f[2] + marge
+        else:
+            m |= (X > f[0] - marge) & (X < f[2] + marge) & (Z > f[1] - marge) & (Z < f[3] + marge)
+    return m
+
+
+SPOTS = L.get("spots", {})
+spots_nus = np.zeros(X.shape, bool)
+spots_plats = np.zeros(X.shape, bool)
+for _sp in SPOTS.values():
+    if "emprise" not in _sp:
+        continue
+    _m = emprise(_sp["emprise"])
+    spots_plats |= emprise(_sp["emprise"], 1.0)
+    if _sp.get("sol") == "dalles":
+        slabs = np.maximum(slabs, _m.astype(float))
+    elif _sp.get("sol") == "nu":
+        spots_nus |= _m
+
 slabs = blur(slabs, 0.7)
 
 # ---------- herbe ----------
@@ -161,6 +190,7 @@ clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
 clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)
 G = G * (1 - clair.astype(float))
 G = G * (1 - clair_ilot)
+G = G * (1 - spots_nus)
 G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
@@ -179,6 +209,84 @@ img[..., 3] = 255
 os.makedirs(os.path.join(ROOT, "static", "terrain"), exist_ok=True)
 Image.fromarray(img, "RGBA").save(os.path.join(ROOT, "static", "terrain", "terrain.png"))
 
+# ---------- relief : collines douces, talus des berges et buttes, à plat partout où quelque chose est posé ----------
+REL = L.get("relief")
+M_PX = SIZE / PX
+relief = np.zeros(X.shape)
+if REL:
+    dd_ = C["d"]
+    a_plat = ~terre | (dd_ > -REL["rive"]) | (C["ilots"] > 0) | spots_plats | creux | deck
+    a_plat |= ile.masque_routes(PX, ROUTES, CIRCUIT, marge=2 * REL["marge"]) > 0.05
+    for b, cx, cz in doors:
+        m, lu, lv = rect_mask(cx, cz, b["w"], b["d"], b["angle"], pad=REL["marge"] + 0.5)
+        a_plat |= m | ((np.abs(lu) < min(b["w"] / 2, 5) + 1) & (lv < -b["d"] / 2) & (lv > -b["d"] / 2 - 6))
+    a_plat |= (np.abs(X - P_["x"]) < P_["demiX"] + REL["marge"]) & (np.abs(Z - P_["z"]) < P_["demiZ"] + REL["marge"])
+    a_plat |= np.hypot(X - po["x"], Z - po["z"]) < 6.5
+    for _f in (-2.4, 0, 2.4):
+        _n = math.radians(_a["cv"]["angle"])
+        a_plat |= np.hypot(X - (_a["cv"]["x"] + math.cos(_n) * _f), Z - (_a["cv"]["z"] - math.sin(_n) * _f)) < 5.5
+    for _p in _a["projets"]:
+        a_plat |= np.hypot(X - _p["x"], Z - _p["z"]) < 4.6
+    for _pn in L.get("panneaux", []):
+        a_plat |= np.hypot(X - _pn["x"], Z - _pn["z"]) < 2.5
+    _pe = L["peche"]
+    a_plat |= (X > min(_pe["x0"], _pe["x1"]) - 3) & (X < max(_pe["x0"], _pe["x1"]) + 5) & (np.abs(Z - _pe["z"]) < 4)
+    from scipy import ndimage
+    loin = ndimage.distance_transform_edt(~a_plat) * M_PX
+    # collines de fond : chaque poche libre (entre deux routes, derrière un bâtiment) se bombe en son milieu,
+    # plus ou moins selon un bruit doux. La pente reste faible : hauteur / portée × 1,5 au plus.
+    co = REL["collines"]
+    bruit = ile._bruit(PX, co["graine"], co["taille"], X, Z)
+    relief = co["hauteur"] * smooth(loin, 0, co["portee"]) * (0.35 + 0.65 * smooth(bruit, -1.2, 1.2))
+    # talus : un bourrelet qui longe les berges, à quelques mètres de l'eau
+    ta = REL["talus"]
+    relief += (ta["hauteur"] * smooth(-dd_, ta["debut"], ta["crete"]) * (1 - smooth(-dd_, ta["crete"], ta["fin"]))
+               * (0.55 + 0.45 * noise(X, Z, 0.8)) * smooth(loin, 0, REL["raccord"]))
+    # buttes dessinées : un plateau de rayon « plat » à la hauteur h, puis une pente douce jusqu'au rayon r
+    montee = smooth(loin, 0, REL["raccord"])
+    for bu in REL["buttes"]:
+        # r = rayon d'est en ouest, rz = rayon du nord au sud (r par défaut) : rr_ = distance ramenée au rayon r
+        rr_ = np.hypot(X - bu["x"], (Z - bu["z"]) * bu["r"] / bu.get("rz", bu["r"]))
+        forme = bu["h"] * (1 - smooth(rr_, bu["plat"], bu["r"])) * montee
+        # sous une butte à plateau, les collines de fond s'effacent : le sommet est à la hauteur dite
+        if bu["plat"]:
+            relief = relief * smooth(rr_, bu["plat"] + 1.0, bu["r"])
+        relief = np.maximum(relief, forme)
+        r_, c_ = int((bu["z"] / SIZE + 0.5) * PX), int((bu["x"] / SIZE + 0.5) * PX)
+        if montee[r_, c_] < 0.999:
+            print(f"! butte {bu['id']} : le sommet n'est pas libre (montée {montee[r_, c_]:.2f})")
+    relief = ndimage.gaussian_filter(relief, 1.1 / M_PX)
+    relief = np.where(a_plat & (loin <= 0), 0.0, relief)
+    relief = np.clip(relief, 0, REL["hauteurMax"])
+    gz_, gx_ = np.gradient(relief, M_PX)
+    pente = np.hypot(gx_, gz_)
+    print(f"relief : jusqu'à {relief.max():.2f} m, pente maximale {pente.max():.2f} ({math.degrees(math.atan(pente.max())):.0f}°), "
+          f"{(relief > 0.15).sum() * M_PX ** 2 / max(1, (terre & (C['ilots'] == 0)).sum() * M_PX ** 2) * 100:.0f} % de l'île principale au-dessus de 15 cm")
+    rimg = np.zeros((PX, PX, 3), np.uint8)
+    rimg[..., 0] = np.clip(np.round(relief / REL["hauteurMax"] * 255), 0, 255)
+    rimg[..., 1] = np.clip(np.round(128 + gx_ / REL["penteMax"] * 127), 0, 255)
+    rimg[..., 2] = np.clip(np.round(128 + gz_ / REL["penteMax"] * 127), 0, 255)
+    Image.fromarray(rimg, "RGB").save(os.path.join(ROOT, "static", "terrain", "relief.png"))
+    relief_q = rimg[..., 0].astype(float) / 255 * REL["hauteurMax"]      # ce que le jeu lira : la physique s'y cale
+    # contrôle : concepts/relief-apercu.png (gris = gardé à plat, du vert au rouge = hauteur, bleu = eau)
+    ap = np.zeros((PX, PX, 3))
+    ap[...] = (70, 110, 190)
+    ap[terre] = (150, 150, 150)
+    libre_ = terre & ~a_plat
+    t_ = np.clip(relief / 3.0, 0, 1)[..., None]
+    ap[libre_] = (np.array([90, 170, 90]) * (1 - t_) + np.array([230, 80, 50]) * t_)[libre_]
+    Image.fromarray(ap.astype(np.uint8)).save(os.path.join(ROOT, "concepts", "relief-apercu.png"))
+else:
+    relief_q = relief
+
+# ---------- biomes : couleurs de l'herbe et de la terre nue ----------
+BIO = C.get("biomes")
+if BIO:
+    def reduire(a, n=256):
+        return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").resize((n, n), Image.LANCZOS))
+    Image.fromarray(np.concatenate([reduire(BIO["herbe"]), reduire(BIO["sol"])], axis=1), "RGB").save(
+        os.path.join(ROOT, "static", "terrain", "biomes.png"))
+
 # ---------- aperçu ----------
 dirt = np.array([217, 178, 124])
 grass = np.array([110, 165, 70])
@@ -186,11 +294,16 @@ stone = np.array([226, 220, 206])
 shallow = np.array([95, 208, 196])
 deep = np.array([22, 63, 120])
 col = dirt[None, None, :] * np.ones((PX, PX, 1))
+if BIO:
+    col = BIO["sol"] * (1 - smooth(B, 0.0, 0.08))[..., None] + col * smooth(B, 0.0, 0.08)[..., None]
 w = smooth(B, 0.18, 0.3)[..., None]
 col = col * (1 - w) + (shallow * (1 - B[..., None]) + deep * B[..., None]) * w
 col = col * (1 - Rch[..., None]) + stone * Rch[..., None]
-col = col * (1 - G[..., None]) + grass * G[..., None]
-Image.fromarray(col.astype(np.uint8)).save(os.path.join(ROOT, "concepts", "terrain-apercu.png"))
+col = col * (1 - G[..., None]) + (BIO["herbe"] if BIO else grass) * G[..., None]
+if REL:
+    # ombrage du relief (lumière du nord-ouest) pour le voir sur l'aperçu
+    col = col * np.clip(1 + (gx_ + gz_) * 1.4, 0.55, 1.45)[..., None]
+Image.fromarray(np.clip(col, 0, 255).astype(np.uint8)).save(os.path.join(ROOT, "concepts", "terrain-apercu.png"))
 
 # ---------- grille physique à mailles de 1,5 m (sources/Game/Terrain.js : subdivision = taille / 1,5) ----------
 N = int(round(SIZE / 1.5)) + 1
@@ -209,7 +322,13 @@ for j, z in enumerate(gx):
             + Bimg[v0 + 1, u0] * (1 - fu) * fv
             + Bimg[v0 + 1, u0 + 1] * fu * fv
         )
-        heights[j, i] = -1.5 * b
+        e = (
+            relief_q[v0, u0] * (1 - fu) * (1 - fv)
+            + relief_q[v0, u0 + 1] * fu * (1 - fv)
+            + relief_q[v0 + 1, u0] * (1 - fu) * fv
+            + relief_q[v0 + 1, u0 + 1] * fu * fv
+        )
+        heights[j, i] = -1.5 * b + e
 pos = []
 for j, z in enumerate(gx):
     for i, x in enumerate(gx):
@@ -340,6 +459,102 @@ for rr, cc in cand:
     if len(rochers) >= 46:    # 34 avant l'archipel : il y a plus de rivage
         break
 
+# ---------- arbres modelés dans Blender (blender/biomes.py) : palmiers et cyprès du biome « crique » ----------
+# [x, z, hauteur du sol, rotation, taille]. Les palmiers préfèrent le sable près de l'eau, les cyprès l'intérieur.
+def hauteur_relief(x, z):
+    return float(ile.echantillon(relief_q, x, z))
+
+
+def sol_physique(x, z):
+    """hauteur du sol physique (grille de 1,5 m, bilinéaire) : relief et fond de l'eau compris"""
+    fi, fj = (x - gx[0]) / (gx[1] - gx[0]), (z - gx[0]) / (gx[1] - gx[0])
+    i, j = int(np.clip(fi, 0, N - 2)), int(np.clip(fj, 0, N - 2))
+    u, v = fi - i, fj - j
+    return float(heights[j, i] * (1 - u) * (1 - v) + heights[j, i + 1] * u * (1 - v) + heights[j + 1, i] * (1 - u) * v + heights[j + 1, i + 1] * u * v)
+
+
+vegetation = {"palmiers": [], "cypres": []}
+if BIO and "crique" in BIO["poids"]:
+    rv = np.random.default_rng(57)
+    poids_crique = BIO["poids"]["crique"]
+    routes_larges = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=5.0)
+    interdits = []                       # disques (x, z, r) où rien ne se plante
+    for _sp in SPOTS.values():
+        for f in _sp.get("emprise", []):
+            if len(f) == 3:
+                interdits.append((f[0], f[1], f[2] + 1.5))
+            else:
+                for fx in np.arange(f[0], f[2] + 0.1, 3.0):
+                    for fz in np.arange(f[1], f[3] + 0.1, 3.0):
+                        interdits.append((fx, fz, 3.6))
+    for bu in (REL or {}).get("buttes", []):
+        if bu["plat"]:
+            interdits.append((bu["x"], bu["z"], bu["plat"] + 2.5))
+    for dx_ in (-10, -5, 0, 5, 10):
+        interdits.append((t["x"] + dx_, t["z"], 13.5))
+    for dx_ in (-7, 7):
+        interdits.append((t["x"] + dx_, t["z"] - t["r"] - t["w"] / 2 - 2.6, 5.5))
+    _cf = L.get("carfoot")               # mini-stade de l'agent terrains, s'il est là
+    if _cf:
+        for fz in np.arange(_cf["z"] - _cf["demiZ"] - 4, _cf["z"] + _cf["demiZ"] + 4.1, 4.0):
+            interdits.append((_cf["x"], fz, _cf["demiX"] + 5))
+    for _p in _a["projets"]:
+        interdits.append((_p["x"], _p["z"], 5.0))
+    for x, z, t_, y in rochers:
+        interdits.append((x, z, t_ * 1.5 + 1.2))
+    for pt in C["ponts"]:
+        for f in (0, 0.5, 1):
+            interdits.append((pt["a"][0] + (pt["b"][0] - pt["a"][0]) * f, pt["a"][1] + (pt["b"][1] - pt["a"][1]) * f, pt["w"] + 2))
+
+    def plantable(x, z, ecart, deja):
+        if ile.echantillon(poids_crique, x, z) < 0.6 or ile.echantillon(routes_larges, x, z) > 0.05:
+            return False
+        if any((x - a) ** 2 + (z - b_) ** 2 < r ** 2 for a, b_, r in interdits):
+            return False
+        if any((x - b["cx"]) ** 2 + (z - b["cz"]) ** 2 < (max(b["w"], b["d"]) / 2 + 4.5) ** 2 for b in reseau.batiments()):
+            return False
+        return all((x - o[0]) ** 2 + (z - o[1]) ** 2 > ecart ** 2 for o in deja)
+
+    tous = []
+    for nom, combien, ecart, pres, taille in (("palmiers", 22, 6.5, True, (0.85, 1.2)), ("cypres", 14, 4.5, False, (0.8, 1.25))):
+        for _ in range(60000):
+            if len(vegetation[nom]) >= combien:
+                break
+            x, z = float(rv.uniform(-HALF + 8, HALF - 8)), float(rv.uniform(-HALF + 8, HALF - 8))
+            d_ = float(ile.echantillon(dd, x, z))
+            if (pres and not -10.5 < d_ < -2.4) or (not pres and d_ > -6.5):
+                continue
+            if not plantable(x, z, ecart, tous):
+                continue
+            o = [round(x, 2), round(z, 2), round(sol_physique(x, z), 3), round(float(rv.uniform(0, math.tau)), 2),
+                 round(float(rv.uniform(*taille)), 2)]
+            vegetation[nom].append(o)
+            tous.append(o)
+
+# ---------- route musicale : les dalles en travers de la route, devant un bâtiment ----------
+dalles = []
+RM = L.get("routeMusicale")
+if RM:
+    route = next(r for r in ROUTES if r["id"] == RM["route"])
+    bat = next(b for b in reseau.batiments() if b["id"] == RM["batiment"])
+    pts_r = route["pts"]
+    s_r = [0.0]
+    for (ax, az), (bx, bz) in zip(pts_r, pts_r[1:]):
+        s_r.append(s_r[-1] + math.hypot(bx - ax, bz - az))
+    i0 = min(range(len(pts_r)), key=lambda i: (pts_r[i][0] - bat["porte"][0]) ** 2 + (pts_r[i][1] - bat["porte"][1]) ** 2)
+
+    def sur_route(s_):
+        i = max(1, min(len(pts_r) - 1, int(np.searchsorted(s_r, s_))))
+        f = (s_ - s_r[i - 1]) / max(1e-6, s_r[i] - s_r[i - 1])
+        (ax, az), (bx, bz) = pts_r[i - 1], pts_r[i]
+        l = math.hypot(bx - ax, bz - az) or 1
+        return ax + (bx - ax) * f, az + (bz - az) * f, (bx - ax) / l, (bz - az) / l
+
+    n_d = RM["dalles"]
+    for k in range(n_d):
+        x, z, tx, tz = sur_route(s_r[i0] + (k - (n_d - 1) / 2) * RM["pas"])
+        dalles.append([round(x, 3), round(z, 3), round(tx, 4), round(tz, 4)])
+
 # pour chaque point du circuit : le bord gauche (-norm) et le bord droit (+norm), à 3 m de la piste,
 # sont-ils sur la terre ferme ? decor.py ne pose pas de piles de pneus dans l'eau.
 cote_sec = []
@@ -348,12 +563,34 @@ for (x, z), (nx, nz) in zip(CIRCUIT["pts"], CIRCUIT["norm"]):
     cote_sec.append([bool(ile.echantillon(C["d"], x + s_ * nx * off, z + s_ * nz * off) < -1.0) for s_ in (-1, 1)])
 circuit_genere = {k: CIRCUIT[k] for k in ("pts", "norm", "tang", "courb", "s", "w", "longueur", "depart")}
 circuit_genere["sec"] = cote_sec
+sols_spots = {}
+_pas = float(gx[1] - gx[0])
+for _id, _sp in SPOTS.items():
+    _bu = next((b for b in (REL or {}).get("buttes", []) if b["id"] == _sp.get("butte")), None)
+    _r = max(_bu["r"], _bu.get("rz", 0)) + 1 if _bu else 0
+    _xs, _zs = [_sp["x"] - _r, _sp["x"] + _r], [_sp["z"] - _r, _sp["z"] + _r]
+    for _f in _sp.get("emprise", []):
+        _xs += [_f[0] - _f[2], _f[0] + _f[2]] if len(_f) == 3 else [_f[0], _f[2]]
+        _zs += [_f[1] - _f[2], _f[1] + _f[2]] if len(_f) == 3 else [_f[1], _f[3]]
+    _i0, _i1 = int((min(_xs) - 3 - gx[0]) / _pas), int((max(_xs) + 3 - gx[0]) / _pas) + 1
+    _j0, _j1 = int((min(_zs) - 3 - gx[0]) / _pas), int((max(_zs) + 3 - gx[0]) / _pas) + 1
+    sols_spots[_id] = {"x0": round(float(gx[_i0]), 3), "z0": round(float(gx[_j0]), 3), "pas": _pas,
+                       "h": [[round(float(heights[j, i]), 2) for i in range(_i0, _i1 + 1)] for j in range(_j0, _j1 + 1)]}
+
 genere = {
     "_doc": "Écrit par scripts/terrain.py à partir de layout.json : ne pas modifier à la main.",
     "routes": troncons,
     "circuit": circuit_genere,
     "ponts": C["ponts"],
     "rochers": rochers,
+    # sprint 3, biomes : arbres modelés dans Blender, dalles de la route musicale ([x, z, tangente x, tangente z],
+    # largeur = celle de la route), hauteur des buttes à plateau
+    "vegetation": vegetation,
+    "dalles": {"largeur": next((r["w"] for r in ROUTES if RM and r["id"] == RM["route"]), 6), "pts": dalles},
+    "buttes": {bu["id"]: round(hauteur_relief(bu["x"], bu["z"]), 3) for bu in (REL or {}).get("buttes", [])},
+    # le sol physique autour de chaque spot (morceau de la grille de 1,5 m) : blender/biomes.py y pose ses objets
+    "sols": sols_spots,
 }
 json.dump(genere, open(os.path.join(ROOT, "blender", "genere.json"), "w"), separators=(",", ":"))
-print("genere.json :", len(troncons), "tronçons,", len(C["ponts"]), "ponts,", len(rochers), "rochers")
+print("genere.json :", len(troncons), "tronçons,", len(C["ponts"]), "ponts,", len(rochers), "rochers,",
+      len(vegetation["palmiers"]), "palmiers,", len(vegetation["cypres"]), "cyprès,", len(dalles), "dalles ; buttes", genere["buttes"])

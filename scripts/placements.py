@@ -33,12 +33,36 @@ def sample(x, z, ch):
     return T[r, c, ch]
 
 
+# relief (scripts/terrain.py) : tout ce qui est posé au sol monte avec lui
+REL = L.get("relief")
+_rp = os.path.join(ROOT, "static", "terrain", "relief.png")
+RELIEF = np.asarray(Image.open(_rp)).astype(float)[..., 0] / 255 * REL["hauteurMax"] if REL and os.path.exists(_rp) else None
+
+
+def haut(x, z):
+    """hauteur du sol au-dessus du niveau des routes"""
+    return 0.0 if RELIEF is None else float(ile.echantillon(RELIEF, x, z))
+
+
+def a_plat(x, z, rad):
+    return max(haut(x + dx * rad, z + dz * rad) for dx, dz in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1))) < 0.04
+
+
 def face(x, z, tx, tz):
     """rotation Y pour que l'avant local (+z) regarde la cible"""
     return math.atan2(tx - x, tz - z)
 
 
 C = ile.calculer(PX)
+BIOMES = (C.get("biomes") or {}).get("poids", {})
+
+
+def biome(nom, seuil=0.5):
+    """filtre : le point est-il dans ce biome ?"""
+    champ = BIOMES.get(nom)
+    return (lambda x, z: False) if champ is None else (lambda x, z: ile.echantillon(champ, x, z) > seuil)
+
+
 BATIMENTS = reseau.batiments()
 BUILDINGS = [(b, b["cx"], b["cz"]) for b in BATIMENTS]
 ROUTES = C["routes"]
@@ -64,7 +88,9 @@ def near_building(x, z, margin):
 taken = []  # (x, z, rayon) déjà occupés
 
 
-def free(x, z, rad):
+def free(x, z, rad, spots=True):
+    if spots and dans_spot(x, z, min(rad, 2.0)):
+        return False
     return all((x - px) ** 2 + (z - pz) ** 2 > (rad + pr) ** 2 for px, pz, pr in taken)
 
 
@@ -142,12 +168,40 @@ if ILOT_NO:
     taken.append((_f["x"], _f["z"], 7.0))
     taken.append((_b["x"], _b["z"], max(_b["w"], _b["d"]) / 2 + 2.2))
     taken.append(((_b["x"] + _e["x"]) / 2, (_b["z"] + _e["z"]) / 2, 3.0))
+# spots du sprint 3 (blender/biomes.py) : rien dans leur emprise, ni au sommet des buttes à plateau, ni sur un
+# palmier ou un cyprès (posés par Blender, positions dans genere.json)
+SPOTS = L.get("spots", {})
+
+
+def dans_spot(x, z, marge=0.0):
+    for _sp in SPOTS.values():
+        # couloir : rectangles sans arbre mais pas aplanis (la montée en voiture sur la crête du belvédère)
+        for _f in _sp.get("emprise", []) + _sp.get("couloir", []):
+            if len(_f) == 3:
+                if (x - _f[0]) ** 2 + (z - _f[1]) ** 2 < (_f[2] + marge) ** 2:
+                    return True
+            elif _f[0] - marge < x < _f[2] + marge and _f[1] - marge < z < _f[3] + marge:
+                return True
+    return any(_bu["plat"] and (x - _bu["x"]) ** 2 + (z - _bu["z"]) ** 2 < (_bu["plat"] + 1.2 + marge) ** 2
+               for _bu in (REL or {}).get("buttes", []))
+
+
+# voie des stands de l'agent terrains (clé circuit.stands, si elle est là) : pas d'arbre du côté intérieur de la
+# ligne droite de départ
+STANDS = L["circuit"].get("stands")
+
 i0 = CIRCUIT["depart"]
 (x0, z0), (tx0, tz0), (nx0, nz0) = CIRCUIT["pts"][i0], CIRCUIT["tang"][i0], CIRCUIT["norm"][i0]
+if STANDS:
+    for _k in range(-34, 40, 4):
+        for _e in (6, 11, 16):
+            taken.append((x0 + tx0 * _k - nx0 * _e, z0 + tz0 * _k - nz0 * _e, 4.5))
+            taken.append((x0 + tx0 * _k + nx0 * _e, z0 + tz0 * _k + nz0 * _e, 4.5))
 for k in range(-2, 2):
     taken.append((x0 + tx0 * (-10 + k * 4) + nx0 * 9, z0 + tz0 * (-10 + k * 4) + nz0 * 9, 5))
 
-out = {k: [] for k in ["oak", "birch", "cherry", "platane", "bushes", "flowers", "poleLights", "lanterns", "benches",
+out = {k: [] for k in ["oak", "birch", "cherry", "platane", "pine", "oakAutumn", "bushes", "bushesAutumn", "bushesSakura",
+                       "lavender", "flowers", "poleLights", "lanterns", "benches",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
 
 
@@ -172,7 +226,9 @@ def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tri
 
 # ---------- éclairage d'abord (il doit suivre les routes) ----------
 def poser_lampadaire(x, z, herbe=0.0):
-    if near_building(x, z, 1.5) or not free(x, z, 3.5) or not loin_eau(x, z, 1.5) or not hors_route(x, z, False):
+    if dans_spot(x, z, 0.3):
+        return False
+    if near_building(x, z, 1.5) or not free(x, z, 3.5, spots=False) or not loin_eau(x, z, 1.5) or not hors_route(x, z, False):
         return False
     if herbe and not grassy(x, z, herbe):
         return False
@@ -202,6 +258,12 @@ for b in BATIMENTS:
         out["lanterns"].append([round(x, 2), 0.48, round(z, 2), round(rnd.uniform(0, 6.28), 2), 1])
         taken.append((x, z, 1))
 
+# palmiers et cyprès de Blender : après les lampadaires, qui gardent leur place le long des routes
+for _liste in GEN.get("vegetation", {}).values():
+    for _o in _liste:
+        if all((_o[0] - l_[0]) ** 2 + (_o[1] - l_[2]) ** 2 > 2.0 ** 2 for l_ in out["poleLights"]):
+            taken.append((_o[0], _o[1], 1.6))
+
 # ---------- bancs : autour de la fontaine et au bord des lagunes, tournés vers l'eau ----------
 # à l'échelle du personnage : assise au quart de sa taille, dossier à mi-hauteur (ils lui arrivaient au menton)
 BANC = 0.68
@@ -219,7 +281,7 @@ for x, z, vers_x, vers_z in ((_x0, _zn + 6.6, 1, 0), (_x0, _zn + 11.8, 1, 0), (_
 _rp = random.Random(69)  # tirage à part : les platanes ne décalent pas le reste du décor
 for x, z in ((_x0, _zn + 4.0), (_x0, _zn + 9.2), (P_["x"] - 14.4, _z1), (P_["x"] - 9.0, _z1), (_x1 + 0.35, _zn + 12.9)):
     out["platane"].append([round(x, 2), 0, round(z, 2), round(_rp.uniform(0, math.tau), 3), round(_rp.uniform(1.12, 1.26), 3)])
-for lag in ile.lagunes():
+for lag in ile.lagunes(bancs=True):
     cx = sum(p[0] for p in lag) / len(lag)
     cz = sum(p[1] for p in lag) / len(lag)
     poses = 0
@@ -258,7 +320,7 @@ def place_libre(x0, z0, rad, herbe=0.0):
     for k in range(600):
         a, d = k * 2.4, 0.35 * k ** 0.5 * 3
         x, z = x0 + math.cos(a) * d, z0 + math.sin(a) * d
-        if (not herbe or grassy(x, z, herbe)) and loin_eau(x, z, 2) and hors_route(x, z) and free(x, z, rad) and not near_building(x, z, rad):
+        if (not herbe or grassy(x, z, herbe)) and loin_eau(x, z, 2) and hors_route(x, z) and free(x, z, rad) and not near_building(x, z, rad) and a_plat(x, z, rad):
             return x, z
     return x0, z0
 
@@ -278,24 +340,48 @@ def pyramid(cx, cz, ang, base):
 for (wx, wz, ang, cols, rows) in ((92, -76, 70, 6, 4), (40, -76, -10, 5, 3), (-30, 24, 80, 4, 3)):
     x, z = place_libre(wx, wz, cols * 0.7 + 1)
     wall(x, z, math.radians(ang), cols, rows)
-for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (44, 26, 10, 3), (-58, 12, 30, 3)):
+for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (28, 25, 10, 3), (-58, 12, 30, 3)):
     x, z = place_libre(wx, wz, base * 0.7 + 1)
     pyramid(x, z, math.radians(ang), base)
 
-# ---------- végétation ----------
+# ---------- végétation, une essence par biome ----------
+# centre : platanes (plus haut) ; nord-est : sapins ; sud-est : cerisiers ; nord-ouest : bouleaux dorés et chênes
+# roux ; sud-ouest : palmiers et cyprès (modelés dans Blender, scripts/terrain.py) et quelques chênes verts
 anime = next(b for b in BATIMENTS if b["id"] == "anime")
-scatter("cherry", 6, 3.2, need=0.6, margin=3, where=lambda x, z: (x - anime["cx"]) ** 2 + (z - anime["cz"]) ** 2 < 22 ** 2)
-scatter("cherry", 5, 3.2, need=0.6, margin=3, where=lambda x, z: (x - P_["x"]) ** 2 + (z - P_["z"]) ** 2 < 22 ** 2)
-scatter("cherry", 10, 3.2, need=0.7, margin=4)
-# bouleaux près des rivages, chênes partout ailleurs
-scatter("birch", 32, 3.0, need=0.55, margin=3, tries=30000, where=lambda x, z: ile.echantillon(C["d"], x, z) > -14)
-scatter("oak", 60, 3.6, need=0.55, margin=4, tries=40000)
-scatter("bushes", 210, 1.4, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000)
+_cp = np.array(CIRCUIT["pts"])[:, :2]
+
+
+def loin_piste(x, z, recul=9.0):
+    """sur l'îlot du circuit, les arbres restent loin de la piste : on doit voir la voiture en course"""
+    return float(np.min(np.hypot(_cp[:, 0] - x, _cp[:, 1] - z))) > recul
+
+
+def et(*filtres):
+    return lambda x, z: all(f(x, z) for f in filtres)
+
+
+# rayons : deux arbres de la même forêt se serrent plus que ceux du reste de l'île
+scatter("cherry", 8, 2.6, need=0.5, margin=3, where=lambda x, z: (x - anime["cx"]) ** 2 + (z - anime["cz"]) ** 2 < 26 ** 2)
+scatter("cherry", 17, 2.6, need=0.6, margin=3.5, tries=30000, where=biome("sakura"))
+scatter("oak", 4, 3.2, need=0.55, margin=4, tries=20000, where=biome("sakura", 0.7))
+scatter("cherry", 2, 3.2, need=0.6, margin=3, where=et(biome("centre", 0.3), lambda x, z: (x - P_["x"]) ** 2 + (z - P_["z"]) ** 2 < 30 ** 2))
+scatter("platane", 5, 3.0, need=0.5, margin=3.5, scale=(1.0, 1.2), tries=20000, where=biome("centre", 0.35))
+# les sapins poussent aussi sur la terre brune
+scatter("pine", 46, 2.0, need=-1, margin=3.5, tries=60000, scale=(0.8, 1.3), eau=2.5, where=et(biome("pinede"), loin_piste))
+scatter("birch", 4, 2.6, need=0.3, margin=3, tries=20000, eau=2.5, where=et(biome("pinede"), loin_piste))
+scatter("birch", 24, 2.5, need=0.5, margin=3, tries=40000, where=biome("automne"))
+scatter("oakAutumn", 22, 2.7, need=0.5, margin=4, tries=40000, where=biome("automne"))
+scatter("oak", 3, 3.2, need=0.55, margin=4, tries=20000, where=biome("automne", 0.7))
+scatter("oak", 10, 3.2, need=0.55, margin=4, tries=30000, where=biome("crique", 0.6))
+scatter("bushesAutumn", 50, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000, where=biome("automne"))
+scatter("bushesSakura", 30, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.7, 0.9), eau=2.0, tries=30000, where=biome("sakura"))
+scatter("lavender", 40, 1.1, need=0.3, margin=2.0, y=0.42, scale=(0.5, 0.66), eau=2.0, tries=30000, where=biome("crique"))
+scatter("bushes", 115, 1.3, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000,
+        where=lambda x, z: rnd.random() < (0.25 if biome("automne", 0.6)(x, z) or biome("sakura", 0.6)(x, z) else 1.0))
 scatter("flowers", 190, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
-# l'intérieur de la boucle du circuit était un grand pré nu : un bois clair au sud de la lagune, des bosquets
-# au nord et autour du bivouac (les arbres restent loin de la piste : on doit voir la voiture en course)
-_cp = np.array(CIRCUIT["pts"])[:, :2]
+# l'intérieur de la boucle du circuit : un bois clair de sapins (plus haut, avec le biome), des buissons et des
+# fleurs (les arbres restent loin de la piste : on doit voir la voiture en course)
 
 
 def dans_boucle(x, z, recul=7.5):
@@ -308,9 +394,6 @@ def dans_boucle(x, z, recul=7.5):
     return dedans and float(np.min(np.hypot(_cp[:, 0] - x, _cp[:, 1] - z))) > recul
 
 
-scatter("birch", 9, 2.8, need=0.3, margin=3, tries=30000, eau=2.5, where=lambda x, z: dans_boucle(x, z, 8.5))
-scatter("cherry", 4, 3.0, need=0.3, margin=3, tries=20000, eau=3.0, where=lambda x, z: dans_boucle(x, z, 8.5) and z > -34)
-scatter("oak", 5, 3.4, need=0.3, margin=3, tries=20000, where=lambda x, z: dans_boucle(x, z, 9.5))
 scatter("bushes", 26, 1.4, need=0.3, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=20000, where=lambda x, z: dans_boucle(x, z, 6.0))
 scatter("flowers", 30, 0.8, need=0.4, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False, tries=20000, where=lambda x, z: dans_boucle(x, z, 5.5))
 
@@ -372,7 +455,7 @@ for i in range(16):
     out["tornado"].append([round(r * math.sin(a), 2), 3.27, round(-r * math.cos(a), 2), 0, 1])
 
 # rien de solide sur un point d'apparition : la voiture tomberait dessus
-SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "platane": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
+SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "platane": 3.0, "pine": 2.8, "oakAutumn": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
            "fences": 3.5, "bricks": 4.0, "crates": 4.0}
 for k, r in SOLIDES.items():
     avant = len(out[k])
@@ -389,11 +472,19 @@ def dist_segment(x, z, ax, az, bx, bz):
 
 
 ALLEES = [r["pts"] for r in ROUTES if r["type"] == "allee"]
-for k, r in {"oak": 5.0, "birch": 4.5, "cherry": 5.0, "bushes": 3.0}.items():
+for k, r in {"oak": 5.0, "birch": 4.5, "cherry": 5.0, "pine": 4.5, "oakAutumn": 5.0, "bushes": 3.0, "bushesAutumn": 3.0,
+             "bushesSakura": 3.0, "lavender": 2.5}.items():
     avant = len(out[k])
     out[k] = [o for o in out[k] if all(dist_segment(o[0], o[2], *pts[0], *pts[-1]) > r for pts in ALLEES)]
     if len(out[k]) != avant:
         print(f"retiré le long des allées : {avant - len(out[k])} {k}")
+
+# tout ce qui est posé au sol monte avec le relief (les briques et les caisses sont sur du plat)
+for k, v in out.items():
+    if k in ("respawns", "tornado"):
+        continue
+    for o in v:
+        o[1] = round(o[1] + haut(o[0], o[2]), 3)
 
 os.makedirs(os.path.join(ROOT, "sources", "yani"), exist_ok=True)
 json.dump(out, open(os.path.join(ROOT, "sources", "yani", "placements.json"), "w"), separators=(",", ":"))
