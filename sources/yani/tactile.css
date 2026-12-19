@@ -125,6 +125,9 @@ html.is-mode-touch .touch-buttons .overlay { display: none !important; }
 .yani-tactile .course { right: 94px; bottom: 2px; width: 62px; height: 62px; }
 .yani-tactile .patins { right: 11px; bottom: 94px; width: 58px; height: 58px; }
 .yani-tactile .frein { right: 86px; bottom: 80px; width: 58px; height: 58px; }
+/* en voiture : Drift prend la place des patins, Klaxon à gauche du turbo */
+.yani-tactile .derive { right: 11px; bottom: 94px; width: 58px; height: 58px; }
+.yani-tactile .klaxon { right: 168px; bottom: 6px; width: 54px; height: 54px; font-size: 12px; }
 
 /* boutons de contexte du moteur : Interagir, Descendre / Monter, Débloquer */
 .yani-tactile .contexte {

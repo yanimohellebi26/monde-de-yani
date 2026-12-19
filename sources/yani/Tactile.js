@@ -189,6 +189,9 @@ export class Tactile
             course: definir('course', 'Tactile.course', { fr: 'Courir', en: 'Run' }),
             frein: definir('frein', 'Tactile.frein', { fr: 'Freiner', en: 'Brake' }),
             patins: definir('patins', 'Tactile.patins', { fr: 'Patins', en: 'Skates' }, false),
+            // en voiture (sources/yani/Conduite.js)
+            derive: definir('derive', 'Tactile.derive', { fr: 'Drift', en: 'Drift' }),
+            klaxon: definir('klaxon', 'Tactile.klaxon', { fr: 'Klaxon', en: 'Horn' }),
         }
     }
 
@@ -438,7 +441,7 @@ export class Tactile
     /** les actions du clavier existent une fois Player et Pieton créés : on y ajoute nos boutons */
     brancher()
     {
-        const liens = [ [ 'suspensions', 'Tactile.saut' ], [ 'boost', 'Tactile.course' ], [ 'brake', 'Tactile.frein' ], [ 'patins', 'Tactile.patins' ] ]
+        const liens = [ [ 'suspensions', 'Tactile.saut' ], [ 'boost', 'Tactile.course' ], [ 'brake', 'Tactile.frein' ], [ 'patins', 'Tactile.patins' ], [ 'drift', 'Tactile.derive' ], [ 'honk', 'Tactile.klaxon' ] ]
         let tout = true
         for(const [ nom, cle ] of liens)
         {
@@ -481,6 +484,9 @@ export class Tactile
         this.montrer(b.course, !pieton.nage)
         this.montrer(b.frein, !aPied || pieton.patins)
         this.montrer(b.patins, aPied && !pieton.nage)
+        this.montrer(b.derive, !aPied)
+        this.montrer(b.klaxon, !aPied)
+        b.derive.element.classList.toggle('allume', !!game.conduite?.derive.actif)
         this.texte(b.course, !aPied ? { fr: 'Turbo', en: 'Boost' } : pieton.patins ? { fr: 'Pousser', en: 'Push' } : { fr: 'Courir', en: 'Run' })
         b.patins.element.classList.toggle('allume', !!pieton.patins)
         b.course.element.classList.toggle('allume', this.verrou)

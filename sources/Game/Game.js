@@ -20,6 +20,9 @@ import { Fluidite } from '../yani/Fluidite.js'
 import { Halos } from '../yani/Halos.js'
 import { Archipel } from '../yani/Archipel.js'
 import { Garage } from '../yani/Garage.js'
+import { Degommables } from '../yani/Degommables.js'
+import { Autopilote } from '../yani/Autopilote.js'
+import { Conduite } from '../yani/Conduite.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -249,6 +252,9 @@ export class Game
         this.world.step(1)
         this.archipel = new Archipel()
         this.garage = new Garage()
+        this.degommables = new Degommables()
+        this.autopilote = new Autopilote()
+        this.conduite = new Conduite()
         this.overlay = new Overlay()
 
         // Pre-render if quality high
