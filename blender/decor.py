@@ -21,6 +21,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
+from formes import arc, balle, lisser, tour, tuyau  # noqa: E402
 from lib import (LUMINEUX, ROOT, VERS_CAMERA, box, collider, colorize, cyl, ecrire_lumieres, empty, export, gable,  # noqa: E402
                  glow, image_plane, langues, lumiere, merge, new_object, place, polar, put, reset, sphere, texte,
                  texte2, torus, tris, tube)
@@ -358,9 +359,9 @@ def sport():
         Z.solide((sx, sy, -fond), (x, y, fond / 2))
     Z.dur.append(box("fond", (pw, pd, 0.1), (0, 0, fond - 0.05), "ciel"))
     Z.solide((pw, pd, 0.1), (0, 0, fond - 0.05))
-    # plage dallée tout autour : le terrain se creuse avant le bord du bassin (grille de 1,5 m), on marche
-    # donc sur ces dalles, au niveau de la margelle, et la tranchée disparaît
-    lp_ = 2.4
+    # plage dallée tout autour : le terrain est creusé 1,8 m plus large que le bassin (scripts/terrain.py),
+    # sa pente remonte sous ces dalles ; on marche dessus, au niveau de la margelle
+    lp_ = 2.9
     for x, y, sx, sy in ((0, hd + 0.5 + lp_ / 2, pw + 1.0 + 2 * lp_, lp_), (0, -hd - 0.5 - lp_ / 2, pw + 1.0 + 2 * lp_, lp_),
                          (hw + 0.5 + lp_ / 2, 0, lp_, pd + 1.0), (-hw - 0.5 - lp_ / 2, 0, lp_, pd + 1.0)):
         Z.dur.append(box("plage", (sx, sy, 0.5), (x, y, -0.225), "pierre", bevel=0.02))
@@ -382,30 +383,54 @@ def sport():
         Z.solide((0.5, 1.4, hz), (hw - 0.25 - (3 - k) * 0.5, hd - 0.7, fond + hz / 2))
     for s in (-1, 1):
         Z.dur.append(torus("rampe", 0.55, 0.035, (hw - 0.5, hd - 0.7 + s * 0.75, 0.15), "chrome", rot=(0, math.pi / 2, math.pi / 2), major=16, minor=5))
-    # lignes d'eau
+    # lignes d'eau : un câble tendu d'un mur à l'autre, accroché à deux pitons, sur lequel les flotteurs
+    # sont enfilés (ils flottaient seuls, sans rien pour les tenir)
     for k in range(1, 4):
         y = -hd + k * pd / 4
+        Z.deco.append(cyl("cable", 0.018, pw, (0, y, -0.29), "chrome", axis="X", verts=6))
+        for sx in (-1, 1):
+            Z.deco.append(cyl("piton", 0.05, 0.05, (sx * (hw - 0.025), y, -0.29), "metal", axis="X", verts=8))
         for i in range(28):
-            x = -hw + 0.25 + i * (pw - 0.5) / 27
-            Z.deco.append(cyl("bouee", 0.07, 0.18, (x, y, -0.29), "rouge" if (i // 3) % 2 == 0 else "blanc", axis="X", verts=6))
+            x = -hw + 0.3 + i * (pw - 0.6) / 27
+            Z.deco.append(cyl("flotteur", 0.07, 0.3, (x, y, -0.29), "rouge" if (i // 3) % 2 == 0 else "blanc", axis="X", verts=8, bevel=0.02, seg=1))
     # plots de départ à l'ouest
     for k in range(4):
         y = -hd + (k + 0.5) * pd / 4
-        Z.dur.append(box("plot", (0.55, 0.55, 0.55), (-hw - 0.3, y, 0.3), "blanc", bevel=0.03, rot=(0, -0.12, 0)))
-        Z.dur.append(box("numero", (0.02, 0.3, 0.3), (-hw - 0.02, y, 0.3), "bleu"))
-        Z.dur.append(texte("n", str(k + 1), 0.24, (-hw - 0.005, y, 0.2), rot=(math.pi / 2, 0, math.pi / 2), col="blanc", depth=0.01))
+        # un vrai plot : socle, colonne, plateau incliné vers l'eau avec son tapis antidérapant, marche à
+        # l'arrière, poignée de départ de dos côté bassin, numéro sur la face qui regarde les nageurs
+        xp_ = -hw - 0.3
+        Z.dur += [box("plotSocle", (0.5, 0.5, 0.06), (xp_, y, 0.15), "pierreFonce", bevel=0.015),
+                  box("plotColonne", (0.26, 0.3, 0.3), (xp_ + 0.02, y, 0.32), "chrome", bevel=0.03),
+                  box("plotPlateau", (0.58, 0.56, 0.08), (xp_, y, 0.5), "blanc", bevel=0.025, rot=(0, 0.14, 0)),
+                  box("plotTapis", (0.48, 0.46, 0.02), (xp_, y, 0.545), "bleu", rot=(0, 0.14, 0)),
+                  box("plotMarche", (0.16, 0.4, 0.05), (xp_ - 0.3, y, 0.3), "blanc", bevel=0.015),
+                  box("plotBras", (0.2, 0.06, 0.05), (xp_ - 0.2, y, 0.3), "chrome"),
+                  box("numero", (0.03, 0.3, 0.26), (-hw - 0.085, y, 0.31), "bleu", bevel=0.01),
+                  tuyau("plotPoignee", [(-hw - 0.07, y - 0.2, 0.42), (-hw + 0.04, y - 0.2, 0.4), (-hw + 0.04, y + 0.2, 0.4), (-hw - 0.07, y + 0.2, 0.42)], 0.016, "chrome", seg=5)]
+        Z.dur.append(texte("n", str(k + 1), 0.2, (-hw - 0.066, y, 0.31), rot=(math.pi / 2, 0, math.pi / 2), col="blanc", depth=0.012))
         Z.solide((0.55, 0.55, 0.6), (-hw - 0.3, y, 0.3))
-    # chaise de maître-nageur sur la plage nord
+    # chaise de maître-nageur sur la plage nord : montants épais et entretoises, échelle côté plage, dossier
+    # blanc où la croix rouge se lit, des deux côtés
     cx, cy = 2.5, hd + 1.3
     for sx in (-0.35, 0.35):
         for sy in (-0.3, 0.3):
-            Z.dur.append(cyl("pied", 0.045, 1.6, (cx + sx, cy + sy, 0.8), "blanc", verts=6))
-    Z.dur += [box("siege", (0.8, 0.7, 0.08), (cx, cy, 1.6), "bois"),
-              box("dossier", (0.8, 0.08, 0.6), (cx, cy + 0.33, 1.9), "bois"),
-              box("croix1", (0.3, 0.02, 0.09), (cx, cy + 0.38, 1.95), "rouge"),
-              box("croix2", (0.09, 0.02, 0.3), (cx, cy + 0.38, 1.95), "rouge"),
-              cyl("parasol", 0.04, 1.2, (cx, cy + 0.2, 2.4), "blanc", verts=6),
-              cyl("toile", 0.9, 0.3, (cx, cy + 0.2, 3.1), "rouge", r2=0.05, verts=10)]
+            Z.dur.append(box("pied", (0.09, 0.09, 1.6), (cx + sx, cy + sy, 0.8), "blanc", bevel=0.015))
+        Z.dur.append(box("entretoise", (0.06, 0.6, 0.06), (cx + sx, cy, 0.55), "blanc"))
+        Z.dur.append(box("entretoise", (0.06, 0.6, 0.06), (cx + sx, cy, 1.15), "blanc"))
+    for zz in (0.3, 0.62, 0.94, 1.26):
+        Z.dur.append(box("barreau", (0.7, 0.06, 0.05), (cx, cy + 0.3, zz), "bois"))
+    Z.dur += [box("siege", (0.86, 0.74, 0.08), (cx, cy, 1.6), "bois", bevel=0.02),
+              box("dossier", (0.86, 0.08, 0.66), (cx, cy + 0.33, 1.95), "blanc", bevel=0.02),
+              box("accoudoir", (0.07, 0.6, 0.06), (cx - 0.4, cy + 0.02, 1.86), "bois"),
+              box("accoudoir", (0.07, 0.6, 0.06), (cx + 0.4, cy + 0.02, 1.86), "bois"),
+              # le mât du parasol est fixé derrière le dossier (il flottait au-dessus du siège)
+              cyl("parasol", 0.035, 2.0, (cx - 0.3, cy + 0.42, 2.25), "chrome", verts=6),
+              cyl("toile", 0.95, 0.32, (cx - 0.3, cy + 0.42, 3.2), "rouge", r2=0.06, verts=12),
+              cyl("toileBord", 0.95, 0.07, (cx - 0.3, cy + 0.42, 3.02), "blanc", verts=12, caps=False),
+              sphere("pommeau", 0.06, (cx - 0.3, cy + 0.42, 3.38), "blanc", subdiv=1)]
+    for sy_ in (-1, 1):
+        Z.dur += [box("croix1", (0.36, 0.02, 0.11), (cx, cy + 0.33 + sy_ * 0.045, 1.98), "rouge"),
+                  box("croix2", (0.11, 0.02, 0.36), (cx, cy + 0.33 + sy_ * 0.045, 1.98), "rouge")]
     Z.solide((0.9, 0.8, 1.7), (cx, cy, 0.85))
     # panneau de la piscine (point natation)
     # tourné vers la caméra par défaut, écrit des deux côtés ; son repère est devant, jamais caché derrière
@@ -820,12 +845,13 @@ def rochers():
 # ------------------------------------------------------------------ bowling en plein air
 
 def quille():
-    """une quille à l'échelle de la voiture : 1 m de haut"""
-    p = [cyl("pied", 0.11, 0.12, (0, 0, 0.06), "blanc", r2=0.15, verts=10),
-         cyl("ventre", 0.15, 0.3, (0, 0, 0.27), "blanc", r2=0.17, verts=10),
-         cyl("epaule", 0.17, 0.25, (0, 0, 0.545), "blanc", r2=0.075, verts=10),
-         cyl("col", 0.075, 0.14, (0, 0, 0.74), "rouge", r2=0.08, verts=10),
-         sphere("tete", 0.1, (0, 0, 0.86), "blanc", subdiv=1)]
+    """une quille à l'échelle de la voiture : 1 m de haut. Une seule surface de révolution à seize côtés,
+    lissée : plus de facettes ni d'ombres en dents de scie. Deux filets rouges au col."""
+    p = [tour("quille", [(0.1, 0.0), (0.128, 0.035), (0.16, 0.17), (0.172, 0.3), (0.158, 0.44), (0.112, 0.57), (0.078, 0.67),
+                         (0.07, 0.74), (0.082, 0.815), (0.094, 0.875), (0.08, 0.935), (0.045, 0.962), (0.0, 0.97)],
+              (0, 0, 0), "blanc", seg=16, lisse=50)]
+    for z0 in (0.655, 0.715):
+        p.append(tour("filet", [(0.083, z0), (0.0795, z0 + 0.018), (0.076, z0 + 0.036)], (0, 0, 0), "rouge", seg=16, bouts=(False, False), lisse=50))
     return p
 
 
@@ -842,9 +868,15 @@ def bowling():
         Z.plat.append(rectangle_plat(Z, "goutte", x + s_ * (w / 2 + 0.22), (z0 + z1) / 2, 0, 1, z1 - z0, 0.44, 0.03, "ardoise"))
     Z.plat.append(rectangle_plat(Z, "faute", x, z0 + 2.5, 0, 1, 0.12, w, 0.04, "rouge"))
     for k in range(5):
-        dx = (k - 2) * 0.55
-        Z.plat.append(rectangle_plat(Z, "fleche", x + dx, z0 + 6.5 + abs(k - 2) * 0.5, 0, 1, 0.5, 0.12, 0.04, "violet"))
-    Z.plat.append(rectangle_plat(Z, "aire", x, zq + 2.0, 0, 1, 4.6, w, 0.038, "creme"))
+        # flèches de visée : de vrais triangles qui pointent vers les quilles
+        fx, fz = x + (k - 2) * 0.55, z0 + 6.5 - abs(k - 2) * 0.5
+        Z.plat.append(_maillage("fleche", [Z.loc(fx - 0.11, fz, 0.04), Z.loc(fx + 0.11, fz, 0.04), Z.loc(fx, fz + 0.5, 0.04)], [(0, 1, 2)], "violet"))
+    # aire des quilles : les lattes continuent jusqu'au fond (le grand rectangle crème les coupait net) ;
+    # un filet sombre marque le début de l'aire et chaque quille a sa pastille
+    Z.plat.append(rectangle_plat(Z, "seuilAire", x, zq - 0.45, 0, 1, 0.07, w, 0.04, "boisFonce"))
+    for rang in range(4):
+        for i in range(rang + 1):
+            Z.plat.append(cyl("pastille", 0.19, 0.004, Z.loc(x + (i - rang / 2) * 0.62, zq + rang * 0.6, 0.039), "boisFonce", verts=12))
     # bordures basses le long de la piste : la boule reste dedans
     for s_ in (-1, 1):
         bx = x + s_ * (w / 2 + 0.55)
@@ -853,6 +885,12 @@ def bowling():
     # fond : mur et côtés hauts qui retiennent les quilles
     Z.dur.append(box("fond", (w + 1.6, 0.4, 1.5), Z.loc(x, z1 + 0.3, 0.75), "ardoise", bevel=0.05))
     Z.solide((w + 1.6, 0.4, 1.5), Z.loc(x, z1 + 0.3, 0.75))
+    # le fond n'est plus un mur aveugle : un coussin d'arrêt capitonné, une fosse sombre à ses pieds et le
+    # balai qui relève les quilles, pendu au fronton
+    Z.dur.append(box("coussin", (w + 0.9, 0.16, 0.8), Z.loc(x, z1 + 0.05, 0.62), "nuit", bevel=0.05))
+    for k in range(5):
+        Z.dur.append(box("couture", (0.03, 0.17, 0.74), Z.loc(x + (k - 2) * 0.62, z1 + 0.045, 0.62), "violet"))
+    Z.plat.append(rectangle_plat(Z, "fosse", x, z1 - 0.3, 0, 1, 0.6, w + 0.9, 0.041, "nuit"))
     for s_ in (-1, 1):
         bx = x + s_ * (w / 2 + 0.75)
         Z.dur.append(box("joue", (0.3, 6.0, 1.2), Z.loc(bx, z1 - 2.8, 0.6), "violet", bevel=0.04))
@@ -876,9 +914,24 @@ def bowling():
     Z.dur.append(sphere("bouleDeco", 0.3, Z.loc(rx, rz_ - 0.5, 1.05), "bleu", subdiv=2))
     Z.dur.append(sphere("bouleDeco", 0.3, Z.loc(rx, rz_ + 0.5, 1.05), "jaune", subdiv=2))
     Z.solide((0.9, 2.4, 1.3), Z.loc(rx, rz_, 0.65))
-    # tableau des scores sur pied
-    Z.dur.append(box("pied", (0.18, 0.18, 2.0), Z.loc(x - w / 2 - 1.6, z0 + 1.0, 1.0), "gris"))
-    Z.dur.append(box("ecran", (0.16, 1.6, 0.9), Z.loc(x - w / 2 - 1.6, z0 + 1.0, 2.3), "noir", bevel=0.04))
+    # balai : une barre chromée au-dessus des quilles, tenue par deux bras ; elle reste au-dessus du toit de
+    # la voiture (2 m), qui peut rouler jusqu'aux quilles
+    for s_ in (-1, 1):
+        Z.dur.append(box("brasBalai", (0.07, 0.07, 0.32), Z.loc(x + s_ * (w / 2 + 0.3), zq - 0.6, hf - 0.4), "chrome"))
+    Z.dur.append(box("balai", (w + 0.74, 0.1, 0.16), Z.loc(x, zq - 0.6, hf - 0.5), "chrome", bevel=0.03))
+    # tableau des scores sur pied : un écran allumé (les dix quilles en points lumineux, un bandeau rose),
+    # dessiné sur ses deux faces
+    ex_, ez_ = x - w / 2 - 1.6, z0 + 1.0
+    Z.dur.append(box("pied", (0.18, 0.18, 2.0), Z.loc(ex_, ez_, 1.0), "gris", bevel=0.02))
+    Z.dur.append(box("piedSocle", (0.5, 0.5, 0.14), Z.loc(ex_, ez_, 0.07), "ardoise", bevel=0.03))
+    Z.dur.append(box("ecran", (0.16, 1.6, 0.9), Z.loc(ex_, ez_, 2.3), "noir", bevel=0.04))
+    for s_ in (-1, 1):
+        fx_ = ex_ + s_ * 0.083
+        Z.dur.append(box("dalle", (0.01, 1.44, 0.74), Z.loc(fx_, ez_, 2.3), "nuit"))
+        Z.dur.append(box("bandeauScore", (0.012, 1.3, 0.07), Z.loc(fx_ + s_ * 0.002, ez_, 2.6), mat=LUMINEUX["rose"]))
+        for rang in range(4):
+            for i in range(rang + 1):
+                Z.dur.append(cyl("point", 0.045, 0.012, Z.loc(fx_ + s_ * 0.002, ez_ + s_ * (i - rang / 2) * 0.17, 2.1 + rang * 0.12), mat=LUMINEUX["blanc"], axis="X", verts=8))
     Z.solide((0.3, 0.3, 2.4), Z.loc(x - w / 2 - 1.6, z0 + 1.0, 1.2))
     # dix quilles en triangle, tête vers le lanceur
     n = 0
@@ -1002,6 +1055,44 @@ def affiches():
 
 # ------------------------------------------------------------------ la pêche : un ponton sur l'étang
 
+def canne_a_peche(P, eau):
+    """une canne posée sur sa fourche au bord du ponton, qui pêche toute seule : talon au sol, scion ployé
+    au-dessus de l'eau, moulinet, fil et bouchon. P = pied de la fourche (Blender) ; eau = hauteur de l'eau
+    par rapport à P. La canne pointe vers l'ouest, un peu vers le sud."""
+    p = []
+    # fourche : un piquet et ses deux branches
+    p.append(cyl("piquet", 0.022, 0.5, (0, 0, 0.25), "boisFonce", verts=6))
+    for sy in (-1, 1):
+        p.append(tuyau("branche", [(0, 0, 0.48), (0, sy * 0.05, 0.6)], 0.016, "boisFonce", seg=5))
+    # la canne : du talon (posé sur les planches, côté rive) au scion qui plie sous le poids du fil
+    ligne = [(0.95, 0, 0.03), (0.45, 0, 0.3), (0.0, 0, 0.54), (-0.6, 0, 0.86), (-1.2, 0, 1.13), (-1.75, 0, 1.3), (-2.15, 0, 1.33), (-2.42, 0, 1.24)]
+    rayons = [0.024, 0.022, 0.019, 0.016, 0.013, 0.01, 0.008, 0.006]
+    p.append(tuyau("canne", ligne, rayons, "boisClair", seg=6, lisse=50))
+    # poignée de liège et talon
+    p.append(tuyau("poignee", [(0.97, 0, 0.02), (0.5, 0, 0.273)], 0.032, "sable", seg=8, lisse=50))
+    p.append(sphere("talon", 0.04, (0.99, 0, 0.01), "ardoise", subdiv=1))
+    # moulinet sous la canne : pied, tambour, manivelle
+    mx, mz = 0.34, 0.3
+    p.append(box("piedMoulinet", (0.05, 0.03, 0.09), (mx, 0, mz - 0.0), "ardoise", rot=(0, -0.5, 0)))
+    p.append(cyl("tambour", 0.062, 0.05, (mx + 0.035, 0, mz - 0.075), "ardoise", axis="Y", verts=12))
+    p.append(cyl("bobine", 0.045, 0.062, (mx + 0.035, 0, mz - 0.075), "blanc", axis="Y", verts=12))
+    p.append(tuyau("manivelle", [(mx + 0.035, -0.03, mz - 0.075), (mx + 0.035, -0.06, mz - 0.075), (mx + 0.08, -0.06, mz - 0.11)], 0.008, "chrome", seg=5))
+    p.append(sphere("bouton", 0.016, (mx + 0.08, -0.07, mz - 0.11), "rouge", subdiv=1))
+    # anneaux le long de la canne
+    for (ax, az) in ((-0.6, 0.86), (-1.2, 1.13), (-1.75, 1.3), (-2.15, 1.33)):
+        p.append(torus("anneau", 0.022, 0.005, (ax, 0, az - 0.03), "chrome", rot=(0, math.pi / 2, 0), major=8, minor=4))
+    # le fil : du scion au bouchon, avec un peu de mou, puis sous l'eau
+    bout, flot = (-2.42, 0, 1.24), (-2.62, 0, eau + 0.02)
+    fil = [bout] + [(bout[0] + (flot[0] - bout[0]) * t ** 0.6, 0, bout[2] + (flot[2] - bout[2]) * t) for t in (0.25, 0.5, 0.75, 1.0)]
+    p.append(tuyau("fil", fil, 0.0045, "blanc", seg=4, bouts=False))
+    # le bouchon : blanc dessous, rouge dessus, une antenne
+    p.append(tour("bouchonBas", [(0.0, -0.09), (0.04, -0.045), (0.058, 0.0)], flot, "blanc", seg=10, bouts=(False, False), lisse=50))
+    p.append(tour("bouchonHaut", [(0.058, 0.0), (0.045, 0.045), (0.0, 0.075)], flot, "rouge", seg=10, bouts=(False, False), lisse=50))
+    p.append(cyl("antenne", 0.006, 0.14, (flot[0], 0, flot[2] + 0.13), "orange", verts=5))
+    put(p, P, 0.2)
+    return p
+
+
 def peche():
     """ponton de bois qui part de la rive est de l'étang ; on pêche au bout, face à l'ouest"""
     P = LAYOUT["peche"]
@@ -1033,12 +1124,17 @@ def peche():
         for sy in (-1, 1):
             dur.append(cyl("bitte", 0.14, 2.6, Z.loc(xx, zc + sy * (lp / 2 - 0.2), -0.6), "boisFonce", verts=10))
             deco.append(cyl("bitteHaut", 0.17, 0.06, Z.loc(xx, zc + sy * (lp / 2 - 0.2), 0.72), "ecorce", verts=10))
-    # bouée sur un pieu, lanterne sur l'autre, banc tourné vers l'eau, seau et canne de rechange
+    # bouée pendue à une cheville de bois, sur le flanc du pieu qui regarde la rive : elle ne traverse plus
+    # le pieu. Lanterne sur l'autre pieu, banc tourné vers l'eau, seau, canne posée sur sa fourche.
     bx, by_ = xp - 0.2, zc + lp / 2 - 0.2
-    deco.append(torus("bouee", 0.32, 0.09, Z.loc(bx, by_ - 0.12, 0.55), "rouge", rot=(math.pi / 2, 0, 0), major=20, minor=8))
+    cb = Z.loc(bx + 0.31, by_, 0.4)                      # centre de la bouée, 31 cm à l'est de l'axe du pieu
+    deco.append(cyl("cheville", 0.028, 0.34, (cb[0] - 0.12, cb[1], cb[2] + 0.26), "boisFonce", axis="X", verts=6))
+    deco.append(torus("bouee", 0.32, 0.09, cb, "rouge", rot=(0, math.pi / 2, 0), major=24, minor=8))
     for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4
-        deco.append(box("bandeBouee", (0.1, 0.2, 0.2), tuple(v + d for v, d in zip(Z.loc(bx, by_ - 0.12, 0.55), (math.cos(a) * 0.32, 0, math.sin(a) * 0.32))), "blanc"))
+        # quatre manchons blancs qui épousent l'anneau
+        a0 = k * math.pi / 2 + math.pi / 4
+        pts = [(cb[0], cb[1] + math.cos(a0 + d) * 0.32, cb[2] + math.sin(a0 + d) * 0.32) for d in (-0.2, -0.1, 0.0, 0.1, 0.2)]
+        deco.append(tuyau("bandeBouee", pts, 0.099, "blanc", seg=8, lisse=50))
     lx, lz = xp - 0.2, zc - lp / 2 + 0.2
     deco += lanterne(*Z.loc(lx, lz)[:2], 0.72, 0.7)
     Z.lum(*Z.loc(lx, lz)[:2], "chaud", 5.0, 0.9)
@@ -1047,7 +1143,7 @@ def peche():
     deco.append(box("assise", (1.4, 0.42, 0.07), Z.loc(xp - 0.75, zc + 0.9, dessus + 0.45), "bois", bevel=0.02))
     deco.append(cyl("seau", 0.17, 0.3, Z.loc(x1 + 0.9, zc - 1.4, dessus + 0.15), "bleu", r2=0.21, verts=12))
     deco.append(cyl("eauSeau", 0.19, 0.02, Z.loc(x1 + 0.9, zc - 1.4, dessus + 0.27), "eau", verts=12))
-    deco.append(cyl("canne", 0.025, 2.2, Z.loc(xp - 0.5, zc + 1.6, dessus + 1.0), "boisClair", verts=6, rot=(0.0, 0.5, 0.2)))
+    deco += canne_a_peche(Z.loc(x1 + 0.45, zc + 1.3, dessus), -0.3 - dessus)
     # barque amarrée au sud de la plateforme
     bq = Z.loc(x1 + 1.5, zc + lp / 2 + 1.2, -0.32)
     deco.append(sphere("coque", 1.0, bq, "bois", scale=(1.45, 0.62, 0.42)))
