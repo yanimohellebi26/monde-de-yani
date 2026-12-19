@@ -13,6 +13,11 @@ d'image et ses points d'interaction, comme l'ancien panneau).
 Tout le sol est au même niveau (2 cm), bord à bord : rien ne se superpose, donc rien ne scintille. Le goudron
 des routes passe au-dessus (3,5 cm et plus). La place n'a ni marche ni bordure haute : on y entre en voiture,
 à pied ou en patins sans rien sentir.
+
+Sprint 3 : la place était trop vide. Le milieu et la sortie du paddock restent libres pour conduire ; le reste
+est garni (fonction garniture) : une rosace et une ligne de pavés dans le sol, un kiosque de fleuriste et sa
+charrette fleurie à l'ouest, des caisses à oranger sur la ligne de pavés, un panneau par biome aux quatre coins.
+Les objets qu'on dégomme (caisses, cônes, dominos) sont dans sources/yani/degommables/placelabo.json.
 """
 import math
 import random
@@ -20,8 +25,9 @@ import random
 import bmesh
 import bpy
 
-from formes import tuyau
-from lib import (LAYOUT, box, colorize, cyl, glow, image_plane, materiau_repli, put, sphere, texte)
+from formes import tour, tuyau
+from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, box, colorize, cyl, glow, image_plane, materiau_repli, put, sphere, texte, texte2, torus)
+import palette_placelabo  # noqa: F401 — couleurs des cases 128 à 159
 
 P = LAYOUT["place"]
 PADDOCK = LAYOUT["paddock"]
@@ -50,6 +56,10 @@ class Sol:
         if hors_route and (z0 + z1) / 2 < P["z"] and self.sous_route((x0 + x1) / 2, (z0 + z1) / 2, -0.25):
             return
         self.quads.setdefault((col, h), []).append([(x0, z0), (x1, z0), (x1, z1), (x0, z1)])
+
+    def poly(self, pts, col, h=H_PEINT):
+        """polygone convexe posé à plat ; pts = [(x, z)] du jeu"""
+        self.quads.setdefault((col, h), []).append(list(pts))
 
     def objets(self, nom):
         sortie = []
@@ -161,6 +171,333 @@ def lampadaire(Z, x, z):
     Z.lum(lx, ly, "chaud", 8.0, 1.0)
 
 
+# ------------------------------------------------------------------ garniture (sprint 3)
+
+# Où sont les choses (coordonnées du jeu). Le couloir de l'arche (x de 0 à 8) et la sortie du paddock (au nord des
+# quatre places) restent vides. scripts/placements.py pose les bancs et les platanes de la promenade ;
+# sources/yani/degommables/placelabo.json pose les cônes, les dominos et les caisses dans la moitié ouest.
+ROSACE = (4.0, 8.6, 3.6)                    # centre x, z et rayon : dans l'axe de l'arche
+LIGNE_X, LIGNE_Z = -11.35, 13.1             # la ligne de pavés longe la promenade à l'ouest et au sud
+KIOSQUE = (-9.4, 8.2)
+CHARRETTE = (-7.4, 11.5, 0.42)              # x, z, rotation
+ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (7.4, LIGNE_Z)]
+# un panneau par biome, au coin de la place qui regarde ce biome. sens = direction de la flèche vue par la caméra
+# du jeu, qui regarde vers le sud-ouest (View.js : theta = 0,82 π) : le nord-ouest est à droite de l'écran, le
+# sud-est à gauche, le sud-ouest au fond, le nord-est vers soi. À l'est, les panneaux sont placés pour que, vus de
+# cette caméra, ni le lampadaire du coin ni le platane de la promenade ne passent devant eux. lueur = couleur du
+# liseré et de la flèche, lisible de nuit et quand la face du panneau est à l'ombre.
+BIOMES = [
+    {"id": "pinede", "x": 21.1, "z": 7.8, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
+    {"id": "sakura", "x": 15.3, "z": 15.2, "fr": "SAKURA & CULTURE", "en": "SAKURA & CULTURE", "col": "biomeSakura", "lueur": "rose", "sens": "gauche"},
+    {"id": "automne", "x": LIGNE_X, "z": 1.9, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
+    {"id": "crique", "x": LIGNE_X, "z": LIGNE_Z, "fr": "CRIQUE & SPORT", "en": "COVE & SPORT", "col": "biomeCrique", "lueur": "cyan", "sens": "haut"},
+]
+
+
+def rosace(S, cx, cz, r):
+    """rosace à plat, ton sur ton : un anneau clair, douze grands pétales plus sombres, douze petits clairs entre
+    eux, un cœur. Rien ne se recouvre (même niveau, pas de scintillement)."""
+    def pt(rr, a):
+        return (cx + rr * math.cos(a), cz + rr * math.sin(a))
+
+    n = 48
+    for k in range(n):
+        a0, a1 = k * math.tau / n, (k + 1) * math.tau / n
+        S.poly([pt(r - 0.3, a0), pt(r, a0), pt(r, a1), pt(r - 0.3, a1)], "ocrePale")
+    r0, rm, r1 = 0.95, r * 0.56, r - 0.6
+    for k in range(12):
+        a = k * math.tau / 12
+        da, db = math.radians(10), math.radians(6)
+        S.poly([pt(r0, a), pt(rm, a + da), pt(r1, a), pt(rm, a - da)], "ocreRosace")
+        b_ = a + math.tau / 24
+        S.poly([pt(rm, b_), pt((rm + r1) / 2, b_ + db), pt(r1, b_), pt((rm + r1) / 2, b_ - db)], "ocrePale")
+    S.poly([pt(0.7, k * math.tau / 16) for k in range(16)], "ocreRosace")
+
+
+def ligne_paves(S, x0, z0, x1, z1, larg=0.3, pas=0.45, k=0):
+    """rang de pavés clairs, deux tons en alternance, le long d'un segment est-ouest ou nord-sud"""
+    long_ = abs(x1 - x0) + abs(z1 - z0)
+    n = max(1, int(round(long_ / pas)))
+    for i in range(n):
+        f0, f1 = i / n, (i + 1) / n
+        col = ("pierre", "pave3")[(k + i) % 2]
+        if abs(x1 - x0) > abs(z1 - z0):
+            S.rect(x0 + (x1 - x0) * f0, z0 - larg / 2, x0 + (x1 - x0) * f1, z0 + larg / 2, col, H_PEINT)
+        else:
+            S.rect(x0 - larg / 2, z0 + (z1 - z0) * f0, x0 + larg / 2, z0 + (z1 - z0) * f1, col, H_PEINT)
+    return k + n
+
+
+def motif_sol(S):
+    """le dessin du sol : la rosace dans l'axe de l'arche, et une ligne de pavés qui longe la promenade à
+    l'ouest et au sud, contourne le paddock et rejoint la promenade de l'est. Pas de quadrillage."""
+    rosace(S, *ROSACE)
+    x_est = P["x"] + P["demiX"] - P["bordure"]
+    x_pad = min(p["x"] for p in PADDOCK["places"]) - PADDOCK["largeur"] / 2 - 0.8      # juste à l'ouest du paddock
+    z_pad = PADDOCK["places"][0]["z"] - PADDOCK["longueur"] / 2 - 0.6                # juste au nord de ses entrées
+    k = ligne_paves(S, LIGNE_X, 1.6, LIGNE_X, LIGNE_Z + 0.15)
+    k = ligne_paves(S, LIGNE_X + 0.15, LIGNE_Z, x_pad - 0.15, LIGNE_Z, k=k)
+    k = ligne_paves(S, x_pad, LIGNE_Z + 0.15, x_pad, z_pad - 0.15, k=k)
+    ligne_paves(S, x_pad + 0.15, z_pad, x_est, z_pad, k=k)
+
+
+def bouquet(x, y, z, col, r=0.13, graine=0):
+    """bouquet rond : un coussin de feuilles et trois fleurs de la même teinte"""
+    p = [sphere("feuillage", r * 1.05, (x, y, z + r * 0.5), "vert" if graine % 2 else "vertFonce", subdiv=1, scale=(1, 1, 0.75), smooth=False)]
+    for k in range(3):
+        a = graine * 1.3 + k * math.tau / 3
+        p.append(sphere("fleur", r * 0.55, (x + math.cos(a) * r * 0.5, y + math.sin(a) * r * 0.5, z + r * 1.05), col, subdiv=1, smooth=False))
+    return p
+
+
+FLEURS = ["rose", "jaune", "lavande", "rouge", "blanc", "orange", "violet", "saumon"]
+
+
+def seau_fleuri(x, y, z, col, graine=0, pot="zinc"):
+    """seau de zinc (ou pot de terre cuite) et son bouquet"""
+    p = [cyl("seau", 0.11, 0.24, (x, y, z + 0.12), pot, verts=8, r2=0.14)]
+    return p + bouquet(x, y, z + 0.22, col, 0.15, graine)
+
+
+def kiosque_fleurs():
+    """kiosque de fleuriste à six pans, en fonte vert bouteille : soubassement plein, colonnettes, toit de zinc
+    à lanterneau, enseigne au-dessus du comptoir, seaux de fleurs sur un gradin devant. Face avant vers -y.
+    Renvoie (pièces, lumière) ; la lampe sous le toit s'allume la nuit."""
+    p = []
+    r = 1.38                                  # rayon des colonnettes (les pans regardent ±y, ±30°…)
+    ap = r * math.cos(math.pi / 6)            # distance du centre au milieu d'un pan
+    p.append(tour("dalle", [(r + 0.3, 0.0), (r + 0.3, 0.1), (r + 0.18, 0.14)], col="pierre", seg=6))
+    for k in range(6):
+        a = k * math.tau / 6
+        x, y = math.cos(a) * r, math.sin(a) * r
+        p.append(cyl("colonnette", 0.055, 2.3, (x, y, 0.14 + 1.15), "vertFonte", verts=6))
+        p.append(cyl("base", 0.1, 0.16, (x, y, 0.22), "vertFonte", verts=6))
+        for zz in (1.02, 2.3):
+            p.append(cyl("bague", 0.075, 0.06, (x, y, zz), "or", verts=6))
+        # les pans : milieu à l'angle a + 30°
+        am = a + math.pi / 6
+        mx, my = math.cos(am) * ap, math.sin(am) * ap
+        rz = am - math.pi / 2                  # la boîte s'étire le long de x : on la tourne le long du pan
+        devant = abs(am % math.tau - 1.5 * math.pi) < 0.01
+        if not devant:
+            p.append(box("soubassement", (r - 0.08, 0.07, 0.86), (mx, my, 0.14 + 0.43), "vertFonte", rot=(0, 0, rz)))
+            p.append(box("panneau", (r - 0.36, 0.09, 0.5), (mx, my, 0.14 + 0.45), "vertFonteClair", rot=(0, 0, rz)))
+        p.append(box("tablette", (r + 0.02, 0.2, 0.05), (mx, my, 1.02), "boisClair", rot=(0, 0, rz)))
+        # frise sous le toit, liseré d'or
+        p.append(box("frise", (r + 0.04, 0.08, 0.34), (mx, my, 2.5), "vertFonte", rot=(0, 0, rz)))
+        p.append(box("lisere", (r + 0.06, 0.1, 0.04), (mx, my, 2.35), "or", rot=(0, 0, rz)))
+        # deux pots fleuris sur la tablette des pans du fond et des côtés
+        if not devant:
+            for j, u in enumerate((-0.32, 0.32)):
+                px, py = mx + math.cos(rz) * u, my + math.sin(rz) * u
+                p += seau_fleuri(px, py, 1.045, FLEURS[(k * 2 + j) % len(FLEURS)], k + j, "terreCuite")
+    # toit de zinc à six pans, arêtiers, lanterneau, épi doré
+    p.append(tour("toit", [(r + 0.52, 2.62), (r - 0.2, 3.12), (0.46, 3.5), (0.4, 3.56)], col="zinc", seg=6, bouts=(True, False)))
+    for k in range(6):
+        a = k * math.tau / 6
+        pts = [(math.cos(a) * rr, math.sin(a) * rr, zz) for rr, zz in ((r + 0.54, 2.63), (r - 0.2, 3.14), (0.46, 3.52))]
+        p.append(tuyau("aretier", pts, 0.035, col="zincOmbre", seg=4))
+    p.append(tour("lanterneau", [(0.36, 3.5), (0.36, 3.78)], col="vertFonte", seg=6, bouts=(False, False)))
+    p.append(tour("coiffe", [(0.5, 3.78), (0.3, 3.98), (0.0, 4.1)], col="zinc", seg=6, bouts=(True, False)))
+    p.append(sphere("epi", 0.09, (0, 0, 4.16), "or", subdiv=1))
+    p.append(cyl("pointe", 0.02, 0.34, (0, 0, 4.38), "or", verts=5))
+    # enseigne dressée sur le bord du toit, au-dessus du comptoir (sous l'avancée, la caméra ne la voyait pas),
+    # lettres dorées
+    ye = -(ap + 0.26)
+    p.append(box("enseigne", (1.62, 0.07, 0.42), (0, ye, 3.02), "vertFonte", bevel=0.015))
+    p.append(box("enseigneFond", (1.5, 0.03, 0.3), (0, ye - 0.035, 3.02), "vertFonteClair"))
+    for sx in (-0.6, 0.6):
+        p.append(box("enseignePatte", (0.05, 0.05, 0.2), (sx, ye + 0.02, 2.78), "vertFonte"))
+    p += texte2("enseigneTexte", "FLEURS", "FLOWERS", 0.22, (0, ye - 0.055, 3.02), mat=LUMINEUX["or"], depth=0.02)
+    # lampe sous le toit
+    p.append(cyl("suspension", 0.012, 0.3, (0, 0, 2.45), "noir", verts=4))
+    p.append(glow("lampe", (0.26, 0.26, 0.22), (0, 0, 2.2), LAMPE))
+    # dedans : un établi et de grands vases
+    p.append(box("etabli", (1.1, 0.5, 0.7), (0, 0.45, 0.14 + 0.35), "boisClair", bevel=0.02))
+    for j, u in enumerate((-0.36, 0, 0.36)):
+        p += seau_fleuri(u, 0.45, 0.84, FLEURS[(j * 3 + 1) % len(FLEURS)], j + 2)
+    # devant : gradin de bois à deux marches, seaux de fleurs
+    p.append(box("gradin", (2.0, 0.42, 0.2), (0, -ap - 0.72, 0.1), "boisFonce", bevel=0.015))
+    p.append(box("gradin", (2.0, 0.42, 0.44), (0, -ap - 0.3, 0.22), "boisFonce", bevel=0.015))
+    for j in range(6):
+        u = -0.82 + j * 0.33
+        p += seau_fleuri(u, -ap - 0.72, 0.2, FLEURS[j % len(FLEURS)], j)
+        p += seau_fleuri(u + 0.08, -ap - 0.3, 0.44, FLEURS[(j + 3) % len(FLEURS)], j + 1)
+    return p
+
+
+def roue_charrette(x, y, r=0.6):
+    """roue de bois à huit rayons, cerclée de fer, dans le plan xz"""
+    p = [torus("jante", r - 0.05, 0.05, (x, y, r), "boisFonce", rot=(math.pi / 2, 0, 0), major=16, minor=5),
+         torus("cercle", r, 0.022, (x, y, r), "sombre", rot=(math.pi / 2, 0, 0), major=16, minor=4),
+         cyl("moyeu", 0.1, 0.18, (x, y, r), "boisFonce", axis="Y", verts=8)]
+    for k in range(4):
+        p.append(box("rayon", (2 * r - 0.14, 0.05, 0.05), (x, y, r), "bois", rot=(0, k * math.pi / 4, 0)))
+    return p
+
+
+def charrette_fleurie():
+    """charrette de marché : plateau à ridelles sur deux grandes roues, brancards posés sur une béquille, dais
+    rayé, et des fleurs plein le plateau. Le timon pointe vers +x."""
+    p = []
+    L_, l, zp = 2.2, 1.1, 0.82
+    p.append(box("plateau", (L_, l, 0.08), (0, 0, zp), "bois", bevel=0.02))
+    for sy in (-1, 1):
+        p += roue_charrette(-0.1, sy * (l / 2 + 0.12))
+        for zz in (zp + 0.17, zp + 0.36):
+            p.append(box("ridelle", (L_, 0.04, 0.12), (0, sy * (l / 2 - 0.02), zz), "boisClair"))
+        for k in range(4):
+            p.append(box("montant", (0.06, 0.06, 0.46), (-L_ / 2 + 0.06 + k * (L_ - 0.12) / 3, sy * (l / 2 - 0.02), zp + 0.25), "boisFonce"))
+        # brancards
+        p.append(tuyau("brancard", [(L_ / 2 - 0.2, sy * 0.4, zp - 0.06), (L_ / 2 + 0.7, sy * 0.36, zp - 0.1), (L_ / 2 + 1.25, sy * 0.3, zp - 0.02)], 0.04, col="boisFonce", seg=5))
+    p.append(cyl("essieu", 0.04, l + 0.3, (-0.1, 0, 0.6), "sombre", axis="Y", verts=6))
+    p.append(box("hayon", (0.04, l, 0.3), (-L_ / 2 + 0.02, 0, zp + 0.22), "boisClair"))
+    p.append(box("traverse", (0.06, 0.74, 0.06), (L_ / 2 + 1.2, 0, zp - 0.03), "boisFonce"))
+    for x in (L_ / 2 - 0.25, -L_ / 2 + 0.3):
+        p.append(box("bequille", (0.07, 0.07, zp - 0.04), (x, 0, (zp - 0.04) / 2), "boisFonce"))
+    # dais rayé sur quatre perches
+    zt = zp + 1.5
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(cyl("perche", 0.025, 1.5, (sx * (L_ / 2 - 0.08), sy * (l / 2 - 0.04), zp + 0.75), "boisFonce", verts=5))
+    bandes = 6
+    for k in range(bandes):
+        x = -L_ / 2 - 0.1 + (k + 0.5) * (L_ + 0.2) / bandes
+        for sy in (-1, 1):
+            p.append(box("toile", ((L_ + 0.2) / bandes, 0.78, 0.03), (x, sy * 0.36, zt + 0.1), "creme" if k % 2 else "rouge", rot=(sy * -0.3, 0, 0)))
+            p.append(box("lambrequin", ((L_ + 0.2) / bandes, 0.02, 0.13), (x, sy * 0.735, zt - 0.07), "rouge" if k % 2 else "creme"))
+    # le chargement : un gradin au fond, des seaux, des pots, une caisse de plants
+    p.append(box("etagere", (L_ - 0.3, 0.4, 0.26), (0, 0.28, zp + 0.17), "plancheClaire"))
+    for j in range(6):
+        x = -0.8 + j * 0.32
+        p += seau_fleuri(x, 0.28, zp + 0.3, FLEURS[(j + 2) % len(FLEURS)], j)
+        p += seau_fleuri(x + 0.06, -0.22, zp + 0.04, FLEURS[(j + 5) % len(FLEURS)], j + 3, "terreCuite" if j % 2 else "zinc")
+    # au pied : une caisse et deux pots
+    p.append(box("caissette", (0.5, 0.36, 0.22), (-0.2, -1.05, 0.11), "planche", bevel=0.01))
+    for j, u in enumerate((-0.33, -0.07)):
+        p += bouquet(u, -1.05, 0.2, FLEURS[(j * 4) % len(FLEURS)], 0.14, j)
+    p += seau_fleuri(0.45, -1.0, 0.0, "jaune", 1)
+    p += seau_fleuri(0.8, -1.12, 0.0, "rose", 2, "terreCuite")
+    return p
+
+
+def caisse_oranger(fruits="orange"):
+    """caisse à oranger : bac carré vert bouteille aux angles coiffés d'une boule d'or, un arbuste taillé en
+    boule, piqué de fruits (ou de fleurs)"""
+    c, h = 0.86, 0.72
+    p = [box("bac", (c, c, h), (0, 0, 0.08 + h / 2), "vertFonte", bevel=0.015),
+         box("terre", (c - 0.1, c - 0.1, 0.03), (0, 0, 0.08 + h), "ecorce"),
+         cyl("tronc", 0.045, 0.8, (0, 0, 0.08 + h + 0.4), "ecorce", verts=6),
+         sphere("boule", 0.56, (0, 0, 0.08 + h + 1.12), "vertFonce", subdiv=2, smooth=False),
+         sphere("bouleClaire", 0.36, (0.2, -0.22, 0.08 + h + 1.36), "vert", subdiv=1, smooth=False)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(box("pied", (0.1, 0.1, 0.08 + h + 0.06), (sx * (c / 2 - 0.02), sy * (c / 2 - 0.02), (0.08 + h + 0.06) / 2), "vertFonte"))
+            p.append(sphere("pomme", 0.06, (sx * (c / 2 - 0.02), sy * (c / 2 - 0.02), 0.08 + h + 0.11), "or", subdiv=1))
+        p.append(box("panneau", (c - 0.26, c + 0.02, h - 0.26), (0, 0, 0.08 + h / 2), "vertFonteClair"))
+        p.append(box("panneau", (c + 0.02, c - 0.26, h - 0.26), (0, 0, 0.08 + h / 2), "vertFonteClair"))
+    rnd = random.Random(31 if fruits == "orange" else 47)
+    for k in range(9):
+        a, b_ = rnd.uniform(0, math.tau), rnd.uniform(-0.5, 1.1)
+        rr = 0.56
+        p.append(sphere("fruit", 0.06, (math.cos(a) * math.cos(b_) * rr, math.sin(a) * math.cos(b_) * rr, 0.08 + h + 1.12 + math.sin(b_) * rr), fruits, subdiv=1))
+    return p
+
+
+def emblemes(nom):
+    """petit arbre au sommet d'un panneau de biome (autour de l'origine, pied en z = 0)"""
+    if nom == "pinede":
+        return [cyl("tronc", 0.04, 0.2, (0, 0, 0.1), "ecorce", verts=5),
+                cyl("sapin", 0.3, 0.42, (0, 0, 0.38), "biomePinede", verts=7, r2=0.1),
+                cyl("sapin", 0.22, 0.38, (0, 0, 0.66), "vertFonce", verts=7, r2=0.0),
+                sphere("etoile", 0.06, (0.26, 0, 0.9), "jaune", subdiv=1, smooth=False)]
+    if nom == "sakura":
+        return [tuyau("tronc", [(0, 0, 0), (0.04, 0, 0.2), (-0.03, 0, 0.42)], 0.035, col="ecorce", seg=5),
+                sphere("fleurs", 0.27, (-0.05, 0, 0.62), "biomeSakura", subdiv=1, smooth=False),
+                sphere("fleurs", 0.19, (0.2, 0.04, 0.5), "rose", subdiv=1, smooth=False),
+                sphere("fleurs", 0.16, (-0.24, -0.04, 0.46), "rose", subdiv=1, smooth=False)]
+    if nom == "automne":
+        return [cyl("tronc", 0.045, 0.4, (0, 0, 0.2), "ecorce", verts=5),
+                sphere("houppier", 0.28, (0, 0, 0.62), "biomeAutomne", subdiv=1, smooth=False),
+                sphere("houppier", 0.2, (0.22, 0.05, 0.5), "jaune", subdiv=1, smooth=False),
+                sphere("houppier", 0.18, (-0.22, -0.05, 0.52), "orange", subdiv=1, smooth=False)]
+    p = [tuyau("stipe", [(0, 0, 0), (0.05, 0, 0.25), (0.14, 0, 0.5), (0.18, 0, 0.7)], [0.05, 0.045, 0.04, 0.035], col="sable", seg=5)]
+    for k in range(6):
+        a = k * math.tau / 6
+        pts = [(0.18, 0, 0.7), (0.18 + math.cos(a) * 0.2, math.sin(a) * 0.2, 0.78), (0.18 + math.cos(a) * 0.4, math.sin(a) * 0.4, 0.64)]
+        p.append(tuyau("palme", pts, [0.03, 0.05, 0.012], col="vert" if k % 2 else "biomeCrique", seg=4))
+    return p
+
+
+def fleche_plate(sens, taille, mat):
+    """flèche à plat dans le plan xz (face -y), pointe vers la droite, la gauche, le haut ou le bas"""
+    bm = bmesh.new()
+    t = taille
+    pts = [(-t * 0.5, -t * 0.14), (0.0, -t * 0.14), (0.0, -t * 0.36), (t * 0.5, 0.0), (0.0, t * 0.36), (0.0, t * 0.14), (-t * 0.5, t * 0.14)]
+    f = bm.faces.new([bm.verts.new((x, 0, z)) for x, z in pts])
+    bm.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    me = bpy.data.meshes.new("fleche")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("fleche", me)
+    bpy.context.scene.collection.objects.link(ob)
+    colorize(ob, mat=mat)
+    ob.rotation_euler = (0, {"droite": 0.0, "haut": -math.pi / 2, "gauche": math.pi, "bas": math.pi / 2}[sens], 0)
+    return ob
+
+
+def panneau_biome(b):
+    """poteau noir et or, un panneau à la couleur du biome (son nom dans les deux langues, une flèche), et un
+    petit arbre du biome au sommet. Face avant vers -y."""
+    larg, haut, zc = 3.0, 0.68, 2.35
+    p = [box("socle", (0.46, 0.46, 0.26), (0, 0, 0.13), "pierreDoree", bevel=0.03),
+         box("plinthe", (0.56, 0.56, 0.1), (0, 0, 0.05), "pierreDoreeOmbre", bevel=0.02),
+         cyl("fut", 0.06, 2.75, (0, 0, 0.26 + 1.375), "noir", verts=8),
+         cyl("bague", 0.085, 0.07, (0, 0, 0.36), "or", verts=8),
+         cyl("bague", 0.085, 0.07, (0, 0, zc - haut / 2 - 0.12), "or", verts=8),
+         cyl("chapiteau", 0.13, 0.08, (0, 0, 3.03), "or", verts=8, r2=0.18),
+         box("panneau", (larg, 0.07, haut), (0, -0.07, zc), b["col"], bevel=0.02),
+         box("dos", (larg - 0.1, 0.03, haut - 0.1), (0, -0.02, zc), "noir")]
+    for zz in (zc - haut / 2 + 0.05, zc + haut / 2 - 0.05):
+        p.append(box("filet", (larg - 0.12, 0.02, 0.035), (0, -0.108, zz), mat=LUMINEUX[b["lueur"]]))
+    cote = -1 if b["sens"] in ("gauche",) else 1          # la flèche du côté où elle pointe
+    p.append(put([fleche_plate(b["sens"], 0.46, LUMINEUX[b["lueur"]])], (cote * (larg / 2 - 0.36), -0.112, zc))[0])
+    p += texte2("biomeTexte", b["fr"], b["en"], 0.25, (-cote * 0.24, -0.112, zc), mat=LUMINEUX["blanc"], depth=0.0)
+    arbre = emblemes(b["id"])
+    put(arbre, (0, 0, 3.07))
+    return p + arbre
+
+
+def garniture(Z, S):
+    """tout ce qui garnit la place, sauf le sol : kiosque, charrette, caisses à oranger, panneaux des biomes"""
+    def poser(pieces, x, z, rz=0.0):
+        lx, ly, _ = Z.loc(x, z)
+        put(pieces, (lx, ly, 0), rz)
+        Z.deco += pieces
+        return lx, ly
+
+    # le kiosque regarde l'esplanade (vers l'est)
+    lx, ly = poser(kiosque_fleurs(), *KIOSQUE, math.pi / 2)
+    Z.tubes.append((1.66, 3.6, (lx, ly, 1.8)))
+    Z.solide((0.9, 2.0, 0.5), (lx + 1.7, ly, 0.25))
+    Z.lum(lx, ly, "chaud", 6.5, 0.9)
+    # la charrette, à côté, timon vers le nord-est
+    x, z, rz = CHARRETTE
+    lx, ly = poser(charrette_fleurie(), x, z, rz)
+    Z.solide((2.5, 1.7, 2.3), (lx, ly, 1.15), rz)
+    Z.solide((1.3, 0.5, 0.75), (lx + math.cos(rz) * 1.7, ly + math.sin(rz) * 1.7, 0.4), rz)
+    # les caisses à oranger, sur la ligne de pavés
+    for k, (x, z) in enumerate(ORANGERS):
+        lx, ly = poser(caisse_oranger("orange" if k % 2 == 0 else "blanc"), x, z, k * 0.7)
+        Z.solide((0.9, 0.9, 2.3), (lx, ly, 1.15), k * 0.7)
+    # les panneaux des biomes, tournés vers la caméra
+    for b in BIOMES:
+        lx, ly = poser(panneau_biome(b), b["x"], b["z"], VERS_CAMERA)
+        Z.tubes.append((0.3, 3.1, (lx, ly, 1.55)))
+
+
 # ------------------------------------------------------------------ la place
 
 def place_centrale(Zone, GEN):
@@ -169,7 +506,9 @@ def place_centrale(Zone, GEN):
     x0, x1, z_sud, z_nord = esplanade(S)
     X0, X1, Z1 = promenade(S, x0, x1, z_sud, z_nord)
     marquage_paddock(Z, S)
+    motif_sol(S)
     Z.plat += S.objets("solPlace")
+    garniture(Z, S)
 
     # lampadaires sur la promenade : aux angles, de part et d'autre de l'entrée sud, derrière le paddock
     b = P["bordure"]

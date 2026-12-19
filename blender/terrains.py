@@ -26,14 +26,10 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, ajouter_couleurs, box, colorize, cyl, glow, image_plane, material,
+from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, box, colorize, cyl, glow, image_plane, material,
                  new_object, put, sphere, texte, texte2, torus)
 
-# cases 160 à 191 de la palette (plage « terrains »)
-ajouter_couleurs(160, [
-    ("gazon", "#58a84c"), ("gazonClair", "#66b757"), ("asphalteStand", "#525b72"), ("betonStand", "#e4e7ec"),
-    ("betonStandOmbre", "#c3c9d4"), ("solStand", "#8b93a6"), ("orTrophee", "#e9b93f"),
-])
+import palette_terrains  # noqa: E402,F401 — couleurs des cases 160 à 191 (plage « terrains »)
 
 CF = LAYOUT.get("carfoot")
 VERRE = "verreStade"            # vitre translucide (sources/yani/CarFoot.js)

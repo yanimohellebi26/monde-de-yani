@@ -16,8 +16,10 @@ import genere from '../../blender/genere.json'
  * du pont de l'îlot ; au-delà de `cacher` mètres, ils sont retirés de la scène et de la physique, et la
  * silhouette revient. Les distances sont dans blender/layout.json (archipel.streaming).
  *
- * Le labo n'a pas de page de salle : c'est un pavillon ouvert. Son toit et ses murs hauts s'effacent quand
- * on s'en approche, comme ceux des autres bâtiments. Ses quatre postes ouvrent la fiche d'un projet publié.
+ * Le labo est un bâtiment comme ceux de l'île (classe Batiment) : « Entrer » devant sa porte ouvre sa salle
+ * (Salle.js), ses quatre bornes y ouvrent la fiche d'un projet publié. Il naît après le démarrage : ses points
+ * sont montrés à la main et il s'inscrit auprès de Batiments pour la proposition d'entrer en voiture.
+ * Il ne compte pas dans les bâtiments visités : le guide et le succès restent à neuf, îlot chargé ou non.
  */
 const POSTES = {
     graphe: { projet: 'xai-graph', nom: { fr: 'Graphes et explicabilité', en: 'Graphs and explainability' } },
@@ -47,7 +49,6 @@ export class Archipel
         this.etat = 'leger'
         this.zones = new Map()
         this.points = []
-        this.dansLabo = false
         this.distance = Infinity
 
         this.setMateriaux()
@@ -61,8 +62,8 @@ export class Archipel
                 this.feu.rotation.y += this.game.ticker.delta * 0.45
             if(++compte % 10 === 0)
                 this.surveiller()
-            this.updateLabo()
-        }, 14)
+            this.updatePostes()
+        }, 15)
     }
 
     /** position du joueur (à pied ou en voiture) */
@@ -155,9 +156,19 @@ export class Archipel
         const url = `yani/ilot-no-draco.glb?cb=${__EMPREINTE__}`
         this.game.resourcesLoader.load([ [ 'ilot', url, 'gltf' ] ]).then(({ ilot }) =>
         {
+            const points = this.game.interactivePoints
+            const avant = points.items.length
             for(const child of [ ...ilot.scene.children ])
                 this.zones.set(child.name, new Batiment(child, child.name, { decor: true }))
             this.setLabo()
+            // un point créé après l'ouverture du jeu naît caché (« Entrer », « Sortir », les bornes) :
+            // on le montre comme le fait Reveal pour les autres
+            if(!points.temporaryHidden)
+                for(const item of points.items.slice(avant))
+                    item.show()
+            // les points se tournent vers la caméra seulement quand elle bouge : ceux-ci arrivent après
+            for(const item of points.items.slice(avant))
+                item.group.rotation.y = this.game.view.spherical.theta
             this.etat = 'complet'
             if(this.silhouette)
                 this.silhouette.visible = false
@@ -181,8 +192,8 @@ export class Archipel
         this.etat = oui ? 'complet' : 'cache'
         if(this.silhouette)
             this.silhouette.visible = !oui
-        if(!oui)
-            this.dansLabo = false
+        if(this.labo)
+            this.labo.absent = !oui
         this.game.interactivePoints.needsTest = true
     }
 
@@ -192,11 +203,7 @@ export class Archipel
         if(!zone)
             return
         this.labo = zone
-
-        // murs hauts, toit, coupole, enseigne : ce qui s'efface quand on est dans le pavillon
-        this.hauts = zone.objects.items
-            .map((object) => object.visual?.object3D)
-            .filter((o) => o && (o.name === 'refHaut' || /^langue(Fr|En)Haut/.test(o.name)))
+        this.game.world.batiments?.suivreContact(zone)
 
         for(const [ cle, items ] of zone.references.getStartingWith('expo'))
         {
@@ -217,49 +224,21 @@ export class Archipel
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
             )
-            item.rayon = 2.1
-            // les points se tournent vers la caméra seulement quand elle bouge : celui-ci arrive après
-            item.group.rotation.y = this.game.view.spherical.theta
-            item.disponible = () => this.etat === 'complet' && this.dansLabo
-            // un point créé après l'ouverture du jeu naît caché : on le montre comme le fait Reveal pour les autres
-            if(!this.game.interactivePoints.temporaryHidden)
-                item.show()
+            item.rayon = 1.9
+            // comme les présentoirs des autres salles : proposé seulement dans la pièce
+            item.disponible = () => this.etat === 'complet' && this.game.salle?.batiment === zone
             this.points.push(item)
         }
     }
 
-    /** le joueur est-il dans l'emprise du labo (avec une marge) ? Le haut s'efface, les postes se proposent */
-    updateLabo()
+    /** les bornes n'existent que dans la pièce : de dehors (toit effacé), on ne voit pas leurs lueurs */
+    updatePostes()
     {
-        if(!this.labo)
+        if(!this.points.length)
             return
-        if(this.etat === 'complet')
-        {
-            const p = this.joueur()
-            const b = this.ilot.labo
-            // repère du labo : même rotation que dans blender/archipel.py (rz = -angle, z du jeu = -y de Blender)
-            const rz = - b.angle * Math.PI / 180
-            const dx = p.x - b.x, dy = - (p.z - b.z)
-            const lx = Math.cos(rz) * dx + Math.sin(rz) * dy
-            const ly = - Math.sin(rz) * dx + Math.cos(rz) * dy
-            const marge = this.dansLabo ? 3.2 : 2.2
-            const dedans = Math.abs(lx) < b.w / 2 + marge && Math.abs(ly) < b.d / 2 + marge
-            if(dedans !== this.dansLabo)
-            {
-                this.dansLabo = dedans
-                // les postes ne se proposent que dedans : on refait le test de proximité tout de suite
-                this.game.interactivePoints.needsTest = true
-            }
-        }
-
-        // hors champ, la zone a tout caché : on ne remet pas le toit seul
-        const visible = !this.dansLabo && this.labo.frustum?.isIn !== false
-        for(const haut of this.hauts)
-            if(haut.visible !== visible)
-                haut.visible = visible
-        const postes = this.etat === 'complet' && this.dansLabo
+        const dedans = this.etat === 'complet' && this.game.salle?.batiment === this.labo
         for(const item of this.points)
-            if(item.group.visible !== postes)
-                item.group.visible = postes
+            if(item.group.visible !== dedans)
+                item.group.visible = dedans
     }
 }

@@ -120,8 +120,18 @@ def ajouter_couleurs(debut, couleurs):
         IDX[nom] = debut + k
 
 
+def charger_palettes():
+    """importe les modules blender/palette_*.py (un par chantier : ils appellent ajouter_couleurs dans leur plage).
+    Ainsi palette.png est complet quel que soit le script qui l'écrit."""
+    import glob
+    import importlib
+    for chemin in sorted(glob.glob(os.path.join(HERE, "palette_*.py"))):
+        importlib.import_module(os.path.splitext(os.path.basename(chemin))[0])
+
+
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
+    charger_palettes()
     w, h = 128, 4
     # case -> couleur ; les cases libres restent magenta (une couleur oubliée se voit tout de suite)
     cases = {i: c for i, (_, c) in enumerate(PALETTE)}

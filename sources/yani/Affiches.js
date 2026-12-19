@@ -757,12 +757,17 @@ function tableauChrono(mesh)
 
 // ------------------------------------------------------------------ aiguillage
 
+const ECRANS_LABO = { Graphe: 'xai-graph', Hemicycle: 'hemicycle-12', Nuage: 'point-cloud-3d', Rag: 'course-assistant-m1' }
+
 export function remplirImage(piece, slot, mesh)
 {
     if(piece === 'cv')
         return photo(mesh, `yani/affiches/cv-${langue}.webp`, materiauPanneauCv)
     if(piece.startsWith('projet-'))
         return photo(mesh, `yani/affiches/${piece.slice(7)}-${langue}.webp`)
+    // bornes du labo IA (blender/archipel.py) : la capture du projet, la même que sur sa fiche
+    if(piece === 'labo')
+        return ECRANS_LABO[slot] ? photo(mesh, `yani/projets/${ECRANS_LABO[slot]}.webp`, materiau) : undefined
     if(piece === 'peche' && slot === 'Panneau')
         return ecriteauPeche(mesh)
     if(piece === 'sport' && slot === 'Chrono')

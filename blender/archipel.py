@@ -10,10 +10,11 @@ L'îlot du phare (îlot nord-ouest de l'archipel) : le phare, le pavillon « lab
   affichée dès le démarrage ;
 - static/yani/ilot-no.glb : le modèle complet (zones phare, labo, esplanade), chargé à l'approche du pont.
 
-Les positions viennent de blender/layout.json, clé archipel (îlot « no »). Les zones ont la même forme que
-celles de blender/decor.py : un maillage physique fixe avec ses boîtes de collision, un maillage visuel, des
-repères. En plus : « haut » (murs au-dessus de 1,2 m, toit, coupole), que le jeu efface quand on est dans le
-labo, comme le toit des autres bâtiments.
+Les positions viennent de blender/layout.json, clé archipel (îlot « no »). Le phare et l'esplanade sont des
+zones de la même forme que celles de blender/decor.py : un maillage physique fixe avec ses boîtes de collision,
+un maillage visuel, des repères. Le labo est un bâtiment comme les neuf autres : même classe (Bat, de
+blender/batiments.py), même racine (bas, haut, porte, dimensions), donc même entrée par la porte et même
+vue de salle dans le jeu.
 
 Le labo ne montre que des sujets du CV public : quatre postes qui ouvrent la fiche d'un projet publié
 (graphes et explicabilité, agents LLM d'Hémicycle 12, nuages de points 3D, RAG).
@@ -33,14 +34,18 @@ import bpy  # noqa: E402
 from mathutils import Vector  # noqa: E402
 
 from formes import lisser, tour, tuyau  # noqa: E402
-from lib import (LUMINEUX, ROOT, IDX, PALETTE, PALETTE_SALLES, PALETTE_PERSO, PALETTE_ARCHIPEL, box, collider, cyl,  # noqa: E402
+from lib import (LUMINEUX, ROOT, IDX, PALETTE, PALETTE_SALLES, PALETTE_PERSO, PALETTE_ARCHIPEL, PALETTE_SUITE, box, ceinture, collider, cyl,  # noqa: E402
                  ecrire_lumieres, empty, export, gable, glow, langues, lumiere, material, merge, put, reset, sphere,
                  texte2, torus, tris, tube, write_palette)
+import batiments as BT  # noqa: E402 — le labo est bâti avec la classe Bat des neuf bâtiments
+import mobilier as M  # noqa: E402
+import palette_placelabo  # noqa: E402,F401 — couleurs des cases 128 à 159
+
+F, T, CUT, FACE = BT.F, BT.T, BT.CUT, BT.FACE
 
 LAYOUT = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 ILOT = next(i for i in LAYOUT["archipel"]["ilots"] if i["id"] == "no")
 R = random.Random(19)
-CUT = 1.2     # hauteur des murs bas du labo (ce qui reste quand le toit s'efface), comme dans blender/batiments.py
 
 
 class Zone:
@@ -120,14 +125,6 @@ def rocher(nom, taille, loc, col):
     o.location = loc
     o.rotation_euler = (R.uniform(-0.15, 0.15), R.uniform(-0.15, 0.15), R.uniform(0, math.tau))
     return o
-
-
-def plaque(nom, fr, en, loc, rz=0.0, larg=1.7):
-    """cartel incliné au pied d'un poste : plaque bleu nuit, texte clair dans les deux langues"""
-    p = [box(nom + "Pied", (0.08, 0.08, 0.62), (0, 0.06, 0.31), "metal"),
-         box(nom, (larg, 0.05, 0.3), (0, 0, 0.72), "bleuNuit", bevel=0.01, rot=(math.radians(-28), 0, 0))]
-    p += texte2(nom + "Texte", fr, en, 0.125, (0, -0.045, 0.705), rot=(math.radians(62), 0, 0), mat=LUMINEUX["blanc"], depth=0.0)
-    return put(p, loc, rz)
 
 
 # ------------------------------------------------------------------ le phare
@@ -272,106 +269,34 @@ def maison_points(c, z0):
     return p
 
 
-def labo():
-    B = ILOT["labo"]
-    Z = Zone("labo", B["x"], B["z"])
-    W, D, ep, H = B["w"], B["d"], 0.3, 3.3
-    rz = -math.radians(B["angle"])          # la porte (-y avant rotation) regarde à l'opposé de « angle »
-    dur, deco, haut = [], [], []
-    hx, hy = W / 2, D / 2
-    porte = 2.0                             # largeur du passage
+def borne(nom, fr, en, ratio, larg=1.25):
+    """borne d'un poste : un écran sur pied qui montre l'image du projet et son cartel dans les deux langues.
+    Le plan d'image s'appelle image<nom> : le jeu y pose l'image du projet de ce nom (sources/yani/Affiches.js).
+    Face avant vers -y. Renvoie (pièces, collisions, images) comme les présentoirs de blender/mobilier.py."""
+    # basse (le haut de l'écran sous 1,5 m) : vue de la caméra de la salle, elle ne cache pas le poste derrière elle
+    h = larg / ratio
+    zc = 0.72 + h / 2
+    lc = max(len(fr), len(en)) * 0.066 + 0.26
+    p = [box("bornePied", (0.56, 0.36, 0.06), (0, 0.05, 0.03), "bleuLabo", bevel=0.015),
+         box("borneMat", (0.09, 0.07, 0.66), (0, 0.08, 0.36), "metal"),
+         box("borneCadre", (larg + 0.1, 0.06, h + 0.1), (0, 0.035, zc), "sombre", bevel=0.015),
+         box("borneCartel", (lc, 0.04, 0.26), (0, -0.03, 0.5), "bleuNuit", bevel=0.01, rot=(math.radians(-24), 0, 0))]
+    p += texte2("borneTexte", fr, en, 0.115, (0, -0.058, 0.492), rot=(math.radians(66), 0, 0), mat=LUMINEUX["blanc"], depth=0.0)
+    return p, [((max(larg, lc), 0.3, 0.68 + h), (0, 0.03, (0.68 + h) / 2))], [(nom, larg, h, (0, -0.002, zc), (0, 0, 0))]
 
-    # ---- sol : dalle claire, parquet en lames de trois teintes
-    dur.append(box("dalle", (W + 0.5, D + 0.5, 0.16), (0, 0, 0.04), "betonLaboOmbre", bevel=0.03))
-    lames = 10
-    for k in range(lames):
-        y = -hy + ep + (k + 0.5) * (D - 2 * ep) / lames
-        dur.append(box("lame", (W - 2 * ep, (D - 2 * ep) / lames - 0.02, 0.03), (0, y, 0.125), ("parquetMiel", "parquetMiel2", "parquetMiel3")[k % 3]))
 
-    # ---- murs bas (ce qui reste quand le haut s'efface) : béton blanc, angles arrondis
-    def mur(liste, x, y, lx, ly, z0, z1, col="betonLabo"):
-        liste.append(box("mur", (lx, ly, z1 - z0), (x, y, (z0 + z1) / 2), col))
+def poste_graphe():
+    """l'hologramme de graphe sur son socle rond"""
+    p = [cyl("holoSocle", 0.95, 0.34, (0, 0, 0.17), "betonLaboOmbre", verts=16, r2=0.86),
+         torus("holoAnneau", 0.88, 0.05, (0, 0, 0.35), "bleuLabo", major=16, minor=5),
+         cyl("holoPlateau", 0.74, 0.03, (0, 0, 0.36), mat=LUMINEUX["cyan"], verts=16)]
+    p += graphe_holo((0.0, 0.0))
+    return p, [((1.75, 1.75, 1.1), (0, 0, 0.55))]
 
-    cote = (W - porte) / 2 - 0.35
-    for z0, z1, liste in ((0.1, CUT, dur), (CUT, H, haut)):
-        for sx in (-1, 1):
-            mur(liste, sx * (porte / 2 + cote / 2), -hy + ep / 2, cote, ep, z0, z1)       # façade, de part et d'autre de la porte
-            mur(liste, sx * (hx - ep / 2), 0, ep, D - 1.0, z0, z1)                        # pignons
-            for sy in (-1, 1):                                                            # angles arrondis
-                liste.append(cyl("angle", 0.5, z1 - z0, (sx * (hx - 0.5), sy * (hy - 0.5), (z0 + z1) / 2), "betonLabo", verts=12))
-        mur(liste, 0, hy - ep / 2, W - 1.0, ep, z0, z1)                                   # fond
-    # le dessus des murs bas, coupé net : une lisse bleue
-    for sx in (-1, 1):
-        dur.append(box("lisse", (cote, ep + 0.04, 0.05), (sx * (porte / 2 + cote / 2), -hy + ep / 2, CUT + 0.02), "bleuLabo"))
-        dur.append(box("lisse", (ep + 0.04, D - 1.0, 0.05), (sx * (hx - ep / 2), 0, CUT + 0.02), "bleuLabo"))
-    dur.append(box("lisse", (W - 1.0, ep + 0.04, 0.05), (0, hy - ep / 2, CUT + 0.02), "bleuLabo"))
-    # tasseaux de chêne sur la façade et les pignons, en deux hauteurs (bas, haut)
-    for z0, z1, liste in ((0.3, CUT - 0.06, deco), (CUT + 0.06, H - 0.45, haut)):
-        for sx in (-1, 1):
-            for k in range(6):
-                x = sx * (porte / 2 + 0.55 + k * 0.42)
-                if k in (2, 3) and z0 > CUT:
-                    continue                     # la place de la fenêtre, à l'étage
-                liste.append(box("tasseau", (0.16, 0.07, z1 - z0), (x, -hy - 0.035, (z0 + z1) / 2), "chene" if k % 2 else "cheneFonce"))
-            for k in range(7):
-                y = -hy + 1.2 + k * 0.42
-                liste.append(box("tasseau", (0.07, 0.16, z1 - z0), (sx * (hx + 0.035), y, (z0 + z1) / 2), "chene" if k % 2 else "cheneFonce"))
-    # montants de la porte, avec une lampe chacun
-    for sx in (-1, 1):
-        dur.append(box("jambage", (0.34, ep + 0.1, CUT + 0.25), (sx * (porte / 2 + 0.17), -hy + ep / 2, (CUT + 0.35) / 2), "bleuLabo", bevel=0.02))
-        deco.append(glow("lampe", (0.2, 0.14, 0.3), (sx * (porte / 2 + 0.17), -hy - 0.1, 1.05), "emissiveLanterne"))
-    dur.append(box("seuil", (porte + 0.9, 0.9, 0.1), (0, -hy - 0.3, 0.07), "pierre", bevel=0.02))
 
-    # ---- haut : linteau et auvent de la porte, fenêtres, bandeau bleu, toit, coupole, antenne, enseigne
-    haut.append(box("linteau", (porte + 0.7, ep + 0.06, H - 2.35), (0, -hy + ep / 2, (H + 2.35) / 2), "betonLabo"))
-    haut.append(box("auvent", (porte + 1.3, 1.0, 0.12), (0, -hy - 0.45, 2.4), "bleuLabo", bevel=0.03))
-    for sx in (-1, 1):
-        x = sx * (porte / 2 + 0.55 + 2.5 * 0.42)
-        haut.append(box("fenetreCadre", (0.96, 0.1, 1.3), (x, -hy - 0.03, 2.1), "bleuLabo"))
-        haut.append(box("fenetre", (0.8, 0.06, 1.14), (x, -hy + 0.06, 2.1), mat="emissiveVitreBleue"))
-        haut.append(box("fenetreCadre", (0.1, 2.3, 1.2), (sx * (hx + 0.02), 1.6, 2.2), "bleuLabo"))
-        haut.append(box("fenetre", (0.06, 2.1, 1.02), (sx * (hx - 0.07), 1.6, 2.2), mat="emissiveVitreBleue" if sx > 0 else "emissiveVitreBleueB"))
-    haut.append(box("bandeau", (W + 0.1, D + 0.1, 0.3), (0, 0, H - 0.12), "bleuLabo", bevel=0.04))
-    haut.append(box("toit", (W + 0.36, D + 0.36, 0.22), (0, 0, H + 0.12), "betonLabo", bevel=0.05))
-    zt = H + 0.23
-    # coupole vitrée : un dôme à facettes, ses arcs bleus
-    haut.append(cyl("coupoleSocle", 2.0, 0.22, (0, 0.3, zt + 0.1), "bleuLabo", verts=12))
-    haut.append(tour("coupole", [(1.82, zt + 0.2), (1.62, zt + 0.82), (1.1, zt + 1.36), (0.0, zt + 1.62)], (0, 0.3, 0),
-                     mat="emissiveVitreBleue", seg=12, bouts=(False, False)))
-    for k in range(6):
-        a = k * math.tau / 6
-        pts = [(math.cos(a) * r, 0.3 + math.sin(a) * r, z) for r, z in ((1.84, zt + 0.2), (1.64, zt + 0.83), (1.11, zt + 1.38), (0.0, zt + 1.65))]
-        haut.append(tuyau("arc", pts, 0.035, col="bleuLabo", seg=4))
-    # blocs techniques et antenne parabolique
-    haut.append(box("bloc", (1.5, 1.0, 0.5), (-3.2, -2.3, zt + 0.25), "bleuPierre", bevel=0.04))
-    haut.append(box("grille", (1.1, 0.7, 0.05), (-3.2, -2.3, zt + 0.52), "gris"))
-    haut.append(box("bloc", (1.2, 0.9, 0.42), (-3.4, 2.5, zt + 0.21), "bleuLabo", bevel=0.04))
-    ax, ay = 3.5, 2.4
-    haut.append(cyl("antennePied", 0.3, 0.35, (ax, ay, zt + 0.17), "gris", verts=8, r2=0.2))
-    haut.append(cyl("antenneMat", 0.07, 0.9, (ax, ay, zt + 0.75), "metal", verts=6))
-    parabole = tour("parabole", [(0.0, 0.0), (0.5, 0.07), (0.95, 0.3)], (ax, ay, zt + 1.3), col="blanc", seg=12, bouts=(False, False), lisse=50)
-    parabole.rotation_euler = (math.radians(52), 0, math.radians(-35))
-    solid = parabole.modifiers.new("ep", "SOLIDIFY")
-    solid.thickness = 0.04
-    haut.append(parabole)
-    # enseigne au-dessus de la porte
-    haut.append(box("enseigne", (2.9, 0.1, 0.72), (0, -hy - 0.98, 2.86), "bleuNuit", bevel=0.03))
-    haut += texte2("enseigneTexte", "LABO IA", "AI LAB", 0.46, (0, -hy - 1.05, 2.86), mat=LUMINEUX["cyan"], depth=0.05)
-    haut.append(box("enseignePatte", (0.1, 0.5, 0.1), (-1.2, -hy - 0.7, 2.5), "bleuLabo"))
-    haut.append(box("enseignePatte", (0.1, 0.5, 0.1), (1.2, -hy - 0.7, 2.5), "bleuLabo"))
-
-    # ---- poste 1, au centre : l'hologramme de graphe (graphes et explicabilité)
-    g = (0.0, 0.5)
-    dur.append(cyl("holoSocle", 0.95, 0.34, (*g, 0.3), "betonLaboOmbre", verts=16, r2=0.86))
-    dur.append(torus("holoAnneau", 0.88, 0.05, (*g, 0.48), "bleuLabo", major=16, minor=5))
-    deco.append(cyl("holoPlateau", 0.74, 0.03, (*g, 0.49), mat=LUMINEUX["cyan"], verts=16))
-    deco += graphe_holo(g)
-    Z.tubes.append((0.95, 1.1, (*tourne(*g, rz), 0.55)))
-    deco += plaque("cartelGraphe", "Graphes · explicabilité", "Graphs · explainability", (g[0], g[1] - 1.25, 0))
-    Z.points.append(("ExpoGraphe", (*tourne(g[0], g[1] - 1.7, rz), 1.0)))
-
-    # ---- poste 2, au fond à gauche : le petit hémicycle, douze agents de sept couleurs
-    hc = (-2.55, 2.1)
+def poste_hemicycle():
+    """le petit hémicycle : deux rangs de gradins en chêne, douze agents de sept couleurs, un pupitre au centre"""
+    p = []
     couleurs = [LUMINEUX[c] for c in ("cyan", "or", "rose", "vert", "blanc", "rouge", "ecran")]
     k_agent = 0
     for rang, (r0, r1, hh, nb) in enumerate(((0.95, 1.4, 0.34, 5), (1.5, 1.95, 0.6, 7))):
@@ -379,90 +304,183 @@ def labo():
         for i in range(seg):
             a0 = math.radians(-20 + 220 * i / seg)
             a1 = math.radians(-20 + 220 * (i + 1) / seg)
-            am = (a0 + a1) / 2
-            rm = (r0 + r1) / 2
-            dur.append(box("gradin", (r1 - r0, 2 * rm * math.tan((a1 - a0) / 2) + 0.02, hh), (hc[0] + math.cos(am) * rm, hc[1] + math.sin(am) * rm, 0.14 + hh / 2),
-                           "chene" if rang else "cheneFonce", rot=(0, 0, am)))
+            am, rm = (a0 + a1) / 2, (r0 + r1) / 2
+            p.append(box("gradin", (r1 - r0, 2 * rm * math.tan((a1 - a0) / 2) + 0.02, hh), (math.cos(am) * rm, math.sin(am) * rm, hh / 2),
+                         "chene" if rang else "cheneFonce", rot=(0, 0, am)))
         for i in range(nb):
             a = math.radians(-8 + 196 * i / (nb - 1))
             rm = (r0 + r1) / 2
-            x, y = hc[0] + math.cos(a) * rm, hc[1] + math.sin(a) * rm
-            deco.append(cyl("tige", 0.02, 0.26, (x, y, 0.14 + hh + 0.13), "metal", verts=5))
-            deco.append(sphere("agent", 0.1, (x, y, 0.14 + hh + 0.33), mat=couleurs[k_agent % 7], subdiv=1))
+            x, y = math.cos(a) * rm, math.sin(a) * rm
+            p.append(cyl("tige", 0.02, 0.26, (x, y, hh + 0.13), "metal", verts=5))
+            p.append(sphere("agent", 0.1, (x, y, hh + 0.33), mat=couleurs[k_agent % 7], subdiv=1))
             k_agent += 1
-    dur.append(cyl("pupitre", 0.22, 0.75, (hc[0] + 0.1, hc[1] + 0.25, 0.5), "bleuLabo", verts=8, r2=0.16))
-    deco.append(box("pupitreTablette", (0.5, 0.36, 0.04), (hc[0] + 0.1, hc[1] + 0.25, 0.9), "betonLabo"))
-    Z.solide((3.9, 2.3, 0.9), (*tourne(hc[0], hc[1] + 0.7, rz), 0.5), rz)
-    deco += plaque("cartelHemicycle", "Agents LLM · Hémicycle 12", "LLM agents · Hémicycle 12", (hc[0] - 0.2, hc[1] - 1.75, 0), larg=1.9)
-    Z.points.append(("ExpoHemicycle", (*tourne(hc[0] - 0.2, hc[1] - 2.2, rz), 1.0)))
+    p.append(cyl("pupitre", 0.22, 0.75, (0.1, 0.25, 0.375), "bleuLabo", verts=8, r2=0.16))
+    p.append(box("pupitreTablette", (0.5, 0.36, 0.04), (0.1, 0.25, 0.77), "betonLabo"))
+    return p, [((3.9, 2.3, 0.9), (0, 0.7, 0.45)), ((0.5, 0.5, 0.8), (0.1, 0.25, 0.4))]
 
-    # ---- poste 3, au fond à droite : le cylindre du nuage de points (segmentation de nuages 3D)
-    n_ = (3.25, 2.25)
-    dur.append(cyl("nuageSocle", 0.82, 0.5, (*n_, 0.38), "betonLaboOmbre", verts=14))
-    dur.append(cyl("nuageAnneau", 0.86, 0.08, (*n_, 0.65), "bleuLabo", verts=14))
-    deco.append(cyl("nuagePlateau", 0.7, 0.03, (*n_, 0.69), mat=LUMINEUX["ecran"], verts=14))
-    deco += maison_points(n_, 0.75)
-    deco.append(cyl("nuageVerre", 0.74, 1.5, (*n_, 1.45), mat="verreLabo", verts=14, caps=False))
-    deco.append(cyl("nuageChapeau", 0.84, 0.16, (*n_, 2.28), "betonLaboOmbre", verts=14))
-    Z.tubes.append((0.86, 2.3, (*tourne(*n_, rz), 1.2)))
-    deco += plaque("cartelNuage", "Nuages de points 3D · PointNet++", "3D point clouds · PointNet++", (n_[0] - 0.35, n_[1] - 1.35, 0), larg=2.3)
-    Z.points.append(("ExpoNuage", (*tourne(n_[0] - 0.35, n_[1] - 1.8, rz), 1.0)))
 
-    # ---- poste 4, à droite de l'entrée : le bureau, ses écrans, les baies de serveurs et les classeurs (RAG)
-    b = (3.3, -1.75)
-    dur.append(box("bureau", (0.9, 2.2, 0.07), (b[0] + 0.55, b[1], 0.86), "betonLabo", bevel=0.02))
-    for sy in (-1, 1):
-        dur.append(box("bureauPied", (0.8, 0.07, 0.74), (b[0] + 0.55, b[1] + sy * 1.0, 0.5), "bleuLabo"))
-    for sy in (-0.5, 0.5):
-        deco.append(box("ecranPied", (0.08, 0.08, 0.22), (b[0] + 0.78, b[1] + sy, 1.0), "sombre"))
-        deco.append(box("ecran", (0.05, 0.82, 0.5), (b[0] + 0.76, b[1] + sy, 1.33), "sombre", rot=(0, 0, -sy * 0.2)))
-        deco.append(box("ecranImage", (0.02, 0.74, 0.42), (b[0] + 0.725, b[1] + sy - 0.007 * sy, 1.33), mat=LUMINEUX["ecran"], rot=(0, 0, -sy * 0.2)))
-    deco.append(box("clavier", (0.2, 0.6, 0.03), (b[0] + 0.38, b[1], 0.91), "gris"))
-    deco.append(box("siege", (0.55, 0.55, 0.12), (b[0] - 0.25, b[1], 0.55), "bleuLabo", bevel=0.04))
-    deco.append(box("siegeDos", (0.1, 0.55, 0.6), (b[0] - 0.52, b[1], 0.9), "bleuLabo", bevel=0.04))
-    deco.append(cyl("siegePied", 0.05, 0.4, (b[0] - 0.25, b[1], 0.32), "metal", verts=6))
-    Z.solide((1.0, 2.3, 1.0), (*tourne(b[0] + 0.55, b[1], rz), 0.55), rz)
-    # deux baies de serveurs contre le fond, entre l'hémicycle et le cylindre
-    for k in range(2):
-        x = 0.35 + k * 0.85
-        dur.append(box("baie", (0.78, 0.7, 2.0), (x, hy - ep - 0.38, 1.14), "serveur", bevel=0.03))
+def poste_nuage():
+    """le cylindre de verre et son nuage de points (une petite maison, une couleur par classe)"""
+    p = [cyl("nuageSocle", 0.82, 0.5, (0, 0, 0.25), "betonLaboOmbre", verts=14),
+         cyl("nuageAnneau", 0.86, 0.08, (0, 0, 0.52), "bleuLabo", verts=14),
+         cyl("nuagePlateau", 0.7, 0.03, (0, 0, 0.56), mat=LUMINEUX["ecran"], verts=14)]
+    p += maison_points((0.0, 0.0), 0.62)
+    p.append(cyl("nuageVerre", 0.74, 1.5, (0, 0, 1.32), mat="verreLabo", verts=14, caps=False))
+    p.append(cyl("nuageChapeau", 0.84, 0.16, (0, 0, 2.15), "betonLaboOmbre", verts=14))
+    return p, [((1.6, 1.6, 2.2), (0, 0, 1.1))]
+
+
+def baies_serveurs(n=2):
+    """baies de serveurs, face avant vers -y : tiroirs sombres, voyants verts, cyan et or"""
+    p, c = [], []
+    for k in range(n):
+        x = (k - (n - 1) / 2) * 0.85
+        p.append(box("baie", (0.78, 0.7, 2.0), (x, 0, 1.0), "serveur", bevel=0.03))
         for j in range(7):
-            deco.append(box("tiroir", (0.66, 0.03, 0.2), (x, hy - ep - 0.745, 0.36 + j * 0.26), "sombre"))
-            deco.append(box("voyant", (0.05, 0.03, 0.05), (x - 0.24, hy - ep - 0.765, 0.36 + j * 0.26), mat=LUMINEUX["vert" if (j + k) % 3 else "cyan"]))
-            deco.append(box("voyant", (0.05, 0.03, 0.05), (x - 0.14, hy - ep - 0.765, 0.36 + j * 0.26), mat=LUMINEUX["cyan" if (j + k) % 2 else "or"]))
-    Z.solide((1.7, 0.8, 2.1), (*tourne(0.78, hy - ep - 0.38, rz), 1.15), rz)
-    # classeurs de documents sur une étagère basse, à gauche de l'entrée
-    e = (-3.6, -2.9)
-    dur.append(box("etagere", (1.9, 0.45, 0.85), (e[0], e[1], 0.55), "chene", bevel=0.02))
-    for k in range(9):
-        deco.append(box("classeur", (0.15, 0.3, 0.34 + 0.05 * (k % 3)), (e[0] - 0.72 + k * 0.18, e[1], 1.14 + 0.025 * (k % 3)),
-                        ("bleuLabo", "betonLaboOmbre", "phareBleu", "or", "menthe")[k % 5]))
-    Z.solide((1.9, 0.5, 1.2), (*tourne(e[0], e[1], rz), 0.6), rz)
-    deco += plaque("cartelRag", "RAG · assistant de cours", "RAG · course assistant", (b[0] - 1.25, b[1] + 0.2, 0), rz=-math.pi / 2, larg=1.8)
-    Z.points.append(("ExpoRag", (*tourne(b[0] - 1.7, b[1] + 0.2, rz), 1.0)))
-    # une plante dans l'angle
-    pl = (-4.1, -0.6)
-    deco.append(cyl("pot", 0.26, 0.42, (*pl, 0.35), "betonLaboOmbre", verts=8, r2=0.32))
-    for k in range(5):
-        a = k * math.tau / 5
-        deco.append(cyl("feuille", 0.14, 0.75, (pl[0] + math.cos(a) * 0.14, pl[1] + math.sin(a) * 0.14, 0.92), "feuille", verts=5, r2=0.0,
-                        rot=(math.cos(a) * 0.35, math.sin(a) * 0.35, 0)))
+            z = 0.22 + j * 0.26
+            p.append(box("tiroir", (0.66, 0.03, 0.2), (x, -0.365, z), "sombre"))
+            p.append(box("voyant", (0.05, 0.03, 0.05), (x - 0.24, -0.385, z), mat=LUMINEUX["vert" if (j + k) % 3 else "cyan"]))
+            p.append(box("voyant", (0.05, 0.03, 0.05), (x - 0.14, -0.385, z), mat=LUMINEUX["cyan" if (j + k) % 2 else "or"]))
+    c.append(((0.85 * n, 0.75, 2.0), (0, 0, 1.0)))
+    return p, c
 
-    put(dur + deco + haut, (0, 0, 0), rz)
-    Z.dur += dur
-    Z.deco += deco
-    Z.haut += haut
-    # collisions des murs : toute la hauteur, de part et d'autre de la porte
+
+def classeurs():
+    """étagère basse de chêne chargée de classeurs (les documents que le RAG consulte), face avant vers -y"""
+    p = [box("etagere", (1.3, 0.4, 0.8), (0, 0, 0.4), "chene", bevel=0.02),
+         box("etagereNiche", (1.18, 0.05, 0.3), (0, -0.19, 0.42), "cheneFonce")]
+    for k in range(7):
+        p.append(box("classeur", (0.14, 0.28, 0.32 + 0.05 * (k % 3)), (-0.5 + k * 0.165, 0, 0.96 + 0.025 * (k % 3)),
+                     ("bleuLabo", "betonLaboOmbre", "phareBleu", "or", "menthe")[k % 5]))
+    return p, [((1.3, 0.4, 1.2), (0, 0, 0.6))]
+
+
+def bac_lavande(long_=1.7):
+    """bac de chêne garni de lavande, posé sur le sol du dehors (z = 0)"""
+    p = [box("bac", (long_, 0.58, 0.42), (0, 0, 0.21), "cheneFonce", bevel=0.02),
+         box("bacRebord", (long_ + 0.06, 0.64, 0.05), (0, 0, 0.42), "chene", bevel=0.015),
+         box("terre", (long_ - 0.14, 0.44, 0.03), (0, 0, 0.445), "ecorce")]
+    n = int(long_ / 0.24)
+    for k in range(n):
+        x = (k + 0.5) / n * (long_ - 0.2) - (long_ - 0.2) / 2
+        p.append(sphere("touffe", 0.13, (x, R.uniform(-0.05, 0.05), 0.5), "olive", subdiv=1, scale=(1, 1, 0.7), smooth=False))
+        for j in range(2):
+            p.append(cyl("lavande", 0.055, R.uniform(0.3, 0.42), (x + R.uniform(-0.05, 0.05), -0.1 + 0.2 * j + R.uniform(-0.03, 0.03), 0.72),
+                         "lavandeIlot" if (k + j) % 2 else "lavande", verts=5, r2=0.015))
+    return p, [((long_, 0.58, 0.8), (0, 0, 0.4))]
+
+
+def labo():
+    """Le labo IA : un bâtiment comme les neuf autres (classe Bat de blender/batiments.py). On y entre par la porte,
+    le jeu efface son toit et ses murs hauts, et la pièce s'affiche seule (sources/yani/Salle.js). Dedans : quatre
+    postes, chacun avec sa borne (image et nom du projet), plus un coin salon. Repère local : la porte est en -y."""
+    spec = dict(ILOT["labo"], id="labo")
+    B = BT.Bat("labo", 3.6, spec)
+    w, d, H = B.w, B.d, B.H
+    hw, hd = w / 2, d / 2
+    DW, DH = BT.DW, BT.DH
+    B.shell("betonLabo", "parquetJoint", socle="betonLaboOmbre", porte="bleuLabo", plinthe="bleuLabo", mur_haut="betonLabo")
+    B.sol_parquet(("parquetMiel", "parquetMiel2", "parquetMiel3"), larg=0.3)
+
+    # ---- dehors : fenêtres bleutées, tasseaux de chêne, bandeau bleu, auvent, lampes
     for sx in (-1, 1):
-        Z.solide((cote + 0.9, ep, H), (*tourne(sx * (porte / 2 + (cote + 0.9) / 2), -hy + ep / 2, rz), H / 2), rz)
-        Z.solide((ep, D, H), (*tourne(sx * (hx - ep / 2), 0, rz), H / 2), rz)
-    Z.solide((W, ep, H), (*tourne(0, hy - ep / 2, rz), H / 2), rz)
-    Z.solide((W + 0.5, D + 0.5, 0.2), (0, 0, 0.02), rz)
-    for x, y, c, r_, f in ((g[0], g[1], "cyan", 4.2, 0.9), (hc[0], hc[1], "or", 3.4, 0.6), (n_[0], n_[1], "ecran", 3.2, 0.7),
-                           (b[0], b[1], "ecran", 3.0, 0.6), (0, -hy - 1.2, "chaud", 4.5, 0.9)):
-        Z.lum(*tourne(x, y, rz), c, r_, f)
-    Z.points.append(("Centre", (0, 0, 0)))
-    return Z.build(13)
+        B.window("front", sx * 3.6, 2.45, 1.5, 1.3, cadre="bleuLabo", teinte="cyan")
+    for f in ("left", "right"):
+        B.window(f, 0, 2.45, 3.0, 1.3, cadre="bleuLabo", teinte="cyan")
+    for sx in (-1, 1):
+        B.window("back", sx * 2.7, 2.5, 1.8, 1.1, cadre="bleuLabo", teinte="cyan", appui=False)
+    for z0, z1, liste in ((F + 0.34, CUT - 0.04, B.bas), (CUT + 0.04, H - 0.42, B.haut)):
+        for sx in (-1, 1):
+            for k in range(4):
+                liste.append(box("tasseau", (0.16, 0.07, z1 - z0), (sx * (1.55 + k * 0.36), -hd - 0.035, (z0 + z1) / 2), "chene" if k % 2 else "cheneFonce"))
+            for sy in (-1, 1):
+                for k in range(5):
+                    liste.append(box("tasseau", (0.07, 0.16, z1 - z0), (sx * (hw + 0.035), sy * (2.05 + k * 0.36), (z0 + z1) / 2), "chene" if k % 2 else "cheneFonce"))
+    B.haut += ceinture("bandeau", w + 0.12, d + 0.12, 0.3, (0, 0, H - 0.2), "bleuLabo", ep=0.4, bevel=0.03)
+    B.haut.append(box("auvent", (DW + 1.5, 1.1, 0.12), (0, -hd - 0.5, F + DH + 0.2), "bleuLabo", bevel=0.03))
+    for sx in (-1, 1):
+        B.haut.append(tuyau("tirant", [(sx * (DW / 2 + 0.6), -hd - 0.95, F + DH + 0.24), (sx * (DW / 2 + 0.6), -hd - 0.02, F + DH + 0.62)], 0.02, col="metal", seg=5))
+        BT.wall_lamp(B, "front", sx * 1.22, 2.62)
+    top = B.roof_flat("betonLabo", "bleuLabo", h=0.22, parapet=0.3)
+
+    # ---- toit : coupole vitrée, blocs techniques, parabole, enseigne
+    cy = 0.3
+    B.haut.append(cyl("coupoleSocle", 2.0, 0.22, (0, cy, top + 0.1), "bleuLabo", verts=12))
+    B.haut.append(tour("coupole", [(1.82, top + 0.2), (1.62, top + 0.82), (1.1, top + 1.36), (0.0, top + 1.62)], (0, cy, 0),
+                       mat="emissiveVitreBleue", seg=12, bouts=(False, False)))
+    for k in range(6):
+        a = k * math.tau / 6
+        pts = [(math.cos(a) * r, cy + math.sin(a) * r, z) for r, z in ((1.84, top + 0.2), (1.64, top + 0.83), (1.11, top + 1.38), (0.0, top + 1.65))]
+        B.haut.append(tuyau("arc", pts, 0.035, col="bleuLabo", seg=4))
+    B.haut.append(box("bloc", (1.5, 1.0, 0.5), (-3.2, -2.2, top + 0.25), "bleuPierre", bevel=0.04))
+    B.haut.append(box("grille", (1.1, 0.7, 0.05), (-3.2, -2.2, top + 0.52), "gris"))
+    B.haut.append(box("bloc", (1.2, 0.9, 0.42), (-3.4, 2.4, top + 0.21), "bleuLabo", bevel=0.04))
+    ax, ay = 3.5, 2.3
+    B.haut.append(cyl("antennePied", 0.3, 0.35, (ax, ay, top + 0.17), "gris", verts=8, r2=0.2))
+    B.haut.append(cyl("antenneMat", 0.07, 0.9, (ax, ay, top + 0.75), "metal", verts=6))
+    parabole = tour("parabole", [(0.0, 0.0), (0.5, 0.07), (0.95, 0.3)], (ax, ay, top + 1.3), col="blanc", seg=12, bouts=(False, False), lisse=50)
+    parabole.rotation_euler = (math.radians(52), 0, math.radians(-35))
+    parabole.modifiers.new("ep", "SOLIDIFY").thickness = 0.04
+    B.haut.append(parabole)
+    B.sign(("LABO IA", "AI LAB"), 0.46, top + 0.86, plaque="bleuNuit", lettres="cyan", y=-hd + 0.12)
+    for sx in (-1, 1):
+        B.haut.append(box("enseignePied", (0.1, 0.1, 0.5), (sx * 1.2, -hd + 0.12, top + 0.42), "bleuLabo"))
+
+    # ---- parvis : deux bacs de lavande contre la façade, de part et d'autre de la porte
+    for sx in (-1, 1):
+        pieces, cols = bac_lavande()
+        P = (sx * 3.0, -hd - 0.82, 0.0)
+        put(pieces, P, 0)
+        B.dehors += pieces
+        for size, c in cols:
+            B.solid(size, (P[0] + c[0], P[1] + c[1], c[2]))
+
+    # ---- poste 1, au centre : l'hologramme de graphe (graphes et explicabilité)
+    G = (0.8, 1.2)
+    B.add(poste_graphe(), G)
+    B.lum(*G, "cyan", 4.2, 0.9)
+    # ---- poste 2, au fond à gauche : l'hémicycle des agents
+    HC = (-2.6, 1.7)
+    B.add(poste_hemicycle(), HC)
+    B.lum(HC[0], HC[1], "or", 3.6, 0.6)
+    # ---- poste 3, au fond à droite : le nuage de points dans son cylindre
+    N = (3.4, 2.3)
+    B.add(poste_nuage(), N)
+    B.lum(*N, "ecran", 3.4, 0.8)
+    # ---- poste 4, contre le mur gauche : le bureau à deux écrans et les classeurs de documents (RAG)
+    Bu = (-hw + T + 0.5, -2.15)
+    B.add(M.bureau_double(), Bu, BT.GAUCHE)
+    B.add(M.chaise_bureau("tissuLabo"), (Bu[0] + 0.95, Bu[1]), BT.DROITE)
+    B.add(classeurs(), (-hw + T + 0.22, -0.3), BT.GAUCHE)
+    B.lum(Bu[0] + 0.8, Bu[1], "ecran", 3.2, 0.8)
+    # baies de serveurs contre le fond, une plante à côté
+    B.add(baies_serveurs(2), (1.35, hd - T - 0.37))
+    B.lum(1.35, hd - T - 1.2, "vert", 2.6, 0.5)
+    B.add(M.plante(1.15, "betonLaboOmbre", "feuille", 0.42), (-0.45, hd - T - 0.4))
+    B.add(M.plante(1.2, "betonLaboOmbre", "vertFonce", 0.4, genre="lames"), (hw - T - 0.4, hd - T - 0.4))
+
+    # les quatre bornes : image du projet et cartel, tournées vers la caméra de la salle
+    for nom, fr, en, ratio, larg, P in (
+            ("Graphe", "Graphes · explicabilité", "Graphs · explainability", 2.553, 1.6, (-0.8, -0.3)),
+            ("Hemicycle", "Agents LLM · Hémicycle 12", "LLM agents · Hémicycle 12", 1.5, 1.15, (-3.3, 0.15)),
+            ("Nuage", "Nuages de points 3D · PointNet++", "3D point clouds · PointNet++", 1.6, 1.15, (2.3, 0.6)),
+            ("Rag", "RAG · assistant de cours", "RAG · course assistant", 1.6, 1.15, (-2.3, -2.75))):
+        B.presentoir(borne(nom, fr, en, ratio, larg), P, FACE)
+        B.repere("Expo" + nom, *BT.devant(P, FACE, 0.78), F + 1.0)
+        B.lum(*BT.devant(P, FACE, 0.3), "ecran", 2.2, 0.5)
+
+    # ---- coin salon, à droite de l'entrée : canapé, table basse, lampe, plante, un pouf qu'on peut pousser
+    S = (hw - T - 0.5, -1.9)
+    B.add(M.tapis(2.3, 2.6, "tapisLabo", "bleuLabo", "tissuLabo"), (S[0] - 0.75, S[1]))
+    B.add(M.canape(1.9, "bleuLabo", "tissuLabo"), S, BT.DROITE)
+    B.add(M.table(0.6, 1.0, 0.36, "betonLabo", "metal"), (S[0] - 1.2, S[1]))
+    B.bas += [box("portable", (0.26, 0.36, 0.02), (S[0] - 1.2, S[1] + 0.1, F + 0.375), "ardoise", bevel=0.005),
+              cyl("tasse", 0.045, 0.09, (S[0] - 1.22, S[1] - 0.32, F + 0.405), "bleuLabo", verts=10),
+              box("carnet", (0.16, 0.22, 0.02), (S[0] - 1.1, S[1] - 0.3, F + 0.375), "or", rot=(0, 0, 0.4))]
+    BT.lampe(B, hw - T - 0.4, -0.55, "tapisLabo", "or", 3.4, 0.9)
+    B.add(M.plante(1.5, "betonLaboOmbre", "feuille", 0.45), (hw - T - 0.42, -3.28))
+    B.dynamic("pouf", M.pouf("tissuLabo"), (0.8, 0.8, 0.55), (2.1, -3.0), 0, mass=0.3)
+    return B.build()
 
 
 # ------------------------------------------------------------------ l'esplanade et le décor de l'îlot
@@ -509,16 +527,7 @@ def esplanade():
         planche += texte2("plancheTexte", fr, en, 0.2, (0, -0.045, 0), mat=LUMINEUX["blanc"], depth=0.0)
         put(planche, (px, py, z), rz)
         Z.dur += planche
-    # bacs de lavande de part et d'autre du chemin du labo
-    for s in (-1, 1):
-        d = r + 1.9
-        x, y = math.cos(al) * d - math.sin(al) * s * 1.9, math.sin(al) * d + math.cos(al) * s * 1.9
-        bac = [box("bac", (1.5, 0.6, 0.42), (0, 0, 0.21), "cheneFonce", bevel=0.02), box("terre", (1.36, 0.46, 0.05), (0, 0, 0.43), "ecorce")]
-        for k in range(5):
-            bac.append(cyl("lavande", 0.12, 0.5, (-0.52 + k * 0.26, R.uniform(-0.08, 0.08), 0.66), "lavandeIlot" if k % 2 else "lavande", verts=5, r2=0.03))
-        put(bac, (x, y, 0), al)
-        Z.dur += bac
-        Z.solide((1.5, 0.6, 0.6), (x, y, 0.3), al)
+    # (les bacs de lavande sont maintenant contre la façade du labo : ils tombaient derrière son mur)
     return Z.build(16)
 
 
@@ -540,9 +549,9 @@ def silhouette():
     parts.append(cyl("toit", 1.62, 1.55, (px, py, H_FUT + 3.2), "phareRouge", verts=8, r2=0.0, caps=False))
     bx, by = B["x"], -B["z"]
     rz = -math.radians(B["angle"])
-    labo_ = [box("labo", (B["w"], B["d"], 3.3), (0, 0, 1.7), "betonLabo"),
-             box("laboBandeau", (B["w"] + 0.3, B["d"] + 0.3, 0.4), (0, 0, 3.4), "bleuLabo"),
-             tour("coupole", [(1.82, 3.6), (1.3, 4.7), (0.0, 5.2)], (0, 0.3, 0), mat="emissiveVitreBleue", seg=6, bouts=(False, False))]
+    labo_ = [box("labo", (B["w"], B["d"], 3.6), (0, 0, 1.8), "betonLabo"),
+             box("laboBandeau", (B["w"] + 0.5, B["d"] + 0.5, 0.5), (0, 0, 3.75), "bleuLabo"),
+             tour("coupole", [(1.82, 4.0), (1.3, 5.0), (0.0, 5.45)], (0, 0.3, 0), mat="emissiveVitreBleue", seg=6, bouts=(False, False))]
     put(labo_, (bx, by, 0), rz)
     parts += labo_
     ob = merge("silhouette", parts)
