@@ -26,7 +26,8 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import ROOT, box, colorize, cyl, empty, export, face_uv, glow, merge, reset, tris  # noqa: E402
+from formes import lisser, tuyau  # noqa: E402
+from lib import ROOT, box, colorize, cyl, empty, export, face_uv, glow, merge, reset, sphere, torus, tris  # noqa: E402
 
 # le modèle v1 regardait -y et faisait 3,76 m : on le tourne vers +x et on le ramène
 # à la taille de la physique du moteur (2,6 × 1,7 m, roues de 0,4 m)
@@ -85,10 +86,13 @@ def apply_mods(ob):
     ob.select_set(False)
 
 
+ARCHES = (-1.22, 1.18)     # passages de roue (y du repère v1)
+
+
 def carrosserie():
     body = b("caisse", (1.92, 3.76, 0.7), (0, 0, 0.16), "bleu", bevel=0.2, seg=4)
     apply_mods(body)
-    for y in (-1.22, 1.18):
+    for y in ARCHES:
         cut = cyl("arche", 0.5, 3.0, v1(0, y, -0.5), "bleu", axis="Y", verts=32)
         mod = body.modifiers.new("arche", "BOOLEAN")
         mod.operation = "DIFFERENCE"
@@ -169,25 +173,57 @@ def main():
     cab, vit = habitacle()
     parts = [cab, vit]
     parts += [b(f"montant{s}", (0.06, 0.1, 0.62), (s * 0.79, 0.48, 0.84), "blanc") for s in (-1, 1)]
+    # pare-chocs sombres de tout-terrain, sabot de protection et crochets devant, calandre à lattes
     parts += [b("dessous", (1.7, 3.5, 0.1), (0, 0, -0.2), "sombre"),
-              b("parechocAv", (1.98, 0.3, 0.3), (0, -1.9, -0.06), "chrome", bevel=0.1),
-              b("parechocAr", (1.98, 0.3, 0.3), (0, 1.9, -0.06), "chrome", bevel=0.1),
-              b("calandre", (0.74, 0.06, 0.16), (0, -1.9, 0.2), "sombre", bevel=0.04),
+              b("parechocAv", (1.98, 0.3, 0.3), (0, -1.9, -0.06), "ardoise", bevel=0.1),
+              b("parechocAr", (1.98, 0.3, 0.3), (0, 1.9, -0.06), "ardoise", bevel=0.1),
+              b("sabot", (1.0, 0.36, 0.07), (0, -1.86, -0.235), "metal", bevel=0.02),
+              b("calandre", (0.74, 0.06, 0.2), (0, -1.9, 0.22), "sombre", bevel=0.04),
               b("plaqueAv", (0.5, 0.03, 0.12), (0, -2.06, -0.06), "blanc"),
-              b("plaqueAr", (0.5, 0.03, 0.12), (0, 2.06, -0.04), "blanc")]
+              b("plaqueAr", (0.42, 0.03, 0.12), (0.55, 2.06, -0.06), "blanc"),
+              cyl("echappement", 0.045, 0.2, v1(-0.6, 1.98, -0.2), "chrome", axis="X", verts=8)]
+    for dz in (-0.055, 0.0, 0.055):
+        parts.append(b("latte", (0.66, 0.03, 0.025), (0, -1.935, 0.22 + dz), "chrome"))
+    # pare-buffle : un arceau devant la calandre, une traverse
+    arceau = [v1(-0.4, -2.07, -0.02), v1(-0.4, -2.12, 0.34), v1(-0.3, -2.13, 0.45), v1(0.3, -2.13, 0.45), v1(0.4, -2.12, 0.34), v1(0.4, -2.07, -0.02)]
+    parts.append(tuyau("pareBuffle", arceau, 0.03, "ardoise", seg=6))
+    parts.append(tuyau("traverse", [v1(-0.4, -2.115, 0.22), v1(0.4, -2.115, 0.22)], 0.022, "ardoise", seg=6))
+    # roue de secours sur le hayon
+    sx_, sy_, sz_ = v1(0, 1.88, 0.32)
+    parts += [cyl("secours", 0.27, 0.15, (sx_ - 0.1, 0, sz_), "pneu", axis="X", verts=20, bevel=0.045, seg=2),
+              cyl("secoursJante", 0.15, 0.165, (sx_ - 0.1, 0, sz_), "blanc", axis="X", verts=14, bevel=0.015, seg=1),
+              cyl("secoursMoyeu", 0.06, 0.18, (sx_ - 0.1, 0, sz_), "chrome", axis="X", verts=8),
+              cyl("secoursSupport", 0.05, 0.1, (sx_ - 0.02, 0, sz_), "sombre", axis="X", verts=6)]
     for s in (-1, 1):
         parts += [b("retro", (0.2, 0.12, 0.14), (s * 0.98, -0.5, 0.66), "bleuNuit", bevel=0.04),
                   b("bras", (0.14, 0.05, 0.05), (s * 0.88, -0.5, 0.62), "sombre"),
-                  b("poignee", (0.03, 0.2, 0.05), (s * 0.965, 0.15, 0.42), "chrome")]
+                  b("poignee", (0.03, 0.2, 0.05), (s * 0.965, 0.15, 0.42), "chrome"),
+                  b("crochet", (0.07, 0.1, 0.07), (s * 0.42, -2.06, -0.13), "rouge", bevel=0.015),
+                  # marchepied entre les roues, joints des portières
+                  b("marchepied", (0.16, 1.32, 0.06), (s * 0.93, -0.02, -0.21), "sombre", bevel=0.02),
+                  b("joint", (0.012, 0.016, 0.3), (s * 0.961, -0.58, 0.16), "bleuNuit"),
+                  b("joint", (0.012, 0.016, 0.3), (s * 0.961, 0.44, 0.16), "bleuNuit")]
         parts.append(cyl("cerclage", 0.2 * SY, 0.05, v1(s * 0.6, -1.865, 0.28), "chrome", axis="X", verts=20))
+        # élargisseurs d'ailes : un arc sombre autour de chaque passage de roue
+        for y in ARCHES:
+            cx, cy, cz = v1(s * 0.975, y, -0.5)
+            arc_ = [(cx + math.cos(math.radians(a)) * 0.535, cy, cz + math.sin(math.radians(a)) * 0.535) for a in range(26, 155, 16)]
+            parts.append(tuyau("elargisseur", arc_, 0.062, "sombre", seg=4, phase=math.pi / 4))
+    # galerie : deux barres sur quatre pieds
     for i, y in enumerate((0.05, 0.85)):
         parts.append(b("barre", (1.3, 0.07, 0.06), (0, y, 1.3), "sombre", bevel=0.02))
         for s in (-1, 1):
             parts.append(b("pied", (0.06, 0.07, 0.12), (s * 0.6, y, 1.24), "sombre"))
-    # une planche de surf / skate sur le toit : petit clin d'œil aux patins
-    parts.append(b("planche", (0.5, 1.5, 0.06), (0, 0.45, 1.38), "orange", bevel=0.03))
-    parts.append(b("bande", (0.12, 1.5, 0.065), (0, 0.45, 1.385), "blanc"))
+    # une planche de surf sur le toit : petit clin d'œil aux patins. Un ovale allongé, une bande claire au
+    # milieu, un aileron et deux sangles
+    pl = v1(0, 0.45, 1.385)
+    parts.append(sphere("planche", 1.0, pl, "orange", subdiv=2, scale=(0.62, 0.25, 0.035)))
+    parts.append(sphere("bande", 1.0, pl, "blanc", subdiv=2, scale=(0.585, 0.055, 0.039)))
+    parts.append(b("aileron", (0.03, 0.2, 0.12), (0, 1.0, 1.45), "sombre", bevel=0.01))
+    for y in (0.05, 0.85):
+        parts.append(b("sangle", (0.56, 0.05, 0.085), (0, y, 1.385), "sombre", bevel=0.02))
     body = merge("body", parts)
+    lisser(body, 40)
 
     lights = merge("headlights", [cyl("phare", 0.16 * SY, 0.08, v1(s * 0.6, -1.88, 0.28), mat="emissiveWhiteRadialGradient", axis="X", verts=20) for s in (-1, 1)])
     face_uv(lights)
@@ -221,17 +257,29 @@ def main():
     # ------------------------------------------------ roue modèle
     container = empty("wheelContainer", (0, 0, 0))
     cylinder = empty("wheelCylinder", (0, 0, 0), parent=container)
-    tire = cyl("pneu", WHEEL_R, 0.34, (0, 0, 0), "noir", axis="Y", verts=26, bevel=0.09, seg=3)
-    hub = cyl("moyeu", 0.08, 0.38, (0, 0, 0), "sombre", axis="Y", verts=12)
-    wheel = merge("wheel", [tire, hub])
-    for p in wheel.data.polygons:
-        p.use_smooth = True
+    # pneu à crampons : les pavés dépassent sur les deux épaules, en quinconce. La roue est la même des
+    # deux côtés (le moteur la retourne à gauche).
+    R_PNEU = WHEEL_R - 0.012
+    roue = [cyl("pneu", R_PNEU, 0.34, (0, 0, 0), "pneu", axis="Y", verts=28, bevel=0.085, seg=3),
+            cyl("moyeu", 0.065, 0.39, (0, 0, 0), "chrome", axis="Y", verts=10, bevel=0.012, seg=1)]
+    N_CRAMPONS = 14
+    for k in range(N_CRAMPONS * 2):
+        a = k / (N_CRAMPONS * 2) * math.tau
+        cote = 1 if k % 2 else -1
+        roue.append(box("crampon", (0.1, 0.15, 0.035), (math.cos(a) * (R_PNEU - 0.002), cote * 0.085, math.sin(a) * (R_PNEU - 0.002)), "noir",
+                        rot=(0, math.pi / 2 - a, 0)))
+    for cote in (-1, 1):
+        # bord de jante chromé et cinq trous sombres, de chaque côté
+        roue.append(torus("rebord", 0.25, 0.022, (0, cote * 0.176, 0), "chrome", rot=(math.pi / 2, 0, 0), major=20, minor=5))
+        for k in range(5):
+            a = k / 5 * math.tau + 0.3
+            roue.append(cyl("trou", 0.042, 0.02, (math.cos(a) * 0.15, cote * 0.181, math.sin(a) * 0.15), "sombre", axis="Y", verts=8))
+    wheel = merge("wheel", roue)
+    lisser(wheel, 40)
     wheel.parent = cylinder
-    rim_parts = [cyl("jante", 0.24, 0.36, (0, 0, 0), "blanc", axis="Y", verts=20, bevel=0.025)]
-    for k in range(5):
-        a = k / 5 * math.tau
-        rim_parts.append(box("rayon", (0.05, 0.38, 0.17), (math.cos(a) * 0.13, 0, math.sin(a) * 0.13), "blanc", rot=(0, -a, 0)))
+    rim_parts = [cyl("jante", 0.245, 0.36, (0, 0, 0), "blanc", axis="Y", verts=20, bevel=0.03, seg=2)]
     rim = merge("wheelPainted", rim_parts)
+    lisser(rim, 40)
     uv_vertical(rim)
     rim.data.materials.clear()
     rim.data.materials.append(bpy.data.materials.get("carrosserie"))
