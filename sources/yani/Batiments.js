@@ -86,7 +86,8 @@ class Batiment extends Area
         if(!this.images.length)
             return
         const d = this.dimensions
-        const rayon = Math.max(d.largeur ?? 10, d.profondeur ?? 10) * 0.5 + 30
+        // le grand panneau du CV se voit de loin : son image arrive plus tôt (elle est déjà là au départ)
+        const rayon = this.id === 'cv' ? 80 : Math.max(d.largeur ?? 10, d.profondeur ?? 10) * 0.5 + 30
         let compte = 0
         this.game.ticker.events.on('tick', () =>
         {
@@ -363,10 +364,12 @@ class Batiment extends Area
             for(const item of interieurs)
                 item.group.visible = dedans
         }, 15)
+        // un point par repère : le panneau du CV en a deux du même nom, un devant chaque face
         for(const [ cle, items ] of this.references.getStartingWith('point'))
+        for(const repere of items)
         {
             const item = this.game.interactivePoints.create(
-                items[0].position,
+                repere.position,
                 t(ETIQUETTES[cle] ?? cle),
                 InteractivePoints.ALIGN_RIGHT,
                 InteractivePoints.STATE_CONCEALED,
@@ -379,6 +382,9 @@ class Batiment extends Area
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
             )
+            // le panneau du CV fait 9 m de large : on peut le lire sans se coller au milieu
+            if(this.id === 'cv')
+                item.rayon = 4.5
             // pendant la pêche, c'est Peche.js qui écoute la touche : le point se retire tout à fait
             if(this.id === 'peche')
             {
