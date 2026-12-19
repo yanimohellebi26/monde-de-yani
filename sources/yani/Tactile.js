@@ -495,6 +495,18 @@ export class Tactile
         b.patins.element.classList.toggle('allume', !!pieton.patins)
         b.course.element.classList.toggle('allume', this.verrou)
 
+        // « Interagir » : un panneau ouvert d'un appui (CV, présentoir, porte) retire le bouton, et le point
+        // reste ouvert ; à la fermeture, rien ne le remettait tant qu'on ne ressortait pas de son rayon.
+        // Tant qu'un point est ouvert à côté et qu'on joue, le bouton est là (comme la touche E).
+        const points = game.interactivePoints
+        const point = points?.activeItem
+        if(point && point.state === points.constructor.STATE_OPEN && this.inputs.filters.has('wandering') && !game.salle?.occupe)
+        {
+            const boutons = this.inputs.interactiveButtons
+            if(!boutons.list.has('interact'))
+                boutons.addItems([ 'interact' ])
+        }
+
         if(this.actif && game.view)
             game.view.focusPoint.isTracking = true
     }

@@ -163,9 +163,10 @@ html.is-mode-touch .touch-buttons .overlay { display: none !important; }
 .yani-tactile .contexte .voiture { background: #6fc3ff; }
 .yani-tactile .contexte .unstuck { background: rgba(16, 22, 44, 0.86); color: #eef1ff; border: 2px solid rgba(238, 241, 255, 0.7); }
 
-/* paysage : peu de hauteur, les boutons de contexte passent à gauche de la grappe */
+/* paysage : peu de hauteur, les boutons de contexte passent à gauche de la grappe, au-delà de
+   Klaxon et Vue (qui vont jusqu'à 222 px du bord de la grappe) : à 170 px, Klaxon recouvrait Descendre */
 @media (max-height: 520px) {
-    .yani-tactile .contexte { right: 170px; bottom: 0; }
+    .yani-tactile .contexte { right: 236px; bottom: 0; }
 }
 
 /* ------------------------------------------------------------ voisins */
