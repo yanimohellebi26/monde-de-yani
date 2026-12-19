@@ -126,6 +126,14 @@ for pt in GEN["ponts"]:
     (ax, az), (bx, bz) = pt["a"], pt["b"]
     for f in (0, 0.25, 0.5, 0.75, 1):
         taken.append((ax + (bx - ax) * f, az + (bz - az) * f, pt["w"]))
+# îlot du phare (blender/archipel.py) : rien sur l'esplanade, ni dans le labo, ni au pied du phare
+ILOT_NO = next((i for i in L.get("archipel", {}).get("ilots", []) if i["id"] == "no"), None)
+if ILOT_NO:
+    _e, _f, _b = ILOT_NO["esplanade"], ILOT_NO["phare"], ILOT_NO["labo"]
+    taken.append((_e["x"], _e["z"], _e["r"] + 1.6))
+    taken.append((_f["x"], _f["z"], 7.0))
+    taken.append((_b["x"], _b["z"], max(_b["w"], _b["d"]) / 2 + 2.2))
+    taken.append(((_b["x"] + _e["x"]) / 2, (_b["z"] + _e["z"]) / 2, 3.0))
 i0 = CIRCUIT["depart"]
 (x0, z0), (tx0, tz0), (nx0, nz0) = CIRCUIT["pts"][i0], CIRCUIT["tang"][i0], CIRCUIT["norm"][i0]
 for k in range(-2, 2):
@@ -137,7 +145,8 @@ out = {k: [] for k in ["oak", "birch", "cherry", "bushes", "flowers", "poleLight
 
 def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=9000, where=None, eau=3.0, large=True):
     n = 0
-    for _ in range(tries):
+    # le monde est passé de 192 à 264 m : autant de tirages utiles qu'avant sur l'île
+    for _ in range(int(tries * (SIZE / 192) ** 2)):
         if n >= count:
             break
         x, z = rnd.uniform(-HALF + 6, HALF - 6), rnd.uniform(-HALF + 6, HALF - 6)
@@ -220,7 +229,7 @@ fx0, fx1 = t["x"] - t["straight"] / 2 - t["r"] - t["w"] - 1, t["x"] + t["straigh
 x = fx0
 while x <= fx1:
     z = t["z"] - t["r"] - t["w"] - 5.8
-    if abs(x - t["x"]) > 2.6:  # entrée face au chemin
+    if abs(x - t["x"]) > 3.6 and loin_eau(x, z, 2.0):  # entrée face au pont ; pas de barrière sur la grève
         out["fences"].append([round(x, 2), 1.04, round(z, 2), 0, 1])
     x += 2.14
 
@@ -255,7 +264,8 @@ def pyramid(cx, cz, ang, base):
 
 
 # dans les dégagements du circuit (on y arrive lancé) et çà et là
-for (wx, wz, ang, cols, rows) in ((78, -60, 70, 6, 4), (26, -60, -10, 5, 3), (-30, 24, 80, 4, 3)):
+# (les deux premiers murs sont dans les dégagements du circuit : ils ont suivi l'îlot, décalé de +14, −16)
+for (wx, wz, ang, cols, rows) in ((92, -76, 70, 6, 4), (40, -76, -10, 5, 3), (-30, 24, 80, 4, 3)):
     x, z = place_libre(wx, wz, cols * 0.7 + 1)
     wall(x, z, math.radians(ang), cols, rows)
 for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (44, 26, 10, 3), (-58, 12, 30, 3)):
@@ -294,6 +304,29 @@ scatter("oak", 5, 3.4, need=0.3, margin=3, tries=20000, where=lambda x, z: dans_
 scatter("bushes", 26, 1.4, need=0.3, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=20000, where=lambda x, z: dans_boucle(x, z, 6.0))
 scatter("flowers", 30, 0.8, need=0.4, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False, tries=20000, where=lambda x, z: dans_boucle(x, z, 5.5))
 
+# l'îlot du phare : quelques bouleaux et buissons au nord, des fleurs partout, un banc tourné vers le large
+if ILOT_NO:
+    _cn = np.array(ile.ilots()[[i["id"] for i in L["archipel"]["ilots"]].index("no")]["contour"])
+
+
+    def sur_ilot_no(x, z):
+        dedans = False
+        n_ = len(_cn)
+        for i_ in range(n_):
+            (ax, az), (bx, bz) = _cn[i_], _cn[(i_ + 1) % n_]
+            if (az > z) != (bz > z) and x < ax + (bx - ax) * (z - az) / (bz - az):
+                dedans = not dedans
+        return dedans
+
+
+    _bx, _bz = _e["x"] + 1.6, _e["z"] - _e["r"] - 1.9
+    if free(_bx, _bz, 0.4) and loin_eau(_bx, _bz, 2.0):
+        out["benches"].append([round(_bx, 2), BANC_Y, round(_bz, 2), round(face(_bx, _bz, _bx + 6, _bz - 10), 3), BANC])
+        taken.append((_bx, _bz, 1.6))
+    scatter("birch", 4, 2.8, need=0.3, margin=3, tries=20000, eau=3.0, where=sur_ilot_no)
+    scatter("bushes", 9, 1.4, need=0.3, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=20000, where=sur_ilot_no)
+    scatter("flowers", 16, 0.8, need=0.4, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=1.5, large=False, tries=20000, where=sur_ilot_no)
+
 # ---------- points de réapparition (le premier est celui du départ) ----------
 # le véhicule avance selon +x : pour regarder vers l'angle a (0 = nord), rotation = pi/2 - a
 def heading(a_deg):
@@ -317,6 +350,10 @@ _pe = L["peche"]
 out["respawns"].append(["peche", round(_pe["x0"] + 3.5, 2), 0.5, round(_pe["z"] - 2.5, 2), heading(270)])
 # à côté du départ de la piste de bowling, tourné vers les quilles (demandé par la carte : épingle « Bowling »)
 out["respawns"].append(["bowling", round(bo["x"] + 6.0, 2), 0.5, round(bo["z0"] - 1.0, 2), heading(180)])  # à 2,5 m du râtelier de boules
+
+# sur l'esplanade de l'îlot du phare, tourné vers le labo (épingle « Phare et labo IA » de la carte)
+if ILOT_NO:
+    out["respawns"].append(["phare", round(_e["x"] + 0.6, 2), 0.5, round(_e["z"], 2), heading(270)])
 
 # ---------- trajet de la tornade : un tour de l'île à 60 m du centre ----------
 for i in range(16):
