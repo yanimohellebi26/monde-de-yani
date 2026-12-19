@@ -140,7 +140,10 @@ export class Flowers
         {
             instance(this.instanceMatrix).toStack()
 
-            return positionLocal.add(vec3(wind.x, 0, wind.y).mul(multiplier))
+            // Yani : une fleur hors de l'herbe (route, vibreur, dalles, pied d'un bâtiment) est enterrée,
+            // d'après la même carte du terrain que l'herbe (audit, chapitre 13, § 1.1)
+            const herbe = this.game.terrain.terrainNode(positionLocal.xz).g.step(0.5)
+            return positionLocal.add(vec3(wind.x, 0, wind.y).mul(multiplier)).sub(vec3(0, herbe.oneMinus().mul(3), 0))
         })()
 
         // Debug
