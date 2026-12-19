@@ -821,7 +821,19 @@ def musee():
     B = Bat("musee", 5.0)
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
-    B.shell("blanc", "pierre", socle="pierre", porte="boisFonce", plinthe="pierre")
+    B.shell("blanc", "marbreJoint", socle="pierre", porte="boisFonce", plinthe="pierre")
+    # dallage de marbre clair en damier doux, quelques dalles veinées
+    B.sol_dalles(("marbre", "marbre2"), 1.2, 0.018)
+    for i in range(-6, 6):
+        for j in range(-5, 5):
+            if RS.random() < 0.38:
+                x0, y0 = i * 1.2 + 0.1, j * 1.2 + 0.2
+                if abs(x0 + 0.5) > hw - T - 0.7 or abs(y0 + 0.4) > hd - T - 0.7:
+                    continue
+                a, b_ = RS.uniform(0.1, 0.5), RS.uniform(0.5, 0.9)
+                B.revetement.append(M.bande(x0 + 0.05, y0 + a * 0.8, x0 + 0.95, y0 + b_ * 0.8, 0.035, F + SOL + 0.006, "marbreVeine"))
+                if RS.random() < 0.5:
+                    B.revetement.append(M.bande(x0 + 0.4, y0 + 0.05, x0 + 0.7, y0 + (a + b_) * 0.4, 0.022, F + SOL + 0.006, "marbreVeine"))
     # portique : plateforme, colonnes, fronton
     B.bas.append(box("parvis", (w + 0.8, 2.4, F), (0, -hd - 1.2, F / 2), "pierre", bevel=0.04))
     B.solid((w + 0.8, 2.4, F), (0, -hd - 1.2, F / 2))
@@ -831,6 +843,22 @@ def musee():
         column(B, x, -hd - 1.4, 0.3, F, H, "blanc")
     B.haut.append(box("entablement", (w + 0.9, d + 2.9, 0.55), (0, -1.2, H + 0.27), "pierre", bevel=0.04))
     B.haut.append(gable("fronton", w + 0.9, d + 2.9, 1.7, (0, -1.2, H + 0.55), "blanc", overhang=0.15))
+    # la façade sous le portique : un soubassement de pierre, un encadrement de porte à fronton, deux
+    # bannières d'exposition (des formes, pas de titre : rien d'inventé) et deux lanternes
+    for sx in (-1, 1):
+        lg_ = hw - DW / 2 - 0.3
+        B.bas.append(box("soubassement", (lg_, 0.08, 0.85), (sx * (DW / 2 + 0.3 + lg_ / 2), -hd - 0.04, F + 0.425), "pierre", bevel=0.02))
+        B.split("pilastrePorte", (0.34, 0.16, DH + 0.1), (sx * (DW / 2 + 0.34), -hd - 0.08, F + (DH + 0.1) / 2), "pierre")
+        bx = sx * 3.3
+        B.haut += [box("banniereTringle", (1.1, 0.06, 0.06), (bx, -hd - 0.08, 4.25), "laiton"),
+                   box("banniere", (0.95, 0.03, 2.3), (bx, -hd - 0.06, 3.08), "velours" if sx < 0 else "indigo"),
+                   box("banniereBas", (0.95, 0.05, 0.06), (bx, -hd - 0.06, 1.92), "laiton"),
+                   cyl("motifRond", 0.26, 0.02, (bx, -hd - 0.085, 3.55), "creme", axis="Y", verts=16),
+                   box("motifBarre", (0.6, 0.02, 0.07), (bx, -hd - 0.085, 2.9), "creme"),
+                   box("motifBarre", (0.4, 0.02, 0.07), (bx, -hd - 0.085, 2.72), "laiton")]
+        wall_lamp(B, "front", sx * 1.75, 2.75)
+    B.haut += [box("frontonPorte", (DW + 1.1, 0.2, 0.2), (0, -hd - 0.1, F + DH + 0.28), "pierre", bevel=0.03),
+               gable("frontonPorteHaut", DW + 1.0, 0.2, 0.36, (0, -hd - 0.1, F + DH + 0.38), "pierreFonce")]
     for sx in (-1, 1):
         for u in (-2.2, 2.2):
             B.window("left" if sx < 0 else "right", u, 2.8, 1.0, 2.0, cadre="pierre", croisillon=True)
@@ -873,10 +901,14 @@ def musee():
             fr = M.cadre_dore(1.5, 1.1)
             put(fr, (x + 0.1 * -sx, y, F + 1.45), rz)
             B.bas.extend(fr)
-    for k, (x, kind, col) in enumerate(((-2.8, "boule", "or"), (0, "anneau", "rose"), (2.8, "pile", "bleu"))):
+    # trois sculptures dessinées (une flamme torse, un nœud, des galets en équilibre) sur des socles de pierre
+    for k, (x, kind, col) in enumerate(((-2.8, "noeud", "turquoise"), (0, "flamme", "laiton"), (2.8, "galets", "ardoise"))):
         B.add(M.socle_sculpture(kind, col), (x, -0.6))
     B.add(M.potelets(4, 1.3), (0, hd - T - 2.1))
-    B.add(M.banc_musee(2.2), (0, -2.4))
+    # les bancs ne sont plus dans l'axe de la porte : vu de la rue, le banc sombre barrait l'entrée à mi-hauteur.
+    # Ils font face aux cimaises des côtés
+    for sx in (-1, 1):
+        B.add(M.banc_musee(2.0), (sx * 4.2, 1.0 if sx < 0 else 0.4), PI / 2)
     # deux petits chevalets tournés vers la caméra
     for k, P in enumerate(((-5.0, -1.0), (1.4, -3.6))):
         B.add(M.chevalet(), P, FACE)
