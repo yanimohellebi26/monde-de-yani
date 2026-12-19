@@ -21,12 +21,13 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (LAYOUT, LUMINEUX, ROOT, box, ceinture, collider, colorize, cyl, ecrire_lumieres, empty, export, face_uv,  # noqa: E402
-                 frustum, gable, glow, image_plane, langues, lumiere, merge, polar, put, reset, sphere, texte, texte2,
-                 torus, tris, tube, write_palette)
+from lib import (LAYOUT, LUMINEUX, REPLI, ROOT, box, ceinture, collider, colorize, cyl, ecrire_lumieres, empty, export, face_uv,  # noqa: E402
+                 frustum, gable, glow, image_plane, langues, lumiere, materiau_repli, merge, new_object, place, polar, put, reset,
+                 sphere, texte, texte2, torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
 
 PI = math.pi
@@ -35,10 +36,67 @@ PI = math.pi
 # face ; ce qui est adossé au mur droit se voit de dos.
 FACE = 0.22 * PI
 R = random.Random(3)
+RS = random.Random(11)   # tirages des sols et des détails ajoutés : à part, pour ne pas décaler ceux de R
 F = 0.3            # dessus du socle
+SOL = 0.02         # dessus du revêtement de sol (lames, dalles, nattes) au-dessus du socle
 T = 0.3            # épaisseur des murs
 CUT = F + 1.2      # hauteur des murs bas (vue en coupe)
 DW, DH = 1.7, 2.7  # porte
+
+
+def box_v(name, size, loc, col, bevel=0.02):
+    """boîte dont seules les arêtes verticales sont adoucies : deux moitiés empilées (bas et haut d'un
+    chambranle, d'un battant) se raccordent sans encoche à la hauteur de coupe"""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    aretes = [e for e in bm.edges if abs(e.verts[0].co.x - e.verts[1].co.x) < 1e-6 and abs(e.verts[0].co.y - e.verts[1].co.y) < 1e-6]
+    bmesh.ops.bevel(bm, geom=aretes, offset=bevel, segments=1, affect="EDGES", profile=0.5)
+    ob = new_object(name, bm)
+    colorize(ob, col)
+    return place(ob, loc)
+
+
+def vitre(name, ww, wh, y, mat, arc=False, seg=10):
+    """le verre d'une fenêtre : un plan tourné vers -y, avec son demi-disque si la fenêtre est cintrée.
+    UV : u de 0 à 1 de gauche à droite, v de 0 (bas) à 1 (haut) sur toute la hauteur, arc compris"""
+    bm = bmesh.new()
+    pts = [(-ww / 2, -wh / 2), (ww / 2, -wh / 2), (ww / 2, wh / 2)]
+    if arc:
+        pts += [(math.cos(k / seg * PI) * ww / 2, wh / 2 + math.sin(k / seg * PI) * ww / 2) for k in range(1, seg)]
+    pts.append((-ww / 2, wh / 2))
+    f = bm.faces.new([bm.verts.new((x, y, z)) for x, z in pts])
+    bm.normal_update()
+    if f.normal.y > 0:
+        f.normal_flip()
+    ob = new_object(name, bm)
+    me = ob.data
+    haut = wh + (ww / 2 if arc else 0)
+    uv = me.uv_layers.new(name="UVMap").data
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            uv[li].uv = (co.x / ww + 0.5, (co.z + wh / 2) / haut)
+    me.materials.append(materiau_repli(mat))
+    return ob
+
+
+def arc_cadre(name, r0, r1, y0, y1, z, col, seg=10):
+    """demi-couronne (linteau cintré d'une fenêtre) entre les rayons r0 et r1, de y0 (devant) à y1"""
+    bm = bmesh.new()
+    rangs = []
+    for k in range(seg + 1):
+        a = k / seg * PI
+        c, s_ = math.cos(a), math.sin(a)
+        rangs.append([bm.verts.new((c * r, y, z + s_ * r)) for r, y in ((r0, y0), (r1, y0), (r1, y1), (r0, y1))])
+    for k in range(seg):
+        a, b = rangs[k], rangs[k + 1]
+        for j in range(4):
+            bm.faces.new((a[j], a[(j + 1) % 4], b[(j + 1) % 4], b[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = new_object(name, bm)
+    colorize(ob, col)
+    return ob
 
 
 class Bat:
@@ -52,6 +110,8 @@ class Bat:
         self.dehors = []
         self.dyn, self.images, self.points = [], [], []
         self.n = 0
+        self.nv = 0     # compteur de vitres : trois sur cinq s'allument la nuit
+        self.revetement = []   # quads du sol (M.nappe)
 
     def monde(self, x, y):
         """point local du bâtiment vers les coordonnées (x, z) du jeu"""
@@ -123,7 +183,7 @@ class Bat:
             empty("ball", (0, 0, size[2] / 2), (size[2], size[2], size[2]), parent=o)
         else:
             collider(o, size, (0, 0, size[2] / 2))
-        o.location = (P[0], P[1], P[2] if len(P) > 2 else F)
+        o.location = (P[0], P[1], P[2] if len(P) > 2 else F + SOL)
         o.rotation_euler.z = rz
         self.dyn.append(o)
 
@@ -139,8 +199,14 @@ class Bat:
         mur_haut = mur_haut or mur
         self.bas.append(box("socle", (w + 0.8, d + 0.8, F), (0, 0, F / 2), socle, bevel=0.05))
         self.bas.append(box("marche", (DW + 1.6, 0.7, F * 0.5), (0, -hd - 0.75, F * 0.25), socle, bevel=0.04))
-        self.bas.append(box("sol", (w - 2 * T + 0.02, d - 2 * T + 0.02, 0.03), (0, 0, F + 0.015), sol))
+        # fond du sol : la couleur des joints. Le revêtement (lames, dalles, nattes : self.sol_*) vient 1,5 cm
+        # au-dessus ; tapis et nattes posés par-dessus dépassent encore (avant, le sol épais de 3 cm les cachait)
+        self.bas.append(box("sol", (w - 2 * T + 0.02, d - 2 * T + 0.02, 0.01), (0, 0, F + 0.0), sol))
         self.solid((w + 0.8, d + 0.8, F), (0, 0, F / 2))
+        # on marche sur le revêtement, pas dessous
+        self.solid((w - 2 * T, d - 2 * T, SOL), (0, 0, F + SOL / 2))
+        # seuil de pierre dans l'embrasure de la porte
+        self.bas.append(box("seuil", (DW + 0.1, T + 0.1, 0.03), (0, -hd + T / 2, F + 0.012), socle))
 
         def murs(z0, z1, col, partie):
             hz = z1 - z0
@@ -159,11 +225,14 @@ class Bat:
         murs(CUT, H, mur_haut, self.haut)
         self.haut.append(box("linteau", (DW, T, H - (F + DH)), (0, -hd + T / 2, (F + DH + H) / 2), mur_haut))
         # dessus des murs bas (la tranche visible quand on est dedans)
-        for size, loc in [((w, T + 0.04, 0.05), (0, hd - T / 2, CUT)), ((T + 0.04, d, 0.05), (-hw + T / 2, 0, CUT)),
-                          ((T + 0.04, d, 0.05), (hw - T / 2, 0, CUT)),
-                          ((hw - DW / 2, T + 0.04, 0.05), (-(hw + DW / 2) / 2, -hd + T / 2, CUT)),
-                          ((hw - DW / 2, T + 0.04, 0.05), ((hw + DW / 2) / 2, -hd + T / 2, CUT))]:
-            self.bas.append(box("arase", size, loc, "creme"))
+        # elle reste en retrait d'un centimètre dans l'épaisseur du mur : avant, elle débordait de 2 cm et
+        # traçait une ligne claire à mi-hauteur tout autour de la façade
+        ea = T - 0.02
+        for size, loc in [((w - 0.02, ea, 0.05), (0, hd - T / 2, CUT)), ((ea, d - 2 * T - 0.0, 0.05), (-hw + T / 2, 0, CUT)),
+                          ((ea, d - 2 * T - 0.0, 0.05), (hw - T / 2, 0, CUT)),
+                          ((hw - DW / 2 - 0.02, ea, 0.05), (-(hw + DW / 2) / 2, -hd + T / 2, CUT)),
+                          ((hw - DW / 2 - 0.02, ea, 0.05), ((hw + DW / 2) / 2, -hd + T / 2, CUT))]:
+            self.bas.append(box("arase", size, (loc[0], loc[1], CUT - 0.024), "creme"))
         if plinthe:
             for size, loc in [((w + 0.1, T + 0.1, 0.3), (0, hd - T / 2, F + 0.15)),
                               ((T + 0.1, d + 0.1, 0.3), (-hw + T / 2, 0, F + 0.15)),
@@ -182,35 +251,78 @@ class Bat:
         hb = CUT - F
         for sx in (-1, 1):
             xj = sx * (DW / 2 + 0.08)
-            self.bas.append(box("chambranle", (0.16, T + 0.14, hb), (xj, -hd + T / 2, F + hb / 2), porte, bevel=0.02))
-            self.haut.append(box("chambranle", (0.16, T + 0.14, DH - hb), (xj, -hd + T / 2, CUT + (DH - hb) / 2), porte, bevel=0.02))
+            # seules les arêtes verticales sont adoucies : le bas et le haut se raccordent sans encoche
+            self.bas.append(box_v("chambranle", (0.16, T + 0.14, hb), (xj, -hd + T / 2, F + hb / 2), porte, 0.02))
+            self.haut.append(box_v("chambranle", (0.16, T + 0.14, DH - hb), (xj, -hd + T / 2, CUT + (DH - hb) / 2), porte, 0.02))
             xb, yb = sx * (DW / 2 - 0.05), -hd + T + DW / 4
-            self.bas.append(box("battant", (0.07, DW / 2 - 0.04, hb - 0.04), (xb, yb, F + 0.04 + (hb - 0.04) / 2), porte, bevel=0.015))
-            self.haut.append(box("battant", (0.07, DW / 2 - 0.04, DH - 0.08 - hb), (xb, yb, CUT + (DH - 0.08 - hb) / 2), porte, bevel=0.015))
+            self.bas.append(box_v("battant", (0.07, DW / 2 - 0.04, hb - 0.04), (xb, yb, F + 0.04 + (hb - 0.04) / 2), porte, 0.015))
+            self.haut.append(box_v("battant", (0.07, DW / 2 - 0.04, DH - 0.08 - hb), (xb, yb, CUT + (DH - 0.08 - hb) / 2), porte, 0.015))
             self.bas.append(sphere("poignee", 0.04, (sx * (DW / 2 - 0.1), -hd + T + DW / 2 - 0.1, F + 1.05), "or", subdiv=1))
         self.haut.append(box("chambranle", (DW + 0.32, T + 0.14, 0.18), (0, -hd + T / 2, F + DH + 0.09), porte, bevel=0.02))
         self.bas.append(box("paillasson", (DW, 0.6, 0.02), (0, -hd - 0.3, F + 0.01), "cuir"))
         self.lum_dehors(0, -hd - 1.0, "or", 3.6, 0.7)
 
-    def window(self, face, u, zc, ww, wh, cadre="blanc", verre="emissiveOrangeRadialGradient", arc=False, croisillon=True, appui=True):
-        p = [box("cadre", (ww + 0.24, T + 0.1, wh + 0.24), (0, 0, 0), cadre, bevel=0.025),
-             glow("vitre", (ww, T + 0.16, wh), (0, 0, 0), verre)]
-        if appui:
-            p.append(box("appui", (ww + 0.45, T + 0.34, 0.1), (0, -0.03, -wh / 2 - 0.15), cadre, bevel=0.02))
+    def verre(self, allumee=None):
+        """nom du matériau de la prochaine vitre : vitreA (allumée la nuit) pour trois vitres sur cinq, sinon vitreB"""
+        if allumee is None:
+            allumee = "ABAAB"[self.nv % 5] == "A"
+        self.nv += 1
+        return "vitreA" if allumee else "vitreB"
+
+    def window(self, face, u, zc, ww, wh, cadre="blanc", verre=None, arc=False, croisillon=True, appui=True, allumee=None, teinte="or"):
+        """fenêtre : un cadre épais qui sort de 13 cm du mur, le verre 9 cm en retrait du cadre (l'embrasure fait
+        une ombre), des meneaux devant le verre. Le verre est vitreA ou vitreB : le jeu les relie au jour et à la
+        nuit (le paramètre « verre » des anciens appels, un matériau lumineux, n'est plus utilisé)."""
+        mat = self.verre(allumee)
+        ep, sail = 0.12, 0.13          # largeur du cadre, saillie devant le mur
+        yv = -0.04                     # le verre, 4 cm devant le mur (les murs sont pleins) et 9 cm derrière le cadre
+        yc = -sail / 2
+        p = [vitre("vitre", ww, wh, yv, mat, arc)]
+        for sx in (-1, 1):
+            p.append(box("cadre", (ep, sail, wh + (0 if arc else 2 * ep)), (sx * (ww + ep) / 2, yc, 0), cadre))
+        p.append(box("cadre", (ww + (2 * ep if arc else 0), sail, ep), (0, yc, -(wh + ep) / 2), cadre))
         if arc:
-            p.append(cyl("arc", ww / 2 + 0.12, T + 0.1, (0, 0, wh / 2), cadre, axis="Y", verts=18))
-            g = cyl("vitreArc", ww / 2, T + 0.14, (0, 0, wh / 2), mat=verre, axis="Y", verts=18)
-            face_uv(g)
-            p.append(g)
+            p.append(arc_cadre("arc", ww / 2, ww / 2 + ep, -sail, 0, wh / 2, cadre))
+        else:
+            p.append(box("cadre", (ww, sail, ep), (0, yc, (wh + ep) / 2), cadre))
+        if appui:
+            p.append(box("appui", (ww + 0.5, sail + 0.14, 0.09), (0, -(sail + 0.14) / 2, -wh / 2 - ep - 0.045), cadre, bevel=0.02))
         if croisillon:
-            for s in (-1, 1):
-                p.append(box("meneau", (0.06, 0.04, wh + (ww / 2 if arc else 0)), (0, s * (T / 2 + 0.09), (ww / 4 if arc else 0)), cadre))
-                p.append(box("traverse", (ww, 0.04, 0.06), (0, s * (T / 2 + 0.09), wh * 0.12), cadre))
+            # meneaux : un montant, une traverse (deux pour une grande baie), 2 cm en retrait du cadre
+            ym, em = (yv - sail + 0.02) / 2 - 0.0, sail - 0.02 + yv
+            p.append(box("meneau", (0.055, em, wh + (ww / 2 if arc else 0)), (0, ym, (ww / 4 if arc else 0)), cadre))
+            p.append(box("traverse", (ww, em, 0.055), (0, ym, wh / 2 if arc else wh * 0.14), cadre))
+            if ww > 2.4:
+                for sx in (-1, 1):
+                    p.append(box("meneau", (0.055, em, wh), (sx * ww / 4, ym, 0), cadre))
         P, rz = self.face(face, u, zc)
         put(p, P, rz)
         self.haut.extend(p)
-        teinte = {"emissiveOrangeRadialGradient": "or", "emissivePurpleRadialGradient": "rose", "emissiveBlueRadialGradient": "cyan"}.get(verre, "or")
-        self.lum_dehors(P[0] + math.sin(rz) * 1.5, P[1] - math.cos(rz) * 1.5, teinte, 3.2 + ww * 0.6, 0.6)
+        # seules les vitres allumées la nuit font un halo sur le parvis
+        if mat == "vitreA":
+            self.lum_dehors(P[0] + math.sin(rz) * 1.5, P[1] - math.cos(rz) * 1.5, teinte, 3.2 + ww * 0.6, 0.6)
+
+    def baie(self, ww, wh, P, cadre="ardoise", allumee=None, meneaux=1, ep=0.07):
+        """petite baie hors des murs principaux (lucarne, étage) : le verre et son cadre, face -y, en P"""
+        mat = self.verre(allumee)
+        p = [vitre("vitre", ww, wh, 0.0, mat)]
+        for sx in (-1, 1):
+            p.append(box("cadre", (ep, 0.1, wh + 2 * ep), (sx * (ww + ep) / 2, -0.04, 0), cadre))
+        for sz in (-1, 1):
+            p.append(box("cadre", (ww, 0.1, ep), (0, -0.04, sz * (wh + ep) / 2), cadre))
+        for k in range(meneaux):
+            p.append(box("meneau", (0.045, 0.06, wh), ((k + 1) * ww / (meneaux + 1) - ww / 2, -0.035, 0), cadre))
+        put(p, P, 0)
+        self.haut.extend(p)
+
+    def sol_parquet(self, tons, **kw):
+        """lames de parquet sur tout le sol de la pièce"""
+        hw, hd = self.w / 2 - T, self.d / 2 - T
+        self.revetement += M.sol_parquet(-hw, -hd, hw, hd, tons, z=F + SOL, rng=RS, **kw)
+
+    def sol_dalles(self, tons, pas=1.0, joint=0.015):
+        hw, hd = self.w / 2 - T, self.d / 2 - T
+        self.revetement += M.sol_dalles(-hw, -hd, hw, hd, tons, pas, joint, z=F + SOL)
 
     def roof_flat(self, col, bord, h=0.25, parapet=0.45, debord=0.25):
         w, d, H = self.w, self.d, self.H
@@ -250,6 +362,8 @@ class Bat:
         rot = Matrix.Rotation(-math.radians(self.angle), 4, "Z")
         textes = langues([self.haut])
         textes_bas = langues([self.bas, self.dehors])
+        if self.revetement:
+            self.bas.append(M.nappe("revetement", self.revetement))
         bas = merge(f"basPhysicalFixed__{self.id}", self.bas)
         for size, loc, rz in self.cols:
             collider(bas, size, loc, rz if isinstance(rz, tuple) else (0, 0, rz))
@@ -298,34 +412,114 @@ class Bat:
         return root
 
 
+def fut_cannele(name, r, h, loc, col, cannelures=12, creux=0.86):
+    """fût de colonne cannelé : un prisme en étoile douce (arêtes vives, creux entre elles), sans dessus ni dessous"""
+    bm = bmesh.new()
+    n = cannelures * 2
+    bas, haut = [], []
+    for k in range(n):
+        a = k / n * math.tau
+        rr = r if k % 2 == 0 else r * creux
+        bas.append(bm.verts.new((math.cos(a) * rr, math.sin(a) * rr, -h / 2)))
+        haut.append(bm.verts.new((math.cos(a) * rr * 0.94, math.sin(a) * rr * 0.94, h / 2)))
+    for k in range(n):
+        bm.faces.new((bas[k], bas[(k + 1) % n], haut[(k + 1) % n], haut[k]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = new_object(name, bm)
+    colorize(ob, col)
+    return place(ob, loc)
+
+
 def column(B, x, y, r, h0, h1, col, base="pierre"):
-    B.bas.append(box("base", (r * 2.6, r * 2.6, 0.22), (x, y, h0 + 0.11), base, bevel=0.03))
-    z0, z1 = h0 + 0.22, h1 - 0.22
-    if z0 < CUT:
-        B.bas.append(cyl("fut", r, CUT - z0, (x, y, (z0 + CUT) / 2), col, verts=14))
-    B.haut.append(cyl("fut", r, z1 - CUT, (x, y, (CUT + z1) / 2), col, verts=14))
-    B.haut.append(box("chapiteau", (r * 2.6, r * 2.6, 0.22), (x, y, h1 - 0.11), base, bevel=0.03))
+    """colonne dorique : plinthe carrée, tore, fût cannelé qui s'affine, échine et tailloir"""
+    B.bas.append(box("base", (r * 2.7, r * 2.7, 0.16), (x, y, h0 + 0.08), base, bevel=0.03))
+    B.bas.append(cyl("tore", r * 1.22, 0.1, (x, y, h0 + 0.21), base, verts=16, bevel=0.03))
+    z0, z1 = h0 + 0.26, h1 - 0.34
+    # le fût s'affine de bas en haut : les deux moitiés (bas, haut) gardent le même profil à la coupe
+    conic = lambda z: 1 - 0.06 * (z - z0) / (z1 - z0)  # noqa: E731
+    for partie, za, zb in ((B.bas, z0, CUT), (B.haut, CUT, z1)):
+        f = fut_cannele("fut", r * conic(za), zb - za, (x, y, (za + zb) / 2), col)
+        k = conic(zb) / conic(za) / 0.94
+        for v in f.data.vertices:
+            if v.co.z > 0:
+                v.co.x *= k
+                v.co.y *= k
+        partie.append(f)
+    B.haut.append(cyl("echine", r * 0.98, 0.14, (x, y, h1 - 0.27), base, verts=16, r2=r * 1.3))
+    B.haut.append(box("tailloir", (r * 2.8, r * 2.8, 0.2), (x, y, h1 - 0.1), base, bevel=0.03))
     B.solid((r * 2.2, r * 2.2, h1 - h0), (x, y, (h0 + h1) / 2))
 
 
-def planter(B, x, y, w=1.0, d=0.5, col="boisFonce", fleurs=True):
-    B.dehors.append(box("bac", (w, d, 0.45), (x, y, F + 0.225), col, bevel=0.03))
-    for k in range(int(w / 0.25)):
-        B.dehors.append(sphere("buis", R.uniform(0.17, 0.23), (x - w / 2 + 0.15 + k * 0.25, y + R.uniform(-0.05, 0.05), F + 0.55), "vert", subdiv=1, smooth=False))
+def fleur(x, y, z, col, h=0.2, penche=0.0):
+    """fleur sur sa tige : une corolle à six pétales tournée vers la rue, un cœur jaune, une feuille"""
+    p = [cyl("tige", 0.012, h, (x, y, z + h / 2), "feuille", verts=4, caps=False),
+         cyl("corolle", 0.075, 0.03, (x + penche, y - 0.02, z + h), col, verts=6, r2=0.03, rot=(-0.9, 0, 0)),
+         sphere("coeur", 0.028, (x + penche, y - 0.035, z + h + 0.012), "jaune", subdiv=1),
+         sphere("feuille", 0.06, (x + 0.04, y, z + h * 0.45), "vert", subdiv=1, scale=(1.2, 0.5, 0.25), smooth=False)]
+    return p
+
+
+def massif(x0, x1, y, z, fleurs=("rose", "jaune", "blanc"), haut=0.26, liste=None):
+    """feuillage d'une jardinière : des touffes rondes de deux verts, des fleurs sur tige, du lierre qui retombe"""
+    p = []
+    n = max(2, int((x1 - x0) / 0.24))
+    for k in range(n):
+        x = x0 + (k + 0.5) * (x1 - x0) / n
+        r = RS.uniform(0.13, 0.17)
+        o = sphere("touffe", r, (x, y + RS.uniform(-0.03, 0.03), z + r * 0.55), "vert" if k % 2 else "feuille", subdiv=2, scale=(1.1, 0.95, 0.8))
+        p.append(o)
         if fleurs and k % 2 == 0:
-            B.dehors.append(sphere("fleur", 0.07, (x - w / 2 + 0.15 + k * 0.25, y - 0.12, F + 0.68), R.choice(["rose", "jaune", "rouge", "blanc"]), subdiv=1))
+            p += fleur(x + RS.uniform(-0.04, 0.04), y - 0.1, z + 0.05, RS.choice(fleurs), haut + RS.uniform(-0.04, 0.05), RS.uniform(-0.02, 0.02))
+    for x in (x0 + 0.05, x1 - 0.05):
+        p.append(sphere("lierre", 0.1, (x, y - 0.16, z - 0.06), "vertFonce", subdiv=1, scale=(0.9, 0.5, 1.3), smooth=False))
+    return p
+
+
+def planter(B, x, y, w=1.0, d=0.5, col="boisFonce", fleurs=True, teintes=("rose", "jaune", "blanc")):
+    """bac de bois à lattes, pieds, terre, et un massif de buis fleuri (ou de buis seul)"""
+    B.dehors.append(box("bac", (w, d, 0.4), (x, y, F + 0.25), col, bevel=0.03))
+    B.dehors.append(box("rebord", (w + 0.06, d + 0.06, 0.05), (x, y, F + 0.455), col, bevel=0.015))
+    B.dehors.append(box("terre", (w - 0.1, d - 0.1, 0.02), (x, y, F + 0.47), "ecorce"))
+    for sx in (-1, 1):
+        B.dehors.append(box("pied", (0.08, d - 0.06, 0.06), (x + sx * (w / 2 - 0.1), y, F + 0.03), col))
+    B.dehors += massif(x - w / 2 + 0.06, x + w / 2 - 0.06, y, F + 0.47, teintes if fleurs else None)
     B.solid((w, d, 0.9), (x, y, F + 0.45))
 
 
-def wall_lamp(B, face, u, z, mat="emissiveOrangeRadialGradient"):
-    p = [box("support", (0.1, 0.25, 0.1), (0, -0.12, 0), "noir"),
-         box("cage", (0.26, 0.26, 0.36), (0, -0.3, -0.1), "noir"),
-         glow("lumiere", (0.2, 0.2, 0.3), (0, -0.3, -0.1), mat)]
+def wall_lamp(B, face, u, z, mat="emissiveLanterne"):
+    """lanterne de façade : une potence de fer, une cage à quatre montants, un verre qui s'allume la nuit
+    (emissiveLanterne : éteint le jour), un chapeau et un fleuron"""
+    p = [box("platine", (0.14, 0.03, 0.3), (0, -0.015, 0.02), "noir", bevel=0.01),
+         box("potence", (0.04, 0.3, 0.04), (0, -0.16, 0.14), "noir"),
+         box("jambe", (0.03, 0.22, 0.03), (0, -0.11, 0.05), "noir", rot=(0.75, 0, 0)),
+         cyl("anneau", 0.02, 0.08, (0, -0.3, 0.09), "noir", verts=5),
+         frustum("chapeau", 0.3, 0.3, 0.08, 0.08, 0.1, (0, -0.3, -0.02), "noir"),
+         box("fond", (0.22, 0.22, 0.03), (0, -0.3, -0.36), "noir"),
+         sphere("fleuron", 0.03, (0, -0.3, -0.39), "laiton", subdiv=1)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(box("montant", (0.022, 0.022, 0.33), (sx * 0.1, -0.3 + sy * 0.1, -0.185), "noir"))
+    p.append(glow("verre", (0.18, 0.18, 0.3), (0, -0.3, -0.185), mat))
     P, rz = B.face(face, u, z)
     put(p, P, rz)
     B.haut.extend(p)
     if face == "front":
         B.lum_dehors(u, -B.d / 2 - 0.9, "chaud", 4.0, 0.9)
+
+
+def arbre_pot(B, x, y, pot="terreCuite", feuillage=("olive", "vert", "feuille"), h=1.5):
+    """arbuste en pot (olivier taillé) : pot de terre cuite évasé, tronc qui se tord, trois boules de feuilles lisses"""
+    z = F
+    p = [cyl("pot", 0.2, 0.42, (x, y, z + 0.21), pot, r2=0.3, verts=12),
+         cyl("col", 0.32, 0.07, (x, y, z + 0.44), "terreCuiteFonce", verts=12, bevel=0.015),
+         cyl("terre", 0.27, 0.02, (x, y, z + 0.47), "ecorce", verts=12),
+         cyl("soucoupe", 0.26, 0.03, (x, y, z + 0.015), "terreCuiteFonce", verts=12),
+         M.tube_courbe("tronc", [(x, y, z + 0.45), (x + 0.04, y, z + 0.75), (x - 0.03, y + 0.02, z + 1.05), (x + 0.01, y, z + h - 0.25)],
+                       [0.045, 0.04, 0.035, 0.03], "ecorce", cotes=6)]
+    for k, (dx, dy, dz, r) in enumerate(((0, 0, 0, 0.4), (0.24, -0.05, -0.2, 0.26), (-0.22, 0.06, -0.14, 0.28), (0.05, 0.08, 0.3, 0.24))):
+        p.append(sphere("feuillage", r, (x + dx, y + dy, z + h + dz), feuillage[k % len(feuillage)], subdiv=2, scale=(1, 1, 0.85)))
+    B.dehors += p
+    B.solid((0.6, 0.6, 1.6), (x, y, z + 0.8))
 
 
 GAUCHE, DROITE, FOND, AVANT = PI / 2, -PI / 2, 0.0, PI   # rotation d'un meuble adossé à ce mur (il regarde la pièce)
@@ -1161,6 +1355,8 @@ def arcade():
 
 def main():
     reset()
+    for nom in REPLI:
+        materiau_repli(nom)
     write_palette(os.path.join(ROOT, "static", "yani", "palette.png"))
     roots = []
     for fn in (biblio, cine, disques, musee, gym, ecrits, anime, bureau, arcade):
