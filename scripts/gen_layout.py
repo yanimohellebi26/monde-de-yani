@@ -48,7 +48,14 @@ L = {
  ],
  "circuit": {"w": 8, "depart": 1, "pts": dec([
    [7, -71.2], [22, -71.5], [48, -71], [64, -65], [71, -50], [70, -30], [63, -16], [49, -9.5],
-   [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]], NE)},
+   [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]], NE),
+   # circuit v2 (sprint 3). Distances en mètres le long de la piste, comptées depuis la ligne (négatif = avant).
+   # stands : voie des stands du côté intérieur. ecart = distance de son axe à l'axe de la piste ; entree et
+   # sortie = début et fin de chaque raccord ; box = où l'on s'arrête ; garages = centre de chaque garage.
+   # drs : zones marquées de chevrons, où Circuit.js pousse la voiture pendant un tour chronométré.
+   "stands": {"ecart": 7.8, "w": 3.6, "entree": [-19, -8.5], "sortie": [13.5, 24], "box": 4.0,
+              "garages": [-2, 4, 10], "garage": {"largeur": 6, "profondeur": 3.2, "hauteur": 2.3}, "arret": 2.0},
+   "drs": [{"debut": 110, "fin": 136}]},
  # place centrale, façon Bellecour : une esplanade rectangulaire sans rien au milieu. x, z = centre ; demiX, demiZ =
  # demi-côtés ; bordure = largeur de la promenade pavée (ouest, sud, est ; au nord, la place touche la route) ;
  # r = rayon du cercle qui l'entoure, pour les scripts qui veulent seulement savoir où elle est.
@@ -84,6 +91,15 @@ L = {
  "spawn": {"x": round(20 - PADDOCK_L * 0.5, 2), "z": 11.1, "angle": 0},
  "track": {"x": -50 + SO[0], "z": 56 + SO[1], "straight": 16, "r": 9, "w": 3},
  "pool": {"x": -50 + SO[0], "z": 56 + SO[1], "w": 14, "d": 6},
+ # Car-Foot (sprint 3) : mini-stade à l'ouest de la piste, grand axe nord-sud. x, z = centre du terrain ; demiX,
+ # demiZ = demi-côtés du terrain de jeu (murs compris dehors) ; coin = pan coupé des angles ; mur = hauteur des
+ # parois (muret de bois puis vitre). Une cage au milieu de chaque petit côté. entrees = ouvertures du mur est,
+ # côté piste. Le ballon est posé au centre. Lu par blender/terrains.py, sources/yani/CarFoot.js, terrain.py,
+ # placements.py et carte.py.
+ "carfoot": {"x": -103, "z": 83, "demiX": 10, "demiZ": 16, "coin": 3, "mur": 2.4,
+             "but": {"largeur": 7, "hauteur": 3.2, "profondeur": 2.6},
+             "entrees": [{"z": 75, "largeur": 5}, {"z": 91, "largeur": 5}],
+             "ballon": {"rayon": 1.0}},
  "buildings": [
    B("arcade", -28, -38, 270),
    B("biblio", -60, -59, 315),
@@ -107,6 +123,9 @@ L = {
    {"id": "acces-circuit", "w": 6, "pts": [[36, 2], [38, -3], [40, -8], [44, -18], [47.2, -26]]},
    {"id": "pont-sport", "w": 5.5, "pts": [[-64, 32], [-64, 40], [-64, 48], [-64, 56], [-64, 61.5]]},
    {"id": "pont-phare", "w": 5.5, "pts": [[-71, -30], [-78, -31.47], [-88, -33.57], [-98, -35.67], [-104, -36.93]]},
+   # du pont des sports au Car-Foot : terre battue, le long du rivage nord de l'îlot puis du mur est du stade
+   {"id": "vers-carfoot", "w": 3.6, "type": "chemin", "pts": [[-64, 61.2], [-74, 60.2], [-84, 60.6], [-89.6, 64],
+                                                             [-91.2, 70], [-91.2, 78], [-91.2, 86], [-91.2, 93]]},
  ],
  "archipel": {
    "chenal": 10,
@@ -117,9 +136,11 @@ L = {
       "contour": [[4, -90], [20, -96], [40, -96.5], [62, -96], [84, -91], [95, -76], [97, -60], [95, -44], [88, -28],
                   [72, -18], [56, -16.5], [44, -17], [30, -21], [17, -36], [13, -52], [4, -62], [0, -75]]},
      {"id": "so", "nom": {"fr": "Îlot des sports", "en": "Sports islet"}, "pont": "pont-sport", "charge": "depart",
-      "centre": [-64, 79], "rayon": 36,
-      "contour": [[-82, 58], [-64, 56.5], [-46, 58], [-36, 66], [-35, 80], [-40, 93], [-52, 100], [-68, 101],
-                  [-84, 97], [-92, 84], [-92, 68]]},
+      # agrandi vers l'ouest au sprint 3 pour le Car-Foot ; la piste et la piscine n'ont pas bougé
+      "centre": [-80, 82], "rayon": 51,
+      "contour": [[-120, 59.5], [-104, 56.5], [-84, 55.5], [-64, 55], [-46, 57], [-36, 66], [-35, 80], [-40, 93],
+                  [-52, 100], [-68, 101], [-82, 101.5], [-93, 108], [-108, 110.5], [-120, 107], [-123.5, 92],
+                  [-123.5, 72]]},
      {"id": "no", "nom": {"fr": "Îlot du phare", "en": "Lighthouse islet"}, "pont": "pont-phare", "charge": "demande",
       "centre": [-109, -39], "rayon": 26, "plage": 2.6, "herbe": 0.95,
       "contour": [[-108, -60], [-98, -55], [-94.5, -44], [-94.5, -32], [-98, -22], [-108, -18], [-118, -22],

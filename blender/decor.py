@@ -26,6 +26,7 @@ from lib import (LUMINEUX, ROOT, VERS_CAMERA, box, collider, colorize, cyl, ecri
                  glow, image_plane, langues, lumiere, merge, new_object, place, polar, put, reset, sphere, texte,
                  texte2, torus, tris, tube, write_palette)
 import place as esplanade  # noqa: E402 — « place » est déjà la fonction de pose de lib.py
+import terrains  # noqa: E402 — Car-Foot et circuit v2 (sprint 3)
 
 import json  # noqa: E402
 
@@ -598,25 +599,7 @@ def circuit():
                      Z.loc(pts[i][0] + norms[i][0] * d1, pts[i][1] + norms[i][1] * d1, 0.055)]
             Z.plat.append(_maillage("vibreur", verts, [(0, 1, 2, 3)], "rouge" if rouge else "blanc"))
 
-    # piles de pneus à l'extérieur des virages les plus serrés
-    i = 0
-    while i < n:
-        if not zone[i]:
-            i += 1
-            continue
-        j = i
-        while j < n and zone[j]:
-            j += 1
-        k = max(range(i, j), key=lambda q: abs(C["courb"][q]))
-        dehors = -1 if C["courb"][k] > 0 else 1   # virage à droite : l'extérieur est à gauche
-        for dk in (-6, -3, 0, 3, 6):
-            q = (k + dk) % n
-            if "sec" in C and not C["sec"][q][0 if dehors < 0 else 1]:
-                continue  # le bord du virage donne sur l'eau : pas de pneus qui flottent
-            x = pts[q][0] + norms[q][0] * dehors * (w / 2 + 3.2)
-            z = pts[q][1] + norms[q][1] * dehors * (w / 2 + 3.2)
-            Z.dur += pile_pneus(Z, x, z, 3 if dk % 2 == 0 else 2)
-        i = j
+    # les murs de pneus à l'extérieur des virages sont posés par terrains.circuit_v2 (plus bas)
 
     # ligne de départ en damier et grille
     i0 = C["depart"]
@@ -652,8 +635,7 @@ def circuit():
              texte("CIRCUIT", "CIRCUIT", 0.46, (-0.42, 0, hp), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
              texte("CIRCUIT2", "CIRCUIT", 0.46, (0.42, 0, hp), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
              box("panneauFeux", (0.2, 3.2, 0.7), (-0.2, 0, hp - 0.85), "noir", bevel=0.04)]
-    for k in range(5):
-        port.append(glow("feu", (0.12, 0.42, 0.42), (-0.32, (k - 2) * 0.62, hp - 0.85), "emissiveRedRadialGradient"))
+    # les cinq feux sont des objets séparés (terrains.feux_de_depart) : Circuit.js les allume un par un
     put(port, P, rz)
     Z.dur += port
     Z.lum(P[0], P[1], "rouge", 8.0, 0.7)
@@ -661,24 +643,9 @@ def circuit():
         lx, ly = -math.sin(rz) * s_ * ecart, math.cos(rz) * s_ * ecart
         Z.solide((0.5, 0.5, hp), (P[0] + lx, P[1] + ly, hp / 2), rz)
 
-    # tribune dans l'herbe intérieure, face à la ligne droite
-    tri = []
-    long_ = 14.0
-    for r in range(3):
-        y = -(w / 2 + 3.4 + r * 0.9)
-        hz = 0.38 * (r + 1)
-        tri.append(box("gradin", (long_, 0.9, hz), (0, y, hz / 2), "pierre"))
-        tri.append(box("siege", (long_ - 0.4, 0.45, 0.1), (0, y + 0.15, hz + 0.05), ["rouge", "blanc", "bleu"][r]))
-    for s_ in (-1, 1):
-        for y in (-(w / 2 + 3.0), -(w / 2 + 5.7)):
-            tri.append(cyl("pilier", 0.08, 3.6, (s_ * (long_ / 2 - 0.3), y, 1.8), "metal", verts=6))
-    tri.append(box("toit", (long_ + 0.6, 3.6, 0.14), (0, -(w / 2 + 4.35), 3.65), "rouge", bevel=0.03, rot=(-0.12, 0, 0)))
-    tri.append(box("toitBord", (long_ + 0.6, 0.1, 0.32), (0, -(w / 2 + 2.6), 3.6), "blanc"))
-    Pt = Z.loc(x0 - tx * 10, z0 - tz * 10)
-    put(tri, Pt, rz)
-    Z.dur += tri
-    cy = -(w / 2 + 4.3)
-    Z.solide((long_, 3.0, 1.2), (Pt[0] - math.sin(rz) * cy, Pt[1] + math.cos(rz) * cy, 0.6), rz)
+    # circuit v2 : feux de départ, voie des stands et bâtiment (les spectateurs de l'ancienne tribune sont sur
+    # son toit), zone DRS, murs de pneus, tableau des temps, podium
+    terrains.circuit_v2(Z, C, P, rz, hp)
 
     # point d'interaction : au bord de la grille, côté tribune
     px, pz = x0 - tx * 3 + nx * (w / 2 + 1.6), z0 - tz * 3 + nz * (w / 2 + 1.6)
@@ -1468,6 +1435,7 @@ def main():
     reset()
     roots = [*esplanade.zones(Zone, GEN), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
              *panneaux_routiers(), observatoire(), bivouac()]
+    roots.append(terrains.carfoot(Zone))
     export(os.path.join(ROOT, "static", "yani", "decor.glb"), roots)
     write_palette(os.path.join(ROOT, "static", "yani", "palette.png"))
     ecrire_lumieres("decor")

@@ -122,6 +122,41 @@ def dessiner(nom):
     a_ = monde_vers_px(x - nx * ci["w"] / 2, z - nz * ci["w"] / 2)
     b_ = monde_vers_px(x + nx * ci["w"] / 2, z + nz * ci["w"] / 2)
     d.line([a_, b_], fill=pal["ligne"], width=10)
+    # circuit v2 : voie des stands, emplacement de l'arrêt, toit du bâtiment des stands (blender/terrains.py)
+    st = ci.get("stands")
+    if st:
+        d.line([monde_vers_px(x, z) for x, z in st["pts"]], fill=teinte("#5a6380", pal["lumiere"]), width=int(st["w"] / SIZE * N), joint="curve")
+        bx_ = st["box"]
+        d.polygon(rectangle(bx_["x"], bx_["z"], bx_["longueur"], bx_["largeur"], 0), outline=teinte("#f2c230", pal["lumiere"]), width=3)
+        g_ = st["garages"]
+        gm = g_[len(g_) // 2]
+        lg = math.dist((g_[0]["x"], g_[0]["z"]), (g_[-1]["x"], g_[-1]["z"])) + st["garage"]["largeur"]
+        toit = rectangle(gm["x"], gm["z"], lg + 0.5, st["garage"]["profondeur"] + 0.5, 0)
+        d.polygon([(x + 6, z + 8) for x, z in toit], fill=pal["ombre"])
+        d.polygon(toit, fill=teinte("#c3c9d4", pal["lumiere"]), outline=teinte("#2a3f7a", pal["lumiere"]), width=4)
+    # Car-Foot : pelouse en bandes, parois, cages (bleue au nord, rouge au sud), rond central
+    cf = L.get("carfoot")
+    if cf:
+        dx_, dz_, k_ = cf["demiX"], cf["demiZ"], cf["coin"]
+        contour = [(-dx_ + k_, -dz_), (dx_ - k_, -dz_), (dx_, -dz_ + k_), (dx_, dz_ - k_), (dx_ - k_, dz_), (-dx_ + k_, dz_), (-dx_, dz_ - k_), (-dx_, -dz_ + k_)]
+        px_ = [monde_vers_px(cf["x"] + x, cf["z"] + z) for x, z in contour]
+        d.polygon([(x + 6, z + 8) for x, z in px_], fill=pal["ombre"])
+        d.polygon(px_, fill=teinte("#58a84c", pal["lumiere"]))
+        for b_ in range(-dz_ + 4, dz_, 8):
+            demi = dx_ - 0.3
+            (ax, az), (bx, bz) = monde_vers_px(cf["x"] - demi, cf["z"] + b_), monde_vers_px(cf["x"] + demi, cf["z"] + min(b_ + 4, dz_ - k_))
+            d.rectangle((ax, az, bx, bz), fill=teinte("#66b757", pal["lumiere"]))
+        d.line(px_ + px_[:1], fill=pal["ligne"], width=5, joint="curve")
+        (ax, az), (bx, bz) = monde_vers_px(cf["x"] - dx_, cf["z"]), monde_vers_px(cf["x"] + dx_, cf["z"])
+        d.line([(ax, az), (bx, bz)], fill=pal["ligne"], width=3)
+        cx_, cz_ = monde_vers_px(cf["x"], cf["z"])
+        r = 3.0 / SIZE * N
+        d.ellipse((cx_ - r, cz_ - r, cx_ + r, cz_ + r), outline=pal["ligne"], width=3)
+        bu = cf["but"]
+        for s_, hexa in ((-1, "#35c8ec"), (1, "#e0483f")):
+            z0_, z1_ = sorted((cf["z"] + s_ * dz_, cf["z"] + s_ * (dz_ + bu["profondeur"])))
+            (ax, az), (bx, bz) = monde_vers_px(cf["x"] - bu["largeur"] / 2, z0_), monde_vers_px(cf["x"] + bu["largeur"] / 2, z1_)
+            d.rectangle((ax, az, bx, bz), fill=teinte("#f4f1ea", pal["lumiere"]), outline=teinte(hexa, 1.0 if nom == "nuit" else pal["lumiere"]), width=4)
     for pt in GEN["ponts"]:
         d.line([monde_vers_px(*pt["a"]), monde_vers_px(*pt["b"])], fill=pal["bois"], width=int(pt["w"] / SIZE * N))
     # ponton de pêche : l'allée puis la plateforme du bout (4 m de large)

@@ -26,6 +26,7 @@ const ETIQUETTES = {
     natation: { fr: 'La natation', en: 'Swimming' },
     circuit: { fr: 'Lancer une course', en: 'Start a race' },
     bowling: { fr: 'Remettre les quilles', en: 'Reset the pins' },
+    carfoot: { fr: 'Remettre le ballon au centre', en: 'Put the ball back on the centre spot' },
     cv: { fr: 'Lire mon CV', en: 'Read my CV' },
     projet: { fr: 'Voir le projet', en: 'See the project' },
     peche: { fr: 'Pêcher', en: 'Go fishing' },

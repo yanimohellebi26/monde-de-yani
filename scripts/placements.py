@@ -144,8 +144,23 @@ if ILOT_NO:
     taken.append(((_b["x"] + _e["x"]) / 2, (_b["z"] + _e["z"]) / 2, 3.0))
 i0 = CIRCUIT["depart"]
 (x0, z0), (tx0, tz0), (nx0, nz0) = CIRCUIT["pts"][i0], CIRCUIT["tang"][i0], CIRCUIT["norm"][i0]
-for k in range(-2, 2):
-    taken.append((x0 + tx0 * (-10 + k * 4) + nx0 * 9, z0 + tz0 * (-10 + k * 4) + nz0 * 9, 5))
+# circuit v2 (blender/terrains.py) : voie des stands, bâtiment des stands, tableau des temps, podium
+# (l'ancienne tribune de l'herbe intérieure est devenue la terrasse du toit des stands)
+_st = GEN["circuit"].get("stands")
+if _st:
+    for _x, _z in _st["pts"][::4]:
+        taken.append((_x, _z, _st["w"] / 2 + 1.6))
+    _g = _st["garages"]
+    _gm = _g[len(_g) // 2]
+    for _d in range(-16, 17, 3):   # du podium (ouest) au tableau des temps (est)
+        taken.append((_gm["x"] + _gm["tx"] * _d, _gm["z"] + _gm["tz"] * _d, 3.6))
+# Car-Foot (blender/terrains.py) : pelouse, cages, gradins à l'ouest, tableau au sud, mâts, panneau à l'est
+CF = L.get("carfoot")
+if CF:
+    for _i in range(-4, 4):
+        for _j in range(-6, 7):
+            taken.append((CF["x"] - 1.5 + _i * 4 + 2, CF["z"] + _j * 3.6, 3.2))
+    taken.append((CF["x"] + CF["demiX"] + 4.6, CF["z"], 2.6))
 
 out = {k: [] for k in ["oak", "birch", "cherry", "platane", "bushes", "flowers", "poleLights", "lanterns", "benches",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
@@ -275,7 +290,8 @@ def pyramid(cx, cz, ang, base):
 
 # dans les dégagements du circuit (on y arrive lancé) et çà et là
 # (les deux premiers murs sont dans les dégagements du circuit : ils ont suivi l'îlot, décalé de +14, −16)
-for (wx, wz, ang, cols, rows) in ((92, -76, 70, 6, 4), (40, -76, -10, 5, 3), (-30, 24, 80, 4, 3)):
+# (le deuxième était à l'emplacement du bâtiment des stands : il est passé à l'est, au débouché de la voie des stands)
+for (wx, wz, ang, cols, rows) in ((92, -76, 70, 6, 4), (66, -71, -10, 5, 3), (-30, 24, 80, 4, 3)):
     x, z = place_libre(wx, wz, cols * 0.7 + 1)
     wall(x, z, math.radians(ang), cols, rows)
 for (wx, wz, ang, base) in ((60, -4, 20, 4), (-14, -64, -40, 3), (44, 26, 10, 3), (-58, 12, 30, 3)):
@@ -352,6 +368,9 @@ for route in ROUTES:
     a = math.degrees(math.atan2(px - x, -(pz - z)))
     out["respawns"].append([route["batiment"], round(x, 2), 0.5, round(z, 2), heading(a)])
 out["respawns"].append(["sport", t["x"], 0.5, round(t["z"] - t["r"] - t["w"] - 9, 2), heading(0)])
+# devant l'entrée nord du Car-Foot, sur le chemin, tourné vers la pelouse (épingle « Car-Foot » de la carte)
+if CF:
+    out["respawns"].append(["carfoot", round(CF["x"] + CF["demiX"] + 4.6, 2), 0.5, CF["entrees"][0]["z"], heading(270)])
 # sur la grille du circuit, dans le sens de la course
 gx, gz = x0 - tx0 * 5 + nx0 * CIRCUIT["w"] / 4, z0 - tz0 * 5 + nz0 * CIRCUIT["w"] / 4
 out["respawns"].append(["circuit", round(gx, 2), 0.5, round(gz, 2), heading(math.degrees(math.atan2(tx0, -tz0)))])

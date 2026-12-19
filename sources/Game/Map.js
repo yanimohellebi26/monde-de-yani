@@ -60,6 +60,7 @@ export class Map
             { name: 'Arcade', respawnName: 'arcade', offset: { x: 0, y: -0.03 } },
             { name: t({ fr: 'Piste et <br>piscine', en: 'Track and <br>pool' }), respawnName: 'sport', offset: { x: 0, y: -0.03 } },
             { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
+            { name: 'Car-Foot', respawnName: 'carfoot', offset: { x: 0, y: -0.03 } },
             { name: 'Bowling', respawnName: 'bowling', offset: { x: 0, y: 0 }, dessous: true },
             { name: t({ fr: 'Pêche', en: 'Fishing' }), respawnName: 'peche', offset: { x: 0, y: -0.03 } },
             { name: t({ fr: 'Phare et <br>labo IA', en: 'Lighthouse <br>and AI lab' }), respawnName: 'phare', offset: { x: 0, y: -0.03 } },
