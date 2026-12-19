@@ -1,11 +1,11 @@
 """
-Le décor de l'île hors bâtiments : fontaine de la place, arche d'entrée, piste et piscine,
-routes goudronnées, circuit automobile, ponts et rochers.
+Le décor de l'île hors bâtiments : place centrale et panneau du CV (blender/place.py), arche d'entrée,
+piste et piscine, routes goudronnées, circuit automobile, ponts et rochers.
 
     python3 scripts/terrain.py          # écrit d'abord blender/genere.json
     blender -b --factory-startup --python blender/decor.py
 
-Écrit static/yani/decor.glb. Chaque racine (fontaine, portail, sport, routes, circuit, ponts,
+Écrit static/yani/decor.glb. Chaque racine (place, cv, portail, sport, routes, circuit, ponts,
 rochers) est une zone chargée comme un bâtiment par sources/yani/Batiments.js : un maillage
 physique fixe avec ses boîtes de collision, un maillage purement visuel, un maillage plat
 qui ne projette pas d'ombre, des points d'interaction.
@@ -24,7 +24,8 @@ from mathutils import Matrix, Vector  # noqa: E402
 from formes import arc, balle, lisser, tour, tuyau  # noqa: E402
 from lib import (LUMINEUX, ROOT, VERS_CAMERA, box, collider, colorize, cyl, ecrire_lumieres, empty, export, gable,  # noqa: E402
                  glow, image_plane, langues, lumiere, merge, new_object, place, polar, put, reset, sphere, texte,
-                 texte2, torus, tris, tube)
+                 texte2, torus, tris, tube, write_palette)
+import place as esplanade  # noqa: E402 — « place » est déjà la fonction de pose de lib.py
 
 import json  # noqa: E402
 
@@ -149,72 +150,6 @@ def lanterne(x, y, z=0.0, h=2.6):
         for sy in (-1, 1):
             p.append(box("montant", (0.05, 0.05, 0.44), (x + sx * 0.16, y + sy * 0.16, z + h + 0.12), "noir"))
     return p
-
-
-# ------------------------------------------------------------------ fontaine
-
-def fontaine():
-    Z = Zone("fontaine", LAYOUT["place"]["x"], LAYOUT["place"]["z"])
-    rf = LAYOUT["place"]["fountainR"]
-    Z.dur += anneau("margelle", rf - 0.35, rf, 0.55, 0.275, "pierre", n=32)
-    Z.dur += anneau("rebord", rf - 0.42, rf + 0.06, 0.1, 0.6, "blanc", n=32)
-    Z.dur.append(cyl("eau", rf - 0.3, 0.06, (0, 0, 0.42), "eau", verts=32))
-    # vasques
-    Z.dur.append(cyl("pied", 0.36, 1.1, (0, 0, 0.95), "pierre", verts=14))
-    Z.dur.append(cyl("vasque", 0.45, 0.32, (0, 0, 1.55), "blanc", r2=1.15, verts=24))
-    # l'eau dépasse nettement le fond de la vasque (4 cm) et reste sous une lèvre : plus de scintillement
-    Z.dur += anneau("levre", 1.04, 1.2, 0.1, 1.75, "blanc", n=24)
-    Z.dur.append(cyl("eauHaute", 1.06, 0.05, (0, 0, 1.73), "eau", verts=24))
-    Z.dur.append(cyl("colonne", 0.18, 0.7, (0, 0, 2.05), "pierre", verts=12))
-    Z.dur.append(cyl("coupe", 0.22, 0.2, (0, 0, 2.42), "blanc", r2=0.6, verts=18))
-    Z.dur += anneau("levreHaute", 0.5, 0.64, 0.08, 2.555, "blanc", n=18)
-    Z.dur.append(cyl("eauCoupe", 0.52, 0.04, (0, 0, 2.545), "eau", verts=18))
-    Z.dur.append(sphere("pomme", 0.16, (0, 0, 2.7), "or", subdiv=2))
-    # filets d'eau qui tombent des vasques (plutôt que deux cylindres pleins qui ressemblaient à des lampes)
-    def filets(r_haut, z_haut, z_bas, n, nom):
-        for k in range(n):
-            a = k * math.tau / n + 0.13
-            ca, sa = math.cos(a), math.sin(a)
-            h = z_haut - z_bas
-            # un peu évasé vers le bas : l'eau s'écarte de la vasque en tombant
-            for j, (t0, t1) in enumerate(((0.0, 0.5), (0.5, 1.0))):
-                rr = r_haut + 0.04 + 0.1 * (t0 + t1) / 2
-                zc = z_haut - h * (t0 + t1) / 2
-                Z.dur.append(box(nom, (0.03, 0.1 - 0.02 * j, h * (t1 - t0) + 0.02), (ca * rr, sa * rr, zc), mat="emissiveBlueRadialGradient", rot=(0, 0, a)))
-            # éclaboussure là où le filet touche l'eau
-            rr = r_haut + 0.16
-            Z.plat.append(cyl("ecume", 0.11, 0.012, (ca * rr, sa * rr, z_bas + 0.006), "blanc", verts=8))
-    filets(1.2, 1.72, 0.45, 14, "filet")
-    filets(0.64, 2.53, 1.76, 9, "filetHaut")
-    # quatre jets en arc depuis les bouches, vers la vasque
-    for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4
-        ca, sa = math.cos(a), math.sin(a)
-        r0, r1 = rf - 0.3, 1.25
-        for j in range(9):
-            t = (j + 0.5) / 9
-            r = r0 + (r1 - r0) * t
-            z = 0.82 + 0.9 * 4 * t * (1 - t) - 0.35 * t
-            Z.dur.append(sphere("goutte", 0.06 - 0.015 * t, (ca * r, sa * r, z), mat="emissiveBlueRadialGradient", subdiv=1))
-    # nénuphars et une fleur
-    for k, (x, y, rr, rz) in enumerate(((1.55, 0.7, 0.24, 0.4), (-1.3, 1.25, 0.2, 2.1), (0.35, -1.75, 0.22, 4.0))):
-        Z.plat.append(cyl("nenuphar", rr, 0.015, (x, y, 0.455), "vertClair", verts=10, rot=(0, 0, rz)))
-        if k == 0:
-            Z.dur.append(sphere("fleur", 0.07, (x + 0.05, y, 0.5), "rose", subdiv=1, scale=(1, 1, 0.7)))
-    # petites lumières sous l'eau, au pied des vasques : elles éclairent la fontaine la nuit
-    for k in range(6):
-        a = k * math.tau / 6
-        Z.dur.append(glow("spot", (0.2, 0.2, 0.04), (math.cos(a) * 1.55, math.sin(a) * 1.55, 0.43), "emissiveWhiteRadialGradient"))
-    # poissons-jets autour
-    for k in range(4):
-        a = k * math.pi / 2 + math.pi / 4
-        x, y = math.cos(a) * (rf - 0.2), math.sin(a) * (rf - 0.2)
-        Z.dur.append(box("jet", (0.18, 0.18, 0.3), (x, y, 0.75), "bleuPierre", bevel=0.04, rot=(0, 0, a)))
-        Z.dur.append(box("bouche", (0.1, 0.1, 0.06), (x - math.cos(a) * 0.1, y - math.sin(a) * 0.1, 0.84), "ardoise", rot=(0, 0, a)))
-    Z.lum(0, 0, "cyan", 6.5, 0.9)
-    Z.tubes.append((rf + 0.06, 0.65, (0, 0, 0.325)))
-    Z.tubes.append((0.5, 2.8, (0, 0, 1.4)))
-    return Z.build(8)
 
 
 # ------------------------------------------------------------------ arche d'entrée
@@ -955,7 +890,7 @@ def bowling():
 
 
 
-# ------------------------------------------------------------------ affiches : mon CV, cinq projets
+# ------------------------------------------------------------------ affiches : cinq projets
 
 def jardiniere(x, y, long_=0.9, rz=0.0):
     """bac de bois garni de feuillage et de quelques fleurs, au pied d'un panneau"""
@@ -969,55 +904,6 @@ def jardiniere(x, y, long_=0.9, rz=0.0):
             p.append(sphere("fleur", 0.06, (u * (long_ - 0.2) + 0.08, -0.08, 0.55), ["rose", "jaune", "lavande"][k % 3], subdiv=1))
     put(p, (x, y, 0), rz)
     return p
-
-
-def affiche_cv():
-    """panneau de mon CV, deux faces, à côté de l'arche : tourné vers la caméra, il se lit dès l'arrivée
-    et depuis son point d'interaction"""
-    a = LAYOUT["affiches"]["cv"]
-    Z = Zone("cv", a["x"], a["z"])
-    rz = math.radians(a["angle"])
-    W, H, zc = 4.2, 4.2 / 1.5, 2.45
-    hp = zc + H / 2 + 0.45             # les poteaux dépassent un peu du toit
-    dur, deco = [], []
-    # dalle de pierre et marche : le panneau a un vrai pied, plus de poteaux plantés dans l'herbe
-    dur.append(box("dalle", (W + 2.4, 2.2, 0.16), (0, -0.35, 0.05), "pierre", bevel=0.04))
-    dur.append(box("marche", (W + 1.2, 0.5, 0.1), (0, -1.6, 0.03), "pierreFonce", bevel=0.03))
-    for sx in (-1, 1):
-        x = sx * (W / 2 + 0.42)
-        dur.append(box("mat", (0.3, 0.3, hp), (x, 0, hp / 2), "ardoise", bevel=0.04))
-        dur.append(box("socle", (0.7, 0.7, 0.55), (x, 0, 0.3), "pierreFonce", bevel=0.05))
-        deco.append(box("coiffe", (0.42, 0.42, 0.1), (x, 0, hp + 0.05), "or", bevel=0.02))
-        for zz in (zc - 0.9, zc + 0.9):
-            deco.append(box("bras", (0.42, 0.14, 0.14), (sx * (W / 2 + 0.2), 0, zz), "ardoise"))
-        deco += jardiniere(sx * (W / 2 - 0.55), 0.55, 1.5)
-    # cadre : fond nuit, filet or des deux côtés
-    deco.append(box("cadre", (W + 0.28, 0.22, H + 0.28), (0, 0, zc), "bleuNuit", bevel=0.03))
-    for sy in (-1, 1):
-        y = sy * 0.125
-        for zz in (zc - H / 2 - 0.07, zc + H / 2 + 0.07):
-            deco.append(box("filet", (W + 0.28, 0.05, 0.08), (0, y, zz), "or"))
-        for xx in (-W / 2 - 0.07, W / 2 + 0.07):
-            deco.append(box("filet", (0.08, 0.05, H + 0.28), (xx, y, zc), "or"))
-    # auvent et deux projecteurs (côté face) : la nuit, l'affiche reste éclairée
-    deco.append(box("toit", (W + 1.3, 0.9, 0.12), (0, 0, zc + H / 2 + 0.36), "ardoise", bevel=0.03))
-    for xx in (-W / 4, W / 4):
-        deco.append(cyl("tige", 0.03, 0.8, (xx, -0.7, zc + H / 2 + 0.36), "noir", axis="Y", verts=6))
-        deco.append(box("projecteur", (0.36, 0.24, 0.18), (xx, -1.05, zc + H / 2 + 0.3), "noir", bevel=0.03))
-        deco.append(glow("feu", (0.28, 0.06, 0.12), (xx, -1.05, zc + H / 2 + 0.2), "emissiveWhiteRadialGradient"))
-    images = [image_plane("imageAffiche__cv", W, H, (0, -0.115, zc)),
-              image_plane("imageDos__cv", W, H, (0, 0.115, zc), rot=(0, 0, math.pi))]
-    put(dur + deco + images, (0, 0, 0), rz)
-    Z.dur += dur
-    Z.deco += deco
-    Z.images += images
-    for sx in (-1, 1):
-        Z.solide((0.6, 0.6, hp), (*tourne(sx * (W / 2 + 0.42), 0, rz), hp / 2), rz)
-    Z.solide((W + 0.3, 0.3, H + 0.3), (*tourne(0, 0, rz), zc), rz)
-    Z.solide((W + 2.4, 2.2, 0.16), (*tourne(0, -0.35, rz), 0.05), rz)
-    Z.lum(*tourne(0, -1.6, rz), "blanc", 5.5, 0.9)
-    Z.points.append(("Cv", (*tourne(0, -3.0, rz), 0.4)))
-    return Z.build(12, 7)
 
 
 def affiche_projet(p):
@@ -1053,7 +939,8 @@ def affiche_projet(p):
 
 
 def affiches():
-    return [affiche_cv()] + [affiche_projet(p) for p in LAYOUT["affiches"]["projets"]]
+    """les kiosques des cinq projets ; le grand panneau du CV est sur la place (blender/place.py)"""
+    return [affiche_projet(p) for p in LAYOUT["affiches"]["projets"]]
 
 
 # ------------------------------------------------------------------ la pêche : un ponton sur l'étang
@@ -1579,9 +1466,10 @@ def put_image(nom, w, h, loc, rz):
 
 def main():
     reset()
-    roots = [fontaine(), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
+    roots = [*esplanade.zones(Zone, GEN), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
              *panneaux_routiers(), observatoire(), bivouac()]
     export(os.path.join(ROOT, "static", "yani", "decor.glb"), roots)
+    write_palette(os.path.join(ROOT, "static", "yani", "palette.png"))
     ecrire_lumieres("decor")
 
 

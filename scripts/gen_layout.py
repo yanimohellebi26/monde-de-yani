@@ -18,6 +18,8 @@ SO = (-14, 26)    # piste et piscine
 def dec(pts, d):
     return [[round(x + d[0], 2), round(z + d[1], 2)] for x, z in pts]
 
+PADDOCK_L = 2.75  # largeur d'une place de parking
+
 L = {
  "_doc": ("Disposition de l'île, partagée par scripts/ile.py et scripts/reseau.py (terrain, décor, carte), "
           "les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord). "
@@ -47,10 +49,18 @@ L = {
  "circuit": {"w": 8, "depart": 1, "pts": dec([
    [7, -71.2], [22, -71.5], [48, -71], [64, -65], [71, -50], [70, -30], [63, -16], [49, -9.5],
    [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]], NE)},
- "place": {"x": 4, "z": 6, "r": 7, "fountainR": 2.6},
+ # place centrale, façon Bellecour : une esplanade rectangulaire sans rien au milieu. x, z = centre ; demiX, demiZ =
+ # demi-côtés ; bordure = largeur de la promenade pavée (ouest, sud, est ; au nord, la place touche la route) ;
+ # r = rayon du cercle qui l'entoure, pour les scripts qui veulent seulement savoir où elle est.
+ "place": {"x": 4, "z": 8.25, "demiX": 18.5, "demiZ": 8.25, "bordure": 2.5, "r": 20.5},
+ # quatre places de parking côte à côte au sud-est de la place, nez au nord. La première (la plus à l'est) est
+ # celle du départ.
+ "paddock": {"largeur": PADDOCK_L, "longueur": 5.5,
+             "places": [{"x": round(20 - PADDOCK_L * (k + 0.5), 2), "z": 11.1, "angle": 0} for k in range(4)]},
  "bowling": {"x": 21 + NE[0], "z0": -53 + NE[1], "z1": -33 + NE[1], "w": 3},
- # angle 148 = face à la caméra par défaut (View.js : theta = 0,82 π) ; −32 = dos à la caméra (l'affiche a deux faces)
- "affiches": {"cv": {"x": -5.4, "z": 16.6, "angle": 148},
+ # le CV : grand panneau au bord nord de la place, face au sud (angle 0), lisible des deux côtés.
+ # Pour les kiosques : 148 = face à la caméra par défaut (View.js : theta = 0,82 π), −32 = dos à la caméra
+ "affiches": {"cv": {"x": 4, "z": 2.8, "angle": 0},
               "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
                           {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 140},
                           {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -36},
@@ -68,7 +78,8 @@ L = {
  "bivouac": {"x": 12 + NE[0], "z": -53 + NE[1]},
  "peche": {"x0": 16.5, "x1": 8.6, "z": 34, "w": 2.4},
  "portal": {"x": 4, "z": 18, "rot": 0},
- "spawn": {"x": 6.2, "z": 13, "angle": 210},
+ # départ : la première place du paddock
+ "spawn": {"x": round(20 - PADDOCK_L * 0.5, 2), "z": 11.1, "angle": 0},
  "track": {"x": -50 + SO[0], "z": 56 + SO[1], "straight": 16, "r": 9, "w": 3},
  "pool": {"x": -50 + SO[0], "z": 56 + SO[1], "w": 14, "d": 6},
  "buildings": [
@@ -89,7 +100,7 @@ L = {
    {"id": "route-sud", "w": 6, "pts": [
       [4, -4], [20, -1], [36, 2], [54, 6], [61, 16], [59, 30], [60, 44], [58, 54], [48, 62],
       [30, 67], [14, 60], [2, 50], [-14, 46], [-30, 42], [-48, 38], [-64, 32], [-72, 18], [-70, 4], [-64, -2]]},
-   {"id": "traverse", "w": 5, "pts": [[4, 12], [4, 22], [-4, 30], [-8, 40], [-12, 46]]},
+   {"id": "traverse", "w": 5, "pts": [[4, 16.5], [4, 22], [-4, 30], [-8, 40], [-12, 46]]},
    # les trois ponts de l'archipel : des routes droites qui croisent un bras d'eau (tablier = largeur + 1 m)
    {"id": "acces-circuit", "w": 6, "pts": [[36, 2], [38, -3], [40, -8], [44, -18], [47.2, -26]]},
    {"id": "pont-sport", "w": 5.5, "pts": [[-64, 32], [-64, 40], [-64, 48], [-64, 56], [-64, 61.5]]},

@@ -104,8 +104,8 @@ export class Aide
             <div class="carte">
                 <h2 id="yani-aide-titre">${t({ fr: 'Bienvenue sur mon île', en: 'Welcome to my island' })}</h2>
                 <p class="chapeau">${t({
-                    fr: 'Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu\'à l\'un d\'eux et entre. Mon CV est sur le grand panneau près de la fontaine, et mes projets sont dans l\'étang, juste après l\'arche : on les pêche au bout du ponton. Il y a aussi un circuit chronométré au nord-est et un bowling au milieu de la boucle.',
-                    en: 'Nine buildings, one per hobby: books, films, music, drawings, sport, anime… Drive up to one and walk in. My CV is on the big billboard by the fountain, and my projects are in the pond just past the arch: you fish them from the end of the pier. There is also a timed circuit to the north-east and a bowling lane inside the loop.',
+                    fr: 'Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu\'à l\'un d\'eux et entre. Mon CV est sur le grand panneau de la place centrale, et mes projets sont dans l\'étang, juste après l\'arche : on les pêche au bout du ponton. Il y a aussi un circuit chronométré au nord-est et un bowling au milieu de la boucle.',
+                    en: 'Nine buildings, one per hobby: books, films, music, drawings, sport, anime… Drive up to one and walk in. My CV is on the big billboard on the central square, and my projects are in the pond just past the arch: you fish them from the end of the pier. There is also a timed circuit to the north-east and a bowling lane inside the loop.',
                 })}</p>
                 <ul class="gestes">${lignes}</ul>
                 <div class="pied">

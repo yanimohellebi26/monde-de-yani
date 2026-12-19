@@ -18,7 +18,7 @@ barrières, briques et caisses explosives, replacés sur mon île.
 
 Ce qui est fait pour ce projet :
 
-- l'île (côte, lagunes, canaux, routes, ponts, rochers, placements), la fontaine, l'arche d'entrée,
+- l'île (côte, lagunes, canaux, routes, ponts, rochers, placements), la place centrale et le panneau du CV, l'arche d'entrée,
   la piste, la piscine, le circuit et le bowling ;
 - les neuf bâtiments et leur intérieur, le personnage et la voiture, tous modélisés par script
   Blender dans `blender/` ;

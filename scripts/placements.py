@@ -84,8 +84,16 @@ sp = L["spawn"]
 taken.append((sp["x"], sp["z"], 5))
 po = L["portal"]
 taken.append((po["x"], po["z"], 5))
+# la place centrale (blender/place.py) : rien n'y pousse, ni dessus ni au ras de ses bords
 P_ = L["place"]
-taken.append((P_["x"], P_["z"], P_["r"] + 1.0))
+_px = int(P_["demiX"] // 3) + 1
+_pz = int(P_["demiZ"] // 3) + 1
+for _i in range(-_px, _px + 1):
+    for _j in range(-_pz, _pz + 1):
+        taken.append((P_["x"] + _i * (P_["demiX"] - 2) / _px, P_["z"] + _j * (P_["demiZ"] - 2) / _pz, 3.0))
+# devant la place de départ, la première ligne droite reste libre jusqu'à l'accès au circuit
+for _z in range(-16, 1, 2):
+    taken.append((sp["x"], _z, 1.5))
 # zone sportive (blender/decor.py) : piste, piscine, tribunes, tableau, range-vélos
 _t = L["track"]
 for _dx in (-10, -5, 0, 5, 10):
@@ -139,7 +147,7 @@ i0 = CIRCUIT["depart"]
 for k in range(-2, 2):
     taken.append((x0 + tx0 * (-10 + k * 4) + nx0 * 9, z0 + tz0 * (-10 + k * 4) + nz0 * 9, 5))
 
-out = {k: [] for k in ["oak", "birch", "cherry", "bushes", "flowers", "poleLights", "lanterns", "benches",
+out = {k: [] for k in ["oak", "birch", "cherry", "platane", "bushes", "flowers", "poleLights", "lanterns", "benches",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
 
 
@@ -184,13 +192,7 @@ for route in ROUTES:
 for i, (x, z, dx, dz) in enumerate(reseau.le_long(CIRCUIT["pts"] + CIRCUIT["pts"][:1], 24, 12)):
     off = CIRCUIT["w"] / 2 + 2.4
     poser_lampadaire(x + dz * off, z - dx * off)
-# autour de la fontaine
-# pas au nord ni au sud : les routes entrent par là et la voiture apparaît au sud
-for deg in (50, 110, 250, 310):
-    a = math.radians(deg)
-    x, z = P_["x"] + math.sin(a) * (P_["r"] - 0.8), P_["z"] - math.cos(a) * (P_["r"] - 0.8)
-    out["poleLights"].append([round(x, 2), 1.75, round(z, 2), 0, 1])
-    taken.append((x, z, 1.2))
+# la place centrale a ses propres lampadaires, noir et or (blender/place.py)
 # lanternes aux coins du parvis de chaque bâtiment
 for b in BATIMENTS:
     (px, pz), (ux, uz), (vx, vz) = b["porte"], b["u"], b["v"]
@@ -204,11 +206,19 @@ for b in BATIMENTS:
 # à l'échelle du personnage : assise au quart de sa taille, dossier à mi-hauteur (ils lui arrivaient au menton)
 BANC = 0.68
 BANC_Y = round(0.697 * BANC, 3)
-for i in range(4):
-    a = math.radians(i * 90 + 45)
-    x, z = P_["x"] + math.sin(a) * (P_["r"] - 2.6), P_["z"] - math.cos(a) * (P_["r"] - 2.6)
-    out["benches"].append([round(x, 2), BANC_Y, round(z, 2), round(face(x, z, P_["x"], P_["z"]), 3), BANC])
-    taken.append((x, z, 1.6))
+# sur la promenade pavée de la place, dos à l'herbe, tournés vers l'esplanade, avec des platanes entre eux
+# (les lampadaires noir et or sont dans blender/place.py : aux angles, à l'entrée sud, derrière le paddock).
+# Pas d'arbre derrière les places de parking, ni à l'est entre z = 3 et z = 10 : vu par la caméra du départ
+# ou de derrière, son feuillage passerait devant la voiture.
+_x0, _x1 = P_["x"] - P_["demiX"] + P_["bordure"] / 2, P_["x"] + P_["demiX"] - P_["bordure"] / 2
+_z1 = P_["z"] + P_["demiZ"] - P_["bordure"] / 2
+_zn = P_["z"] - P_["demiZ"]
+for x, z, vers_x, vers_z in ((_x0, _zn + 6.6, 1, 0), (_x0, _zn + 11.8, 1, 0), (_x1, _zn + 6.0, -1, 0), (_x1, _zn + 9.4, -1, 0),
+                             (P_["x"] - 11.7, _z1, 0, -1), (P_["x"] - 6.3, _z1, 0, -1)):
+    out["benches"].append([round(x, 2), BANC_Y, round(z, 2), round(face(x, z, x + vers_x, z + vers_z), 3), BANC])
+_rp = random.Random(69)  # tirage à part : les platanes ne décalent pas le reste du décor
+for x, z in ((_x0, _zn + 4.0), (_x0, _zn + 9.2), (P_["x"] - 14.4, _z1), (P_["x"] - 9.0, _z1), (_x1 + 0.35, _zn + 12.9)):
+    out["platane"].append([round(x, 2), 0, round(z, 2), round(_rp.uniform(0, math.tau), 3), round(_rp.uniform(1.12, 1.26), 3)])
 for lag in ile.lagunes():
     cx = sum(p[0] for p in lag) / len(lag)
     cz = sum(p[1] for p in lag) / len(lag)
@@ -362,7 +372,7 @@ for i in range(16):
     out["tornado"].append([round(r * math.sin(a), 2), 3.27, round(-r * math.cos(a), 2), 0, 1])
 
 # rien de solide sur un point d'apparition : la voiture tomberait dessus
-SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
+SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "platane": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
            "fences": 3.5, "bricks": 4.0, "crates": 4.0}
 for k, r in SOLIDES.items():
     avant = len(out[k])

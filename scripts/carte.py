@@ -148,11 +148,32 @@ def dessiner(nom):
         r = 0.9 / SIZE * N
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["arbre"])
 
-    # fontaine et piste
-    fx, fz = monde_vers_px(L["place"]["x"], L["place"]["z"])
-    fr = L["place"]["fountainR"] / SIZE * N
-    d.ellipse((fx - fr, fz - fr, fx + fr, fz + fr), fill=teinte("#e8e2d4", pal["lumiere"]))
-    d.ellipse((fx - fr * 0.72, fz - fr * 0.72, fx + fr * 0.72, fz + fr * 0.72), fill=pal["mer"])
+    # la place centrale : sol ocre, promenade pavée sur trois côtés, places du paddock, panneau du CV
+    # (dessinée après le goudron : la traverse s'arrête à son bord ; la route du nord la longe)
+    pl = L["place"]
+    (ax, az), (bx, bz) = monde_vers_px(pl["x"] - pl["demiX"], pl["z"] - pl["demiZ"]), monde_vers_px(pl["x"] + pl["demiX"], pl["z"] + pl["demiZ"])
+    bo_ = pl["bordure"] / SIZE * N
+    d.rectangle((ax, az, bx, bz), fill=teinte("#9d9fa9", pal["lumiere"]))
+    d.rectangle((ax + bo_, az, bx - bo_, bz - bo_), fill=teinte("#cf8c5c", pal["lumiere"]))
+    pk = L["paddock"]
+    for q in pk["places"]:
+        (cx0, cz0), (cx1, cz1) = (monde_vers_px(q["x"] - pk["largeur"] / 2, q["z"] - pk["longueur"] / 2),
+                                  monde_vers_px(q["x"] + pk["largeur"] / 2, q["z"] + pk["longueur"] / 2))
+        d.line([(cx0, cz0), (cx0, cz1), (cx1, cz1), (cx1, cz0)], fill=pal["ligne"], width=4)
+    cv = L["affiches"]["cv"]
+    d.polygon(rectangle(cv["x"], cv["z"], 10.2, 2.6, cv["angle"]), fill=teinte("#e3be7c", pal["lumiere"]))
+    d.polygon(rectangle(cv["x"], cv["z"], 9.2, 0.9, cv["angle"]), fill=teinte("#2a3f7a", pal["lumiere"]), outline=teinte("#d9a63a", pal["lumiere"]), width=3)
+    # le goudron de la route du nord repasse par-dessus le bord de la place
+    for t in GEN["routes"]:
+        if t["route"] in ("boucle-ouest", "route-sud", "acces-circuit"):
+            p = [monde_vers_px(x, z) for x, z in t["pts"] if abs(x - pl["x"]) < pl["demiX"] + 8 and abs(z - pl["z"]) < pl["demiZ"] + 8]
+            if len(p) > 1:
+                d.line(p, fill=pal["goudron"], width=int(t["w"] / SIZE * N), joint="curve")
+    for x, y, z, *_ in P.get("platane", []):
+        px, pz = monde_vers_px(x, z)
+        r = 2.6 / SIZE * N
+        d.ellipse((px - r + 6, pz - r + 8, px + r + 6, pz + r + 8), fill=pal["ombre"])
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#7ba43c", pal["lumiere"]))
 
     # bâtiments : ombre portée, toit, liseré
     for b in reseau.batiments():

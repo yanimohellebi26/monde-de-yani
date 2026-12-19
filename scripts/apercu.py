@@ -91,8 +91,10 @@ def main():
     d.rectangle((*vers(pl["x"] - pl["w"] / 2, pl["z"] - pl["d"] / 2), *vers(pl["x"] + pl["w"] / 2, pl["z"] + pl["d"] / 2)), fill=(80, 170, 230))
     P = L["place"]
     cx, cz = vers(P["x"], P["z"])
-    d.ellipse((cx - P["r"] * k, cz - P["r"] * k, cx + P["r"] * k, cz + P["r"] * k), fill=(232, 222, 204))
-    d.ellipse((cx - P["fountainR"] * k, cz - P["fountainR"] * k, cx + P["fountainR"] * k, cz + P["fountainR"] * k), fill=(80, 170, 230))
+    d.rectangle((cx - P["demiX"] * k, cz - P["demiZ"] * k, cx + P["demiX"] * k, cz + P["demiZ"] * k), fill=(207, 140, 92), outline=(157, 159, 169), width=max(1, int(P["bordure"] * k)))
+    for pk in L.get("paddock", {}).get("places", []):
+        px, pz = vers(pk["x"], pk["z"])
+        d.rectangle((px - 1.2 * k, pz - 2.4 * k, px + 1.2 * k, pz + 2.4 * k), outline=(246, 239, 228))
     po = L["portal"]
     cx, cz = vers(po["x"], po["z"])
     d.rectangle((cx - 4 * k, cz - 0.5 * k, cx + 4 * k, cz + 0.5 * k), fill=(42, 63, 122))
