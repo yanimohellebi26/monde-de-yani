@@ -107,6 +107,12 @@ export class Guide
         this.rappel = this.element.querySelector('.rappel')
         this.element.querySelector('.passer').addEventListener('click', () => this.finir(false))
         this.rappel.addEventListener('click', () => this.game.modals.open('map'))
+        // téléphone en paysage : la carte est repliée sur son titre, un toucher déplie le texte (guide.css)
+        this.carte.addEventListener('click', (event) =>
+        {
+            if(!event.target.closest('.passer'))
+                this.carte.classList.toggle('ouverte')
+        })
         // les touches tapées sur ces boutons ne pilotent pas la voiture
         this.element.addEventListener('keydown', (event) =>
         {

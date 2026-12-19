@@ -143,6 +143,20 @@ html.input-filter-cinematic .yani-guide {
     .yani-guide .texte { font-size: 13.5px; }
 }
 
+/* téléphone en paysage (revue du 17, N-09) : la carte se replie sur son titre, sous le quart de la hauteur,
+   pour ne plus couvrir le présentoir ; un toucher sur la carte déplie le texte */
+@media (max-height: 500px) {
+    .yani-guide { top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); max-width: min(300px, calc(100vw - 96px)); }
+    html.yani-dans-salle .yani-guide { transform: translateY(64px); }
+    .yani-guide .carte-guide { padding: 7px 64px 8px 12px; border-radius: 11px; cursor: pointer; }
+    .yani-guide .entete { margin: 0 0 2px; font-size: 10.5px; }
+    .yani-guide .titre { margin: 0; font-size: 15px; }
+    .yani-guide .texte { display: none; margin-top: 4px; font-size: 12.5px; line-height: 1.3; }
+    .yani-guide .carte-guide.ouverte .texte { display: block; }
+    .yani-guide .passer { position: absolute; right: 4px; bottom: 2px; min-height: 36px; margin: 0; font-size: 12px; }
+    .yani-guide .rappel { min-height: 36px; font-size: 13px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .yani-guide, .yani-guide .points i, .yani-guide .titre::before { transition: none; }
 }
