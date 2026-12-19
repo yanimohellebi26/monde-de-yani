@@ -3,6 +3,7 @@ import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
 import { t } from '../yani/langue.js'
 import { boutonHud, lacherSiPointeur } from '../yani/focus.js'
+import layout from '../../blender/layout.json'
 
 export class Map
 {
@@ -47,7 +48,7 @@ export class Map
     {
         this.locations = {}
         this.locations.items = [
-            { name: t({ fr: 'Place et CV', en: 'Square and CV' }), respawnName: 'landing', offset: { x: 0, y: -0.02 } },
+            { name: t({ fr: 'Place et CV', en: 'Square and CV' }), respawnName: 'landing', epingle: layout.place, offset: { x: 0, y: -0.02 } },
             { name: t({ fr: 'Bibliothèque', en: 'Library' }), respawnName: 'biblio', offset: { x: 0, y: -0.03 }, dessous: true },
             { name: t({ fr: 'Cinéma', en: 'Cinema' }), respawnName: 'cine', offset: { x: 0, y: -0.03 } },
             { name: t({ fr: 'Disquaire', en: 'Record shop' }), respawnName: 'disques', offset: { x: 0, y: -0.03 } },
@@ -76,7 +77,8 @@ export class Map
             // l'épingle se pose sur le bâtiment quand il existe (le point de réapparition est sur la route,
             // à côté) ; le clic emmène toujours au point de réapparition
             const batiment = this.game.world.batiments?.items.get(item.respawnName)
-            const mapPosition = this.worldToMap(batiment?.centre ?? respawn.position)
+            // la place : l'épingle au milieu de l'esplanade (le départ est sur le paddock, à côté du cinéma)
+            const mapPosition = this.worldToMap(item.epingle ?? batiment?.centre ?? respawn.position)
 
             // un vrai bouton : nommé, atteint avec Tab, activé à Entrée ; le nom grossit au survol et au focus
             const element = document.createElement('button')
