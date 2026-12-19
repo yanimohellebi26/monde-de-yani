@@ -468,6 +468,150 @@ export class Player
         })
     }
 
+    /**
+     * Yani : à l'arrivée sur l'île, la caméra cadre aussi le panneau du CV (audit du 19/12, priorité 2 : il était
+     * coupé dans le coin de l'écran). Le point visé glisse de la voiture vers le panneau quand on clique sur
+     * « Jouer », puis revient sur la voiture à mesure qu'elle s'éloigne du départ (10 m) ou qu'on descend.
+     */
+    cadrerDepart()
+    {
+        const g = this.game
+        if(this.cadrage === null)
+            return
+        if(this.cadrage === undefined)
+        {
+            const depart = g.respawns?.getByName('landing')
+            const cv = g.world?.batiments?.items.get('cv')
+            if(!depart || !cv)
+                return
+            // seulement au premier départ, voiture sur sa place (pas après un changement de langue, par exemple)
+            if(Math.hypot(this.position.x - depart.position.x, this.position.z - depart.position.z) > 3)
+            {
+                this.cadrage = null
+                return
+            }
+            this.cadrage = { origine: this.position.clone(), cible: cv.centre.clone(), force: 0, part: 0.55 }
+        }
+        const c = this.cadrage
+        // l'intro passée (Reveal, étape 1 et plus), le cadrage monte en 1,5 s
+        const parti = (g.reveal?.step ?? 0) >= 1
+        const eloigne = Math.hypot(this.position.x - c.origine.x, this.position.z - c.origine.z)
+        const voulu = parti && !g.pieton?.actif ? THREE.MathUtils.clamp(1 - eloigne / 10, 0, 1) : 0
+        c.force += (voulu - c.force) * Math.min(1, g.ticker.delta * (voulu > c.force ? 1.8 : 4))
+        if(parti && voulu === 0 && c.force < 0.01)
+        {
+            this.cadrage = null
+            return
+        }
+        const k = c.force * c.part
+        g.view.focusPoint.trackedPosition.x += (c.cible.x - c.origine.x) * k
+        g.view.focusPoint.trackedPosition.z += (c.cible.z - c.origine.z) * k
+    }
+
+    /**
+     * Yani : tout droit depuis le départ, on finissait à l'arrêt contre un rocher du chenal nord, sans savoir
+     * si on était coincé (audit du 19/12, bug 1). Sur toute l'île : une voiture à l'arrêt (ou qui patine) dans
+     * l'eau plus de 1,2 s revient, après un fondu comme la téléportation, sur la rive la plus proche, le
+     * nez vers la terre. Le pilote auto a son propre dégagement : on le laisse faire.
+     */
+    surveillerEau()
+    {
+        const g = this.game
+        const eau = this.eau ??= { depuis: 0, occupe: false, compte: 0 }
+        const voiture = g.physicalVehicle
+        const libre = this.state === Player.STATE_DEFAULT && !g.pieton?.actif && !g.salle?.batiment
+            && !g.autopilote?.actif && !this.retourDuLarge && !eau.occupe && g.inputs.filters.has('wandering')
+        if(!libre || !g.RAPIER || !g.water)
+        {
+            eau.depuis = 0
+            return
+        }
+        // le sol sous la voiture, une image sur quatre
+        if(eau.compte++ % 4 === 0)
+        {
+            // roues sous la surface (la voiture posée sur un sol à 0 a son centre à 1,09 m), ou sol noyé sous
+            // la voiture (le rayon peut toucher le haut d'un rocher : d'où le premier test)
+            const sol = this.solSous(voiture.position.x, voiture.position.z)
+            eau.dedans = voiture.position.y < g.water.surfaceElevation + 1.05
+                || (sol !== null && sol < g.water.surfaceElevation - 0.12)
+        }
+        if(!eau.dedans || voiture.xzSpeed > 1.2)
+        {
+            eau.depuis = 0
+            return
+        }
+        eau.depuis += g.ticker.delta
+        if(eau.depuis < 1.2)
+            return
+
+        const arrivee = this.riveProche(voiture.position)
+        eau.depuis = 0
+        if(!arrivee)
+            return
+        eau.occupe = true
+        g.pieton?.montrerIndice(t({ fr: 'Dans l\'eau : retour sur la terre ferme', en: 'In the water: back on dry land' }), 2.5)
+        g.overlay.show(() =>
+        {
+            voiture.moveTo(arrivee.position, arrivee.rotation)
+            this.state = Player.STATE_DEFAULT
+            g.overlay.hide()
+            setTimeout(() => { eau.occupe = false }, 1500)
+        })
+    }
+
+    /** hauteur du sol fixe (terrain, ponts, dalles) sous (x, z), ou null */
+    solSous(x, z)
+    {
+        const g = this.game
+        const RAPIER = g.RAPIER
+        const corps = g.physicalVehicle.chassis?.physical?.body
+        const fixe = (collider) => !!collider.parent()?.isFixed()
+        const touche = g.physics.world.castRay(new RAPIER.Ray({ x, y: 40, z }, { x: 0, y: - 1, z: 0 }), 80, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe)
+        return touche ? 40 - touche.timeOfImpact : null
+    }
+
+    /** la place de terre ferme la plus proche, dégagée pour la voiture, tournée vers l'intérieur des terres */
+    riveProche(depart)
+    {
+        const g = this.game
+        const RAPIER = g.RAPIER
+        const monde = g.physics.world
+        const niveau = g.water.surfaceElevation + 0.3
+        const corps = g.physicalVehicle.chassis?.physical?.body
+        const fixe = (collider) => !!collider.parent()?.isFixed()
+        const boule = new RAPIER.Ball(1.5)
+        const libre = (x, y, z) => !monde.intersectionWithShape({ x, y: y + 1.75, z }, { x: 0, y: 0, z: 0, w: 1 }, boule, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe)
+        for(let r = 3; r <= 45; r += 2)
+        {
+            const n = Math.max(12, Math.round(r * 2.2))
+            let meilleur = null
+            for(let k = 0; k < n; k++)
+            {
+                const a = k / n * Math.PI * 2
+                const dx = Math.cos(a), dz = Math.sin(a)
+                const x = depart.x + dx * r, z = depart.z + dz * r
+                const sol = this.solSous(x, z)
+                if(sol === null || sol < niveau)
+                    continue
+                // 2,5 m plus loin, toujours sur la terre : on ne se pose pas au ras de l'eau
+                const x2 = x + dx * 2.5, z2 = z + dz * 2.5
+                const sol2 = this.solSous(x2, z2)
+                if(sol2 === null || sol2 < niveau || Math.abs(sol2 - sol) > 1.2)
+                    continue
+                if(!libre(x2, sol2, z2))
+                    continue
+                // à distance égale, on garde la direction la plus proche du cap de la voiture
+                const avant = g.physicalVehicle.forward
+                const score = dx * avant.x + dz * avant.z
+                if(!meilleur || score > meilleur.score)
+                    meilleur = { score, position: new THREE.Vector3(x2, sol2 + 1.0, z2), rotation: Math.atan2(- dz, dx) }
+            }
+            if(meilleur)
+                return meilleur
+        }
+        return null
+    }
+
     die()
     {
         this.state = Player.STATE_LOCKED
@@ -578,10 +722,14 @@ export class Player
         
         // View > Focus point
         this.game.view.focusPoint.trackedPosition.copy(this.position)
+        this.cadrerDepart()
 
         // View > Speed lines
         const pieton = this.game.pieton
-        if(this.boosting && this.accelerating && this.game.physicalVehicle.speed > 12)
+        // Yani : « Mouvements réduits » du menu coupe aussi les traits de vitesse (Conduite.reduits)
+        if(this.game.conduite?.reduits)
+            this.game.view.speedLines.strength = 0
+        else if(this.boosting && this.accelerating && this.game.physicalVehicle.speed > 12)
             this.game.view.speedLines.strength = 1
         // Yani : en patins aussi, au-delà de la course à pied (vitesse interne : la moitié de la vitesse à l'écran)
         else if(pieton?.actif && pieton.patins && pieton.auSol)
@@ -631,6 +779,9 @@ export class Player
             this.game.pieton?.montrerIndice(t({ fr: 'Trop loin en mer : retour sur l\'île', en: 'Too far out at sea: back to the island' }), 3)
             this.respawn(null, () => { this.retourDuLarge = false })
         }
+
+        // Yani : voiture arrêtée dans l'eau (chenal, étang, bord de mer) : retour sur la terre ferme
+        this.surveillerEau()
 
         // Go high achievements
         const elevation = Math.floor(this.position.y)

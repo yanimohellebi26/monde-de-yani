@@ -10,6 +10,9 @@ export const profil = {
   liens: {
     portfolioPro: 'https://www.yanimohellebi.tech',
     github: 'https://github.com/yanimohellebi26',
+    /** contact, tels qu'imprimés sur le CV public (static/yani/cv/) ; affichés dans la fiche CV */
+    email: 'yanimohellebi@gmail.com',
+    linkedin: 'https://www.linkedin.com/in/yani-m',
     instagram: '',
     letterboxd: '',
     goodreads: '',

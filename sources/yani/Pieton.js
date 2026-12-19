@@ -609,7 +609,7 @@ export class Pieton
             let g = R.gravite
             if(this.vitesse.y < 0)
                 g *= R.graviteChute
-            else if(!this.game.inputs.actions.get('suspensions').active)
+            else if(!this.game.inputs.actions.get('suspensions').active && !this.sautAuto)
                 g *= R.graviteRelache
             this.vitesse.y = Math.max(- R.vitesseMaxChute, this.vitesse.y - g * dt)
             if(this.auSol && this.vitesse.y < 0)
@@ -627,6 +627,24 @@ export class Pieton
         this.auSol = this.controleur.computedGrounded()
         const vouluH = Math.hypot(voulu.x, voulu.z)
         this.bloque = vouluH > 0.002 && Math.hypot(m.x, m.z) < vouluH * 0.4
+
+        // coincé en descendant une falaise de relief, entre deux rochers (campus, côté sud) : on ne pouvait
+        // plus ni descendre ni remonter sans penser à sauter. Après une demi-seconde à pousser sans avancer,
+        // si le sol est nettement plus bas un peu plus loin, le personnage saute tout seul
+        if(this.auSol && pousse && this.bloque && !this.nage && !this.patins)
+            this.coince = (this.coince ?? 0) + dt
+        else
+            this.coince = 0
+        if(this.coince > 0.5)
+        {
+            this.coince = 0
+            if(this.videDevant(entree))
+            {
+                // saut entier, comme touche tenue
+                this.sautTampon = 0.15
+                this.sautAuto = true
+            }
+        }
 
         // on garde la vitesse réellement obtenue : contre un mur, Rapier fait glisser le long de la paroi et
         // on garde ce glissement (la part qui entre dans le mur est perdue, pas celle qui le longe) ; un
@@ -649,6 +667,7 @@ export class Pieton
             const impact = Math.min(1, Math.max(0, - this.vitesseChute / 14))
             this.ecrasementVitesse -= 2 + impact * 9
             this.sautEnCours = false
+            this.sautAuto = false
         }
         if(this.auSol)
             this.sautEnCours = this.vitesse.y > 0.5 && this.sautEnCours
@@ -797,6 +816,9 @@ export class Pieton
             const cycle = Math.max(0.25, 2 * JAMBE * Math.sin(A) / appui)
             this.pas = ((this.pas ?? 0) + vr * dt / cycle) % 1
             const genouVol = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 1.25, allure), 1.8, sprint) * amp
+            const genouAppui = 0.06 + allure * 0.12 * amp
+            // vitesse angulaire de la hanche pendant l'appui, aux deux bouts (par unité de cycle)
+            const vitesseAppui = - 2 * Math.tan(A) / appui
             const jambe = (u) =>
             {
                 if(u < appui)
@@ -804,11 +826,18 @@ export class Pieton
                     const w = u / appui
                     // pied au sol qui recule en ligne droite : sin θ linéaire
                     const angle = Math.asin(Math.sin(A) * (1 - 2 * w))
-                    return { angle, genou: 0.06 + allure * 0.12 * amp, cheville: (0.15 - 0.55 * w) * amp, sol: true }
+                    return { angle, genou: genouAppui, cheville: (0.15 - 0.55 * w) * amp, sol: true }
                 }
+                // retour en l'air : courbe d'Hermite de - A à + A dont la vitesse angulaire, au départ comme à
+                // la pose, est celle de l'appui. Le pied quitte le sol et s'y pose déjà à la vitesse du sol
+                // (avant, il arrivait au ralenti puis le genou se dépliait d'un coup : en course, le pied
+                // filait à deux fois la vitesse du corps au ras du sol, juste avant l'appui)
                 const w = (u - appui) / (1 - appui)
-                const angle = - A + 2 * A * (0.5 - 0.5 * Math.cos(Math.PI * w))
-                return { angle, genou: 0.06 + Math.sin(Math.PI * w) * genouVol, cheville: (- 0.4 + 0.55 * w) * amp, sol: false, w }
+                const w2 = w * w, w3 = w2 * w
+                const pente = vitesseAppui * (1 - appui)
+                const angle = (2 * w3 - 3 * w2 + 1) * (- A) + (w3 - 2 * w2 + w) * pente + (- 2 * w3 + 3 * w2) * A + (w3 - w2) * pente
+                const pli = Math.sin(Math.PI * w)
+                return { angle, genou: genouAppui + pli * pli * genouVol, cheville: (- 0.4 + 0.55 * w) * amp, sol: false, w }
             }
             const g = jambe(this.pas)
             const d = jambe((this.pas + 0.5) % 1)
@@ -870,12 +899,27 @@ export class Pieton
         // on lisse vers la pose cible ; en marchant, à peine (un lissage lent rabotait l'amplitude des pas
         // et faisait glisser les pieds)
         const k = this.nage || this.patins || !this.auSol ? 18 : 18 + 100 * (this.locomotion ?? 0)
+        // En course, l'appui ne dure que 5 images : même un lissage court laissait le pied posé suivre le
+        // corps (pied d'appui à 0,5 à 1,2 fois la vitesse du corps, sprint 4). Au sol et en mouvement, les
+        // jambes et le bassin prennent la pose calculée telle quelle ; le lissage ne sert plus qu'aux
+        // passages (atterrissage, arrêt, patins), par un fondu de 0,1 s vers la pose directe.
+        const directVoulu = !this.nage && !this.patins && this.auSol && (this.locomotion ?? 0) > 0.05 ? 1 : 0
+        this.direct = amortir(this.direct ?? 0, directVoulu, 30, dt)
+        const direct = this.direct > 0.995 ? 1 : this.direct
         this.locomotion = 0
         const r = (nom, axe, valeur) =>
         {
             p[nom].rotation[axe] = amortir(p[nom].rotation[axe], valeur, k, dt)
         }
-        p.bassin.position.y = amortir(p.bassin.position.y, this.repos.bassin.y + c.bassinY, k, dt)
+        // jambes et bassin : lissés, puis rapprochés de la pose exacte selon `direct`
+        const j = (nom, axe, valeur) =>
+        {
+            const lisse = amortir(p[nom].rotation[axe], valeur, k, dt)
+            p[nom].rotation[axe] = lisse + (valeur - lisse) * direct
+        }
+        const bassinCible = this.repos.bassin.y + c.bassinY
+        const bassinLisse = amortir(p.bassin.position.y, bassinCible, k, dt)
+        p.bassin.position.y = bassinLisse + (bassinCible - bassinLisse) * direct
         r('bassin', 'x', c.bassinX)
         r('bassin', 'y', c.bassinRY)
         r('bassin', 'z', c.bassinZ)
@@ -890,10 +934,10 @@ export class Pieton
                 r(`epaule${cote}`, 'x', c[`epaule${cote}X`])
             r(`epaule${cote}`, 'z', c[`epaule${cote}Z`])
             r(`coude${cote}`, 'x', c[`coude${cote}X`])
-            r(`hanche${cote}`, 'x', c[`hanche${cote}X`])
+            j(`hanche${cote}`, 'x', c[`hanche${cote}X`])
             r(`hanche${cote}`, 'z', c[`hanche${cote}Z`])
-            r(`genou${cote}`, 'x', c[`genou${cote}X`])
-            r(`cheville${cote}`, 'x', c[`cheville${cote}X`])
+            j(`genou${cote}`, 'x', c[`genou${cote}X`])
+            j(`cheville${cote}`, 'x', c[`cheville${cote}X`])
         }
     }
 
@@ -962,15 +1006,21 @@ export class Pieton
                 const proche = !!voisine && voisine.distance < RAYON
                 // « F Conduire — Monoplace F1 » : le nom suit la voiture la plus proche
                 const texte = proche ? (voisine.fiche ? t(TXT_CONDUIRE) + this.game.garage.nom(voisine.fiche) : t({ fr: 'F pour monter dans la voiture', en: 'F to get in the car' })) : null
-                if(proche && this.indiceVoiture !== texte && !this.tactile())
+                // une indication passagère (patins, pêche…) passe devant ; l'indice F revient ensuite
+                // (bug 22 de l'audit : il disparaissait pour de bon après une autre indication)
+                const passagere = performance.now() < this.indicePassagereJusqua
+                const affiche = this.indice.classList.contains('visible') && this.indice.textContent === texte
+                const intro = this.game.inputs.filters.has('intro')
+                if(proche && !passagere && !affiche && !intro && !this.tactile())
                 {
-                    this.indiceVoiture = texte
                     this.montrerIndice(texte, 0)
+                    this.indiceVoiture = texte
                 }
-                else if(!proche && this.indiceVoiture)
+                else if((!proche || intro) && this.indiceVoiture)
                 {
+                    if(this.indice.textContent === this.indiceVoiture)
+                        this.cacherIndice()
                     this.indiceVoiture = false
-                    this.cacherIndice()
                 }
             }
         }, 8)
@@ -997,6 +1047,7 @@ export class Pieton
         this.indice.textContent = texte
         this.indice.classList.add('visible')
         clearTimeout(this.minuteur)
+        this.indicePassagereJusqua = duree > 0 ? performance.now() + duree * 1000 : 0
         if(duree > 0)
             this.minuteur = setTimeout(() => this.cacherIndice(), duree * 1000)
     }
@@ -1004,5 +1055,22 @@ export class Pieton
     cacherIndice()
     {
         this.indice.classList.remove('visible')
+        this.indicePassagereJusqua = 0
+    }
+
+    /** le sol 2,4 m devant (dans la direction voulue) est-il plus bas d'un mètre au moins, ou absent ?
+     *  (2,4 m : au-delà du rocher qui bloque, au pied de la pente) */
+    videDevant(entree)
+    {
+        const R = this.game.RAPIER
+        const n = Math.hypot(entree.x, entree.z)
+        if(!R || n < 0.01)
+            return false
+        const x = this.position.x + entree.x / n * 2.4
+        const z = this.position.z + entree.z / n * 2.4
+        const fixe = (collider) => !!collider.parent()?.isFixed()
+        const hit = this.game.physics.world.castRay(new R.Ray({ x, y: this.position.y + 3, z }, { x: 0, y: - 1, z: 0 }), 40, true,
+            R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, fixe)
+        return !hit || 3 - hit.timeOfImpact < - 1
     }
 }

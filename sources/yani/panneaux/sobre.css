@@ -14,6 +14,10 @@
     & .feuille-cv { display: block; overflow: hidden; border-radius: 3px; background: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.4) inset, 0 14px 34px -12px rgba(0, 0, 0, 0.6); transition: box-shadow 0.25s var(--survol), transform 0.25s var(--survol); }
     & .feuille-cv:hover { transform: translateY(-2px); box-shadow: 0 22px 44px -14px rgba(0, 0, 0, 0.7); }
     & .feuille-cv img { display: block; width: 100%; height: auto; }
+    /* e-mail et LinkedIn : une ligne de liens soulignés, cibles d'au moins 44 px au doigt */
+    & .contact-cv { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; margin: 0.9rem 0 0; }
+    & .contact-cv a { display: inline-flex; align-items: center; min-height: 44px; color: var(--texte); font-weight: 600; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 70%, transparent); text-underline-offset: 0.22em; overflow-wrap: anywhere; transition: color 0.2s var(--survol), text-decoration-color 0.2s var(--survol); }
+    & .contact-cv a:hover { color: var(--accent); text-decoration-color: var(--accent); }
 
     & .projet-image { display: block; width: 100%; height: auto; border-radius: 4px; object-fit: cover; background: var(--encre-2); }
     & .projet-image.figure { background: #fff; object-fit: contain; padding: 0.4rem; }

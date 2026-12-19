@@ -540,6 +540,12 @@ export class Panneau
                 h('a', { class: 'bouton discret', href: `yani/cv/cv-yani-mohellebi-${autre}.pdf`, target: '_blank', rel: 'noopener', hreflang: autre }, t({ fr: 'English version', en: 'Version française' })),
                 h('a', { class: 'bouton discret', href: 'https://www.yanimohellebi.tech', target: '_blank', rel: 'noopener' }, t({ fr: 'Mon portfolio pro', en: 'My professional portfolio' })),
             ),
+            // les coordonnées du CV public, cliquables (contenu/profil.ts)
+            (profil.liens.email || profil.liens.linkedin) ? h('p', { class: 'contact-cv' },
+                h('span', { class: 'discret' }, t({ fr: 'Me contacter', en: 'Contact me' })),
+                profil.liens.email ? h('a', { href: `mailto:${profil.liens.email}` }, profil.liens.email) : '',
+                profil.liens.linkedin ? h('a', { href: profil.liens.linkedin, target: '_blank', rel: 'noopener' }, 'LinkedIn') : '',
+            ) : '',
             h('a', { class: 'feuille-cv', href: `yani/cv/cv-${langue}.webp`, target: '_blank', rel: 'noopener', title: t({ fr: 'Voir en grand', en: 'View full size' }) },
                 h('img', { src: `yani/cv/cv-${langue}.webp`, alt: t({ fr: 'Mon CV, une page', en: 'My CV, one page' }), width: 1191, height: 1684, decoding: 'async' })),
         )

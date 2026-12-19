@@ -170,11 +170,11 @@ export class Circuit
             .yani-feux.visible { opacity: 1; transform: translate(-50%, 0); }
             .yani-feux i { width: min(11vw, 58px); height: min(11vw, 58px); border-radius: 50%; background: #2a1014; box-shadow: inset 0 0 0 3px rgba(0, 0, 0, 0.5); }
             .yani-feux i.on { background: radial-gradient(circle at 38% 34%, #ff9a8c, #ff2d1e 55%, #b70f08); box-shadow: 0 0 26px rgba(255, 56, 36, 0.85), inset 0 0 0 3px rgba(0, 0, 0, 0.25); }
-            .yani-bandeau-circuit { position: fixed; left: 50%; top: 18px; transform: translate(-50%, -140%); z-index: 41; min-width: 190px; padding: 9px 20px 11px;
+            .yani-bandeau-circuit { position: fixed; left: 50%; top: 18px; transform: translate(-50%, calc(-100% - 60px)); visibility: hidden; z-index: 41; min-width: 190px; padding: 9px 20px 11px;
                 border-radius: 16px; background: rgba(13, 19, 38, 0.92); color: #e8eef9; text-align: center; pointer-events: none;
                 font: 700 13px 'Bricolage Grotesque', system-ui, sans-serif; letter-spacing: 0.04em; box-shadow: 0 10px 30px rgba(8, 16, 40, 0.4);
-                transition: transform 0.28s ease-in; }
-            .yani-bandeau-circuit.visible { transform: translate(-50%, 0); transition-timing-function: cubic-bezier(0.22, 0.8, 0.24, 1); }
+                transition: transform 0.28s ease-in, visibility 0s linear 0.28s; }
+            .yani-bandeau-circuit.visible { transform: translate(-50%, 0); visibility: visible; transition: transform 0.28s cubic-bezier(0.22, 0.8, 0.24, 1), visibility 0s; }
             .yani-bandeau-circuit span { display: block; color: #a9b6d3; text-transform: uppercase; }
             .yani-bandeau-circuit b { display: block; font: 400 34px/1.05 'Bebas Neue', Impact, sans-serif; letter-spacing: 0.02em; color: #fff; }
             .yani-bandeau-circuit i { display: block; height: 5px; margin-top: 6px; border-radius: 3px; background: rgba(238, 241, 255, 0.16); overflow: hidden; }
@@ -184,7 +184,7 @@ export class Circuit
             .yani-bandeau-circuit.pret u { background: #8df29a; }
             .yani-bandeau-circuit.drs b { color: #7cecff; }
             .yani-bandeau-circuit.record b { color: #f2cf4a; }
-            @media (max-width: 720px) { .yani-bandeau-circuit { top: auto; bottom: 34%; transform: translate(-50%, 40px); opacity: 0; transition: transform 0.28s ease-in, opacity 0.28s ease-in; }
+            @media (max-width: 720px) { .yani-bandeau-circuit { top: auto; bottom: 34%; transform: translate(-50%, 40px); opacity: 0; transition: transform 0.28s ease-in, opacity 0.28s ease-in, visibility 0s linear 0.28s; }
                 .yani-bandeau-circuit.visible { opacity: 1; } }
             @media (prefers-reduced-motion: reduce) { .yani-feux, .yani-bandeau-circuit { transition: none; } }
         `
@@ -197,6 +197,7 @@ export class Circuit
     {
         if(this.etat === 'depart')
             return
+        this.quitte = false
         const game = this.game
         const grille = game.respawns.getByName('circuit')
         if(!grille)
@@ -214,6 +215,8 @@ export class Circuit
             }
             game.player.state = Player.STATE_LOCKED
             this.etat = 'depart'
+            this.grille = grille.position.clone()
+            this.voitureDepart = game.garage?.active ?? null
             this.balise = 0
             this.tour = 0
             this.indice = null
@@ -360,6 +363,9 @@ export class Circuit
         }
         this.etat = 'libre'
         this.resultatJusqua = 0
+        // on ne relance pas un tour en repassant la ligne : il faut d'abord quitter la piste
+        // (ou « Lancer une course »), sinon la course reprenait toute seule (bug 18 de l'audit)
+        this.quitte = true
         this.afficher(null)
     }
 
@@ -455,7 +461,17 @@ export class Circuit
                 this.brancher()
         }
         if(this.etat === 'depart')
+        {
+            // pendant les feux : une téléportation (carte, R), un changement de voiture ou la descente
+            // annulent le départ, au lieu de lancer la course loin de la piste (bug 17 de l'audit)
+            const g = this.game
+            const p = g.physicalVehicle.position
+            const loin = this.grille && Math.hypot(p.x - this.grille.x, p.z - this.grille.z) > 6
+            const autreVoiture = (g.garage?.active ?? null) !== this.voitureDepart
+            if(loin || autreVoiture || g.pieton?.actif)
+                this.arreter()
             return
+        }
 
         const game = this.game
         const maintenant = this.horloge
@@ -465,7 +481,12 @@ export class Circuit
         const auxStands = enVoiture && distance < 16 && this.dansStands(p.x, p.z)
         const surPiste = enVoiture && (distance < DEMI_LARGEUR || auxStands)
         this.indice = surPiste ? indice : null
+        if(this.quitte && (!enVoiture || distance > DEMI_LARGEUR + 12))
+            this.quitte = false
 
+        // gestes tolérants : après les feux, le chrono du tour ne part qu'au premier coup d'accélérateur
+        if(this.attendReaction && game.accessibilite?.tolerant && this.etat === 'course')
+            this.debut = this.horloge
         // temps de réaction : de l'extinction des feux au premier coup d'accélérateur
         if(this.attendReaction && Math.abs(game.player.accelerating) > 0.05)
         {
@@ -501,7 +522,7 @@ export class Circuit
         {
             // la ligne : on passe de la fin du tour à son début, en marche avant
             const ligne = avant > N - 25 && avance < 25
-            if(ligne)
+            if(ligne && !this.quitte)
                 this.ligne(maintenant)
             else if(this.etat === 'course' && this.balise < BALISES - 1)
             {
@@ -517,7 +538,8 @@ export class Circuit
             this.horsPiste = surPiste ? 0 : this.horsPiste + game.ticker.delta
             if(!surPiste)
                 this.horsPisteTotal += game.ticker.delta
-            if(this.horsPiste > 4 || this.horsPisteTotal > HORS_PISTE_MAX)
+            const marge = game.accessibilite?.tolerant ? 2 : 1
+            if(this.horsPiste > 4 * marge || this.horsPisteTotal > HORS_PISTE_MAX * marge)
             {
                 this.annuler(t({ fr: 'Trop hors piste : tour annulé', en: 'Too far off track: lap void' }))
                 return
