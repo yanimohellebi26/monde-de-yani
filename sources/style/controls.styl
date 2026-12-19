@@ -2,8 +2,18 @@
     .list
         display flex
         align-items center
-        justify-content center
-        white-space nowrap
+        // Yani : « safe » garde le début visible quand la liste est plus large que l'onglet ; au-delà,
+        // les lignes passent à la ligne au lieu d'être rognées des deux côtés (revue du 17, N-07)
+        justify-content safe center
+        white-space normal
+        max-width 100%
+        overflow-x auto
+
+        td
+            overflow-wrap anywhere
+
+        td:first-child
+            white-space nowrap
         
         table
             border-spacing 0 10px
