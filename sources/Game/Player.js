@@ -4,8 +4,8 @@ import { remapClamp, smallestAngle } from './utilities/maths.js'
 import * as THREE from 'three/webgpu'
 import { Inputs } from './Inputs/Inputs.js'
 import { clamp } from 'three/src/math/MathUtils.js'
-import layout from '../../blender/layout.json'
 import { t } from '../yani/langue.js'
+import { rayonRivage } from '../yani/rivage.js'
 
 export class Player
 {
@@ -616,8 +616,8 @@ export class Player
         }
 
         // Yani : distance au rivage, en « rayons d'île » (superellipse de blender/layout.json : 1 = le bord)
-        const ile = layout.ile
-        const rayonIle = Math.pow(Math.abs(this.position.x / ile.demi[0]) ** ile.n + Math.abs(this.position.z / ile.demi[1]) ** ile.n, 1 / ile.n)
+        // (les îlots de l'archipel comptent comme l'île : sources/yani/rivage.js)
+        const rayonIle = rayonRivage(this.position.x, this.position.z)
 
         // Sea achievement (« en voiture », dit le succès)
         if(rayonIle > 1.2 && !this.game.pieton?.actif)

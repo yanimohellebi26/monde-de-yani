@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
 import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import layout from '../../blender/layout.json'
 
 export class Terrain
 {
@@ -9,8 +10,9 @@ export class Terrain
     {
         this.game = Game.getInstance()
 
-        this.subdivision = 128
-        this.size = 192
+        // Yani : la taille vient du plan (blender/layout.json), la grille physique a des mailles de 1,5 m
+        this.size = layout.worldSize
+        this.subdivision = this.size / 1.5
 
         if(this.game.debug.active)
         {
