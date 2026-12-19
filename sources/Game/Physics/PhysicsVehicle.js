@@ -21,6 +21,8 @@ export class PhysicsVehicle
         this.brakeAmplitude = 35
         this.idleBrake = 0.06
         this.reverseBrake = 0.4
+        // Yani : aides à la tenue dans les reliefs (limiteTurbo, stabiliser) ; false pour comparer en test
+        this.aides = true
 
         this.sideward = new THREE.Vector3(0, 0, 1)
         this.upward = new THREE.Vector3(0, 1, 0)
@@ -494,9 +496,11 @@ export class PhysicsVehicle
     updatePrePhysics()
     {
         // Engine force
-        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, this.game.player.boosting)
+        // Yani : turbo bridé en l'air et dans les fortes montées (la F1 décollait au sommet du belvédère)
+        const boosting = this.game.player.boosting * this.limiteTurbo()
+        const topSpeed = lerp(this.topSpeed, this.topSpeedBoost, boosting)
         const overflowSpeed = Math.max(0, this.speed - topSpeed)
-        let engineForce = (this.game.player.accelerating * (1 + this.game.player.boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * this.game.ticker.deltaScaled
+        let engineForce = (this.game.player.accelerating * (1 + boosting * this.boostMultiplier)) * this.engineForceAmplitude / (1 + overflowSpeed) * this.game.ticker.deltaScaled
 
         // Brake
         let brake = this.game.player.braking
@@ -567,6 +571,103 @@ export class PhysicsVehicle
                 return !(corps && corps.isDynamic() && corps.mass() < 0.5)
             }
         this.controller.updateVehicle(delta, undefined, this.game.physics.categories.object, this.filtreRoues)
+
+        this.stabiliser()
+    }
+
+    /**
+     * Yani : part du turbo permise, de 0 à 1. Rien en l'air ni sur deux roues ; dans une montée, le turbo
+     * s'efface entre 7° et 15° de pente : en haut d'une rampe raide (belvédère, 25°), la voiture arrivait trop
+     * vite sur un sommet de 2,6 m de rayon et partait dans le vide.
+     */
+    limiteTurbo()
+    {
+        if(!this.aides)
+            return 1
+        if(this.wheels.inContactCount < 3)
+            return 0
+        const montee = this.goingForward ? this.forward.y : - this.forward.y
+        return 1 - remapClamp(montee, 0.12, 0.26, 0, 1)
+    }
+
+    /**
+     * Yani : tenue de caisse dans les reliefs. Trois aides discrètes, en vitesse angulaire (indépendantes de la
+     * masse) :
+     * - en l'air depuis plus de 0,15 s : le roulis et le tangage s'amortissent et la caisse revient doucement à
+     *   plat (le buggy décollait à la crête de la dune et retombait sur le toit) ;
+     * - sur une ou trois roues avec plus de 20° de roulis : anti-roulis, la bascule sur le côté est freinée ;
+     * - couchée sur le flanc (35° à 125°), presque à l'arrêt, depuis 0,6 s : elle roule doucement sur ses roues,
+     *   sans attendre le saut de Player (unstuck, 3 s), qui reste pour la voiture sur le toit.
+     */
+    stabiliser()
+    {
+        const corps = this.chassis.physical.body
+        if(!this.aides || !corps.isEnabled() || !this.forward)
+            return
+        const dt = Math.min(1 / 20, this.game.ticker.deltaScaled || 1 / 60)
+        const maintenant = this.game.ticker.elapsed
+        const contact = this.wheels.inContactCount
+        if(contact > 0)
+            this.dernierContact = maintenant
+        const enLair = contact === 0 && maintenant - (this.dernierContact ?? maintenant) > 0.08
+
+        const w = corps.angvel()
+        const W = this.stabW ?? (this.stabW = new THREE.Vector3())
+        W.set(w.x, w.y, w.z)
+        const roulisV = W.dot(this.forward)
+        const tangageV = W.dot(this.sideward)
+        const roulis = Math.asin(Math.max(-1, Math.min(1, this.sideward.y)))
+        let change = false
+
+        if(enLair)
+        {
+            // amortir roulis et tangage, garder le lacet
+            W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 3 * dt)))
+            W.addScaledVector(this.sideward, - tangageV * (1 - Math.exp(- 2.5 * dt)))
+            // revenir vers l'horizontale : axe = haut de la caisse × vertical
+            const axe = this.stabAxe ?? (this.stabAxe = new THREE.Vector3())
+            axe.crossVectors(this.upward, this.upwardMonde ?? (this.upwardMonde = new THREE.Vector3(0, 1, 0)))
+            const s = axe.length()
+            if(s > 0.25)
+                W.addScaledVector(axe, 8 * dt / s * Math.min(1, s))
+            change = true
+        }
+        else if(contact > 0 && contact < 4)
+        {
+            // roulis > 0 = côté droit levé ; une rotation positive autour de l'avant le rabaisse. On freine
+            // donc seulement la rotation qui l'aggrave (vitesse de roulis de signe opposé au roulis).
+            if(Math.abs(roulis) > 0.35 && Math.sign(roulisV) === - Math.sign(roulis))
+            {
+                W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 8 * dt)))
+                change = true
+            }
+            // au bord d'une falaise ou d'une crête, l'avant dans le vide : la voiture piquait du nez et
+            // retombait sur le toit. Même frein sur le tangage qui aggrave (positif = le nez monte).
+            const tangage = Math.asin(Math.max(-1, Math.min(1, this.forward.y)))
+            if(Math.abs(tangage) > 0.3 && Math.sign(tangageV) === Math.sign(tangage))
+            {
+                W.addScaledVector(this.sideward, - tangageV * (1 - Math.exp(- 6 * dt)))
+                change = true
+            }
+        }
+
+        // couchée sur le flanc, à l'arrêt : redressement doux
+        const flanc = Math.abs(roulis) > 0.6 && this.upward.y > - 0.55 && contact <= 2 && this.speed < 1.5
+        if(flanc)
+        {
+            this.flancDepuis ??= maintenant
+            if(maintenant - this.flancDepuis > 0.6)
+            {
+                const cible = Math.sign(roulis) * 2.2
+                W.addScaledVector(this.forward, (cible - roulisV) * Math.min(1, dt * 6))
+                change = true
+            }
+        }
+        else
+            this.flancDepuis = null
+
+        if(change)
+            corps.setAngvel(W, true)
     }
 
     updatePostPhysics()
