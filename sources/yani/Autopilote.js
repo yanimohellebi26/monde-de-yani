@@ -211,7 +211,7 @@ export class Autopilote
         const bouton = this.bascule = document.createElement('button')
         bouton.type = 'button'
         bouton.className = 'yani-pilote-bascule'
-        bouton.style.cssText = 'position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 16px; border: 2px solid #7cecff; border-radius: 999px; background: rgba(10, 22, 48, 0.86); color: #e8fbff; font: 700 14px/1.2 Nunito, system-ui, sans-serif; cursor: pointer; transition: background 0.15s ease-in;'
+        bouton.style.cssText = 'position: absolute; left: 50%; top: 14px; transform: translateX(-50%); z-index: 3; padding: 8px 16px; border: 2px solid #7cecff; border-radius: 999px; background: rgba(10, 22, 48, 0.86); color: #e8fbff; font: 700 14px/1.2 Nunito, system-ui, sans-serif; cursor: pointer; transition: background 0.15s ease-in;'
         bouton.addEventListener('click', (event) =>
         {
             event.stopPropagation()
