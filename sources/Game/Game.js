@@ -16,6 +16,7 @@ import { Bowling } from '../yani/Bowling.js'
 import { CarFoot } from '../yani/CarFoot.js'
 import { Peche } from '../yani/Peche.js'
 import { Accessibilite } from '../yani/Accessibilite.js'
+import { FeteLumieres } from '../yani/FeteLumieres.js'
 import { Aide } from '../yani/Aide.js'
 import { Salle } from '../yani/Salle.js'
 import { Fluidite } from '../yani/Fluidite.js'
@@ -179,6 +180,7 @@ export class Game
         this.fog = new Fog()
         this.water = new Water()
         this.halos = new Halos()
+        this.fete = new FeteLumieres()
         this.materials = new Materials()
         this.objects = new Objects()
         this.explosions = new Explosions()

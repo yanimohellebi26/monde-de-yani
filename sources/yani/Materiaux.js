@@ -107,4 +107,7 @@ export function creerMateriauxYani(materials)
     })
     eau.depthWrite = false
     materials.save('eauPiscine', eau)
+
+    // lumignons des fenêtres (blender/batiments.py), allumés la nuit : FeteLumieres.js
+    game.fete?.creerMateriaux(materials)
 }
