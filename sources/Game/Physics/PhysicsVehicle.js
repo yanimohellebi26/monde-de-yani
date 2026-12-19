@@ -556,7 +556,17 @@ export class PhysicsVehicle
 
         // Update controller
         const delta = this.game.quality.level === 1 ? 1/60 : Math.min(1/60, this.game.ticker.deltaAverage)
-        this.controller.updateVehicle(delta)
+        // Yani : les roues ne voient que ce que la caisse touche (groupes « objet ») : les parois invisibles du
+        // Car-Foot, réservées au ballon, faisaient buter les roues dans les entrées du stade. Elles ne montent pas
+        // non plus sur les petits objets qu'on renverse (cônes, caisses : 0,1 kg ou moins) : la caisse les pousse,
+        // mais une roue posée sur un cône couché soulevait la voiture et la laissait coincée
+        if(!this.filtreRoues)
+            this.filtreRoues = (collider) =>
+            {
+                const corps = collider.parent()
+                return !(corps && corps.isDynamic() && corps.mass() < 0.5)
+            }
+        this.controller.updateVehicle(delta, undefined, this.game.physics.categories.object, this.filtreRoues)
     }
 
     updatePostPhysics()
