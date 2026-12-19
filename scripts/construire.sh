@@ -15,7 +15,9 @@ for f in static/behindTheScene/stars.png static/intro/sound.png \
          static/musique/sudo.mp3 static/musique/boy.mp3 static/musique/baguira.mp3 static/musique/LICENCE.txt \
          static/licences.txt static/yani/polices/polices.css \
          static/yani/batiments-draco.glb static/yani/decor-draco.glb static/yani/perso-draco.glb static/yani/voiture-draco.glb \
-         static/yani/ilot-no-draco.glb static/yani/ilot-no-silhouette-draco.glb static/yani/biomes-draco.glb; do
+         static/yani/ilot-no-draco.glb static/yani/ilot-no-silhouette-draco.glb static/yani/biomes-draco.glb \
+         static/yani/effets-draco.glb static/yani/effets/halo.webp static/yani/effets/fumee.webp \
+         static/yani/effets/onde.webp static/yani/effets/etincelle.webp static/yani/effets/lidar.webp; do
     if [ ! -f "$f" ]; then
         echo "deployer : fichier manquant : $f" >&2
         manque=1
@@ -42,5 +44,7 @@ rm -rf "${d:?}/sounds"
 # encodeur Draco et modèles d'exemple de three.js (seul le décodeur sert)
 find "$d" \( -name '*.ktx' -o -name '*-compressed.glb' -o -name '*.wav' \) -delete
 find "$d/yani" -maxdepth 1 -name '*.glb' ! -name '*-draco.glb' -delete
+# rendus bruts de blender/effets.py : le jeu lit les webp (scripts/effets_webp.py)
+rm -f "$d"/yani/effets/*.png
 rm -rf "${d:?}/draco/gltf" "${d:?}/draco/draco_encoder.js"
 
