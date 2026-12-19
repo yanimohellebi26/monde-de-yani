@@ -8,19 +8,34 @@ def B(id, x, z, angle):
     w, d = dims[id]
     return {"id": id, "x": x, "z": z, "angle": angle, "w": w, "d": d}
 
+
+# Archipel (sprint 2) : deux zones de bord deviennent des îlots. Elles sont décalées en bloc vers le large pour
+# laisser la place d'un bras d'eau, sans changer leur dessin.
+NE = (14, -16)    # circuit, bowling, belvédère des étoiles, bivouac, lagune du paddock
+SO = (-14, 26)    # piste et piscine
+
+
+def dec(pts, d):
+    return [[round(x + d[0], 2), round(z + d[1], 2)] for x, z in pts]
+
 L = {
  "_doc": ("Disposition de l'île, partagée par scripts/ile.py et scripts/reseau.py (terrain, décor, carte), "
           "les scripts Blender et le jeu. Mètres, nord = -z, angles en degrés dans le sens horaire vu du dessus (0 = nord). "
           "Île : carré arrondi (demi-côtés, exposant n) qui ondule ; baies = disques de mer ; lagunes = contours fermés lissés ; "
           "canaux = polylignes d'eau de largeur w. Bâtiment : x, z = centre ; angle = direction de son fond, la porte regarde à l'opposé. "
           "Route : polyligne lissée (Catmull-Rom) ; type route = goudron, chemin = terre battue. Un pont est posé là où une route croise l'eau. "
-          "Circuit : boucle lissée, sens horaire vu du dessus, départ = indice du point de contrôle de la ligne."),
- "worldSize": 192,
+          "Circuit : boucle lissée, sens horaire vu du dessus, départ = indice du point de contrôle de la ligne. "
+          "Archipel : chaque îlot est un contour fermé lissé ; autour de lui, un chenal (largeur en mètres) est creusé dans l'île "
+          "principale. pont = identifiant de la route qui y mène. charge : depart = décor chargé avec le jeu, demande = modèle "
+          "complet chargé à l'approche du pont (sources/yani/Archipel.js), silhouette d'ici là."),
+ # le monde s'élargit de 192 à 264 m (176 mailles de 1,5 m) : la place des bras d'eau et de l'îlot du phare.
+ # Les coordonnées ne changent pas, l'origine reste au centre.
+ "worldSize": 264,
  "ile": {"demi": [84, 81], "n": 4.2, "vagues": [[2.4, 5, 0.7], [1.5, 9, 2.1], [0.9, 13, 0.4]],
          "baies": [[-99, 4, 16], [30, 99, 17], [99, 36, 12]], "plage": 5, "plageLagune": 3},
  "herbe": {"graine": 5, "taille": 6.5, "seuil": -1.0},
  "lagunes": [
-   {"id": "paddock", "pts": [[34, -50], [42, -57], [54, -56], [58, -47], [56, -36], [47, -31], [37, -34], [32, -42]]},
+   {"id": "paddock", "pts": dec([[34, -50], [42, -57], [54, -56], [58, -47], [56, -36], [47, -31], [37, -34], [32, -42]], NE)},
    {"id": "lettres", "pts": [[-62, -36], [-56, -42], [-46, -41], [-42, -33], [-47, -25], [-57, -23], [-63, -28]]},
    {"id": "sud", "pts": [[34, 38], [42, 33], [52, 35], [55, 43], [49, 50], [38, 50]]},
    {"id": "etang", "pts": [[-2, 30], [6, 27], [13, 31], [11, 38], [2, 40], [-3, 36]]},
@@ -29,11 +44,11 @@ L = {
    {"id": "riviere-ouest", "w": 8, "pts": [[-96, -4], [-80, -8], [-68, -16], [-58, -28]]},
    {"id": "riviere-sud", "w": 8, "pts": [[44, 48], [41, 60], [36, 74], [30, 92]]},
  ],
- "circuit": {"w": 8, "depart": 1, "pts": [
+ "circuit": {"w": 8, "depart": 1, "pts": dec([
    [7, -71.2], [22, -71.5], [48, -71], [64, -65], [71, -50], [70, -30], [63, -16], [49, -9.5],
-   [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]]},
+   [33, -10], [19, -15], [10, -27], [7, -42], [-2, -52], [-5, -57.7], [-4.3, -64], [-0.4, -68.9]], NE)},
  "place": {"x": 4, "z": 6, "r": 7, "fountainR": 2.6},
- "bowling": {"x": 21, "z0": -53, "z1": -33, "w": 3},
+ "bowling": {"x": 21 + NE[0], "z0": -53 + NE[1], "z1": -33 + NE[1], "w": 3},
  # angle 148 = face à la caméra par défaut (View.js : theta = 0,82 π) ; −32 = dos à la caméra (l'affiche a deux faces)
  "affiches": {"cv": {"x": -5.4, "z": 16.6, "angle": 148},
               "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
@@ -42,19 +57,20 @@ L = {
                           {"id": "xai-graph", "x": -37.1, "z": 46.6, "angle": 156},
                           {"id": "ais", "x": 19.7, "z": 56.4, "angle": -28}]},
  # poteaux indicateurs : flèches (texte, couleur, sens : 1 = pointe à droite vue de la caméra)
- "panneaux": [{"x": 25.6, "z": -5.2, "fleches": [["BOWLING", "violet", 1], ["CIRCUIT", "rouge", 1]]},
-              {"x": 13.2, "z": -30.5, "fleches": [["BOWLING", "violet", 1]]}],
+ # le premier est à l'entrée du pont du circuit, le second dans la boucle (il suit l'îlot)
+ "panneaux": [{"x": 43.4, "z": -2.6, "fleches": [["BOWLING", "violet", 1], ["CIRCUIT", "rouge", 1]]},
+              {"x": 13.2 + NE[0], "z": -30.5 + NE[1], "fleches": [["BOWLING", "violet", 1]]}],
  # boucle du circuit : belvédère des étoiles sur la lagune (rive = distance du centre du ponton à la rive nord,
  # flottantes = lanternes sur l'eau, en mètres depuis le centre, +y vers le nord) et bivouac dans le pré
- "observatoire": {"x": 45, "z": -51, "rive": 8.6,
+ "observatoire": {"x": 45 + NE[0], "z": -51 + NE[1], "rive": 8.6,
                   "flottantes": [[-5.6, 1.4], [5.9, 2.0], [-6.6, -4.2], [6.9, -3.6], [-3.4, -7.6], [3.2, -8.6],
                                  [0.4, -12.2], [-7.0, -10.6], [8.0, -9.6]]},
- "bivouac": {"x": 12, "z": -53},
+ "bivouac": {"x": 12 + NE[0], "z": -53 + NE[1]},
  "peche": {"x0": 16.5, "x1": 8.6, "z": 34, "w": 2.4},
  "portal": {"x": 4, "z": 18, "rot": 0},
  "spawn": {"x": 6.2, "z": 13, "angle": 210},
- "track": {"x": -50, "z": 56, "straight": 16, "r": 9, "w": 3},
- "pool": {"x": -50, "z": 56, "w": 14, "d": 6},
+ "track": {"x": -50 + SO[0], "z": 56 + SO[1], "straight": 16, "r": 9, "w": 3},
+ "pool": {"x": -50 + SO[0], "z": 56 + SO[1], "w": 14, "d": 6},
  "buildings": [
    B("arcade", -28, -38, 270),
    B("biblio", -60, -59, 315),
@@ -74,9 +90,32 @@ L = {
       [4, -4], [20, -1], [36, 2], [54, 6], [61, 16], [59, 30], [60, 44], [58, 54], [48, 62],
       [30, 67], [14, 60], [2, 50], [-14, 46], [-30, 42], [-48, 38], [-64, 32], [-72, 18], [-70, 4], [-64, -2]]},
    {"id": "traverse", "w": 5, "pts": [[4, 12], [4, 22], [-4, 30], [-8, 40], [-12, 46]]},
-   {"id": "acces-circuit", "w": 6, "pts": [[22, -1], [21, -6], [20, -12]]},
-   {"id": "vers-sport", "w": 4, "type": "chemin", "pts": [[-50, 39], [-50, 44]]},
+   # les trois ponts de l'archipel : des routes droites qui croisent un bras d'eau (tablier = largeur + 1 m)
+   {"id": "acces-circuit", "w": 6, "pts": [[36, 2], [38, -3], [40, -8], [44, -18], [47.2, -26]]},
+   {"id": "pont-sport", "w": 5.5, "pts": [[-64, 32], [-64, 40], [-64, 48], [-64, 56], [-64, 61.5]]},
+   {"id": "pont-phare", "w": 5.5, "pts": [[-71, -30], [-78, -31.47], [-88, -33.57], [-98, -35.67], [-104, -36.93]]},
  ],
+ "archipel": {
+   "chenal": 10,
+   "streaming": {"charger": 65, "cacher": 110},
+   "ilots": [
+     {"id": "ne", "nom": {"fr": "Îlot du circuit", "en": "Circuit islet"}, "pont": "acces-circuit", "charge": "depart",
+      "centre": [50, -58], "rayon": 56,
+      "contour": [[4, -90], [20, -96], [40, -96.5], [62, -96], [84, -91], [95, -76], [97, -60], [95, -44], [88, -28],
+                  [72, -18], [56, -16.5], [44, -17], [30, -21], [17, -36], [13, -52], [4, -62], [0, -75]]},
+     {"id": "so", "nom": {"fr": "Îlot des sports", "en": "Sports islet"}, "pont": "pont-sport", "charge": "depart",
+      "centre": [-64, 79], "rayon": 36,
+      "contour": [[-82, 58], [-64, 56.5], [-46, 58], [-36, 66], [-35, 80], [-40, 93], [-52, 100], [-68, 101],
+                  [-84, 97], [-92, 84], [-92, 68]]},
+     {"id": "no", "nom": {"fr": "Îlot du phare", "en": "Lighthouse islet"}, "pont": "pont-phare", "charge": "demande",
+      "centre": [-109, -39], "rayon": 26, "plage": 2.6, "herbe": 0.95,
+      "contour": [[-108, -60], [-98, -55], [-94.5, -44], [-94.5, -32], [-98, -22], [-108, -18], [-118, -22],
+                  [-123, -34], [-122, -48], [-116, -57]],
+      "esplanade": {"x": -104.5, "z": -37.2, "r": 5.2},
+      "phare": {"x": -107.5, "z": -25.5},
+      "labo": {"x": -114.5, "z": -38.5, "angle": 270, "w": 10, "d": 8}},
+   ],
+ },
 }
 json.dump(L, open(os.path.join(ROOT, "blender", "layout.json"), "w"), ensure_ascii=False, indent=1)
 print("ok")

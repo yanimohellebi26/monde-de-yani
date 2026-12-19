@@ -4,9 +4,9 @@ Peint le terrain de l'île au format du moteur, à partir de blender/layout.json
     python3 scripts/terrain.py
 
 Écrit :
-- static/terrain/terrain.png : 512×512, R = dalles, G = herbe, B = profondeur d'eau
+- static/terrain/terrain.png : 0,375 m par pixel (704×704 pour 264 m), R = dalles, G = herbe, B = profondeur d'eau
   (le sol descend à −1.5·B ; l'eau apparaît dès que B dépasse ~0.2) ;
-- static/terrain/terrain.glb : grille 129×129 aux mêmes hauteurs, pour la physique ;
+- static/terrain/terrain.glb : grille à mailles de 1,5 m (177×177) aux mêmes hauteurs, pour la physique ;
 - concepts/terrain-apercu.png : un aperçu en couleurs pour vérifier d'un coup d'œil.
 """
 import json
@@ -23,10 +23,10 @@ import reseau
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 SIZE = L["worldSize"]
-PX = 512
+PX = int(round(SIZE / 0.375 / 16)) * 16     # même finesse qu'à 192 m (512 px), multiple de 16
 HALF = SIZE / 2
 
-# coordonnées monde de chaque pixel (ligne 0 = z = −96, comme le lit le moteur)
+# coordonnées monde de chaque pixel (ligne 0 = z = −SIZE/2, comme le lit le moteur)
 cs = (np.arange(PX) + 0.5) / PX * SIZE - HALF
 X, Z = np.meshgrid(cs, cs)  # X[row, col] = x, Z[row, col] = z
 
@@ -98,6 +98,23 @@ pool = (np.abs(X - p["x"]) < p["w"] / 2) & (np.abs(Z - p["z"]) < p["d"] / 2)
 MARGE_CREUX = 1.8
 creux = (np.abs(X - p["x"]) < p["w"] / 2 + MARGE_CREUX) & (np.abs(Z - p["z"]) < p["d"] / 2 + MARGE_CREUX)
 
+# îlot du phare (blender/archipel.py) : esplanade dallée au bout de la route, parvis du labo, pied du phare
+clair_ilot = np.zeros_like(slabs)
+for _il in L.get("archipel", {}).get("ilots", []):
+    if "esplanade" in _il:
+        _e = _il["esplanade"]
+        slabs = np.maximum(slabs, (np.hypot(X - _e["x"], Z - _e["z"]) < _e["r"]).astype(float))
+    if "labo" in _il:
+        _b = _il["labo"]
+        m, lu, lv = rect_mask(_b["x"], _b["z"], _b["w"], _b["d"], _b["angle"], pad=1.3)
+        slabs = np.maximum(slabs, m.astype(float))
+        # allée de la porte à l'esplanade
+        fore = (np.abs(lu) < 2.2) & (lv < -_b["d"] / 2) & (lv > -_b["d"] / 2 - 6)
+        slabs = np.maximum(slabs, fore.astype(float))
+    if "phare" in _il:
+        _f = _il["phare"]
+        clair_ilot = np.maximum(clair_ilot, (np.hypot(X - _f["x"], Z - _f["z"]) < 5.4).astype(float))
+
 # piste ovale : pas d'herbe dessous (le revêtement est un modèle posé dessus)
 cx0 = np.clip(X - t["x"], -t["straight"] / 2, t["straight"] / 2)
 track_d = np.hypot(X - t["x"] - cx0, Z - t["z"])
@@ -141,6 +158,7 @@ _bi = L["bivouac"]
 clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
 clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)
 G = G * (1 - clair.astype(float))
+G = G * (1 - clair_ilot)
 G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
@@ -172,8 +190,8 @@ col = col * (1 - Rch[..., None]) + stone * Rch[..., None]
 col = col * (1 - G[..., None]) + grass * G[..., None]
 Image.fromarray(col.astype(np.uint8)).save(os.path.join(ROOT, "concepts", "terrain-apercu.png"))
 
-# ---------- grille physique 129×129 ----------
-N = 129
+# ---------- grille physique à mailles de 1,5 m (sources/Game/Terrain.js : subdivision = taille / 1,5) ----------
+N = int(round(SIZE / 1.5)) + 1
 gx = np.linspace(-HALF, HALF, N)
 heights = np.zeros((N, N), np.float32)
 Bimg = img[..., 2].astype(float) / 255
@@ -317,7 +335,7 @@ for rr, cc in cand:
     taille = float(rnd.uniform(0.9, 1.8) if mer_ else rnd.uniform(0.6, 1.2))
     y = -1.5 * float(B[rr, cc])
     rochers.append((round(x, 2), round(z, 2), round(taille, 2), round(y, 3)))
-    if len(rochers) >= 34:
+    if len(rochers) >= 46:    # 34 avant l'archipel : il y a plus de rivage
         break
 
 # pour chaque point du circuit : le bord gauche (-norm) et le bord droit (+norm), à 3 m de la piste,
