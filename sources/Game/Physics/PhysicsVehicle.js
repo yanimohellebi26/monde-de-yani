@@ -145,6 +145,8 @@ export class PhysicsVehicle
             directionCs: { x: 0, y: -1, z: 0 },
             axleCs: { x: 0, y: 0, z: 1 },
             frictionSlip: 0.9,
+            // Yani : adhérence des roues arrière relative aux roues avant, en long et de côté (coupé drift < 1)
+            adherenceArriere: 1,
             maxSuspensionForce: 150,
             maxSuspensionTravel: 2,
             sideFrictionStiffness: 3,
@@ -173,10 +175,11 @@ export class PhysicsVehicle
                 this.controller.setWheelAxleCs(i, this.wheels.settings.axleCs)
                 this.controller.setWheelRadius(i, this.wheels.settings.radius)
                 this.controller.setWheelChassisConnectionPointCs(i, wheel.basePosition)
-                this.controller.setWheelFrictionSlip(i, this.wheels.settings.frictionSlip)
+                this.controller.setWheelFrictionSlip(i, this.adherence(i))
                 this.controller.setWheelMaxSuspensionForce(i, this.wheels.settings.maxSuspensionForce)
                 this.controller.setWheelMaxSuspensionTravel(i, this.wheels.settings.maxSuspensionTravel)
-                this.controller.setWheelSideFrictionStiffness(i, this.wheels.settings.sideFrictionStiffness)
+                // Yani : l'arrière du coupé tient aussi moins de côté (adherenceArriere < 1)
+                this.controller.setWheelSideFrictionStiffness(i, this.wheels.settings.sideFrictionStiffness * (i >= 2 ? this.wheels.settings.adherenceArriere : 1))
                 this.controller.setWheelSuspensionCompression(i, this.wheels.settings.suspensionCompression)
                 this.controller.setWheelSuspensionRelaxation(i, this.wheels.settings.suspensionRelaxation)
 
@@ -445,6 +448,38 @@ export class PhysicsVehicle
         }
     }
 
+    /** Yani : adhérence de la roue i (0 et 1 à l'avant, 2 et 3 à l'arrière) */
+    adherence(i)
+    {
+        const r = this.wheels.settings
+        return i >= 2 ? r.frictionSlip * r.adherenceArriere : r.frictionSlip
+    }
+
+    /**
+     * Yani : caractère de la voiture active (sources/yani/Garage.js). Chaque appel repart des réglages
+     * d'origine (ceux du 4×4), puis applique les écarts donnés : { steeringAmplitude, engineForceAmplitude,
+     * topSpeed, topSpeedBoost, brakeAmplitude, roues: { frictionSlip, adherenceArriere, ... }, toit }.
+     * toit = false coupe la boîte de collision du toit (voitures basses).
+     */
+    regler(reglages = {})
+    {
+        const cles = [ 'steeringAmplitude', 'engineForceAmplitude', 'topSpeed', 'topSpeedBoost', 'brakeAmplitude' ]
+        if(!this.reglagesBase)
+        {
+            this.reglagesBase = { roues: { ...this.wheels.settings } }
+            for(const cle of cles)
+                this.reglagesBase[cle] = this[cle]
+        }
+        const base = this.reglagesBase
+        for(const cle of cles)
+            this[cle] = reglages[cle] ?? base[cle]
+        Object.assign(this.wheels.settings, base.roues, reglages.roues)
+        this.wheels.updateSettings()
+
+        // boîtes de collision du châssis : 0 = caisse, 1 = toit, 2 = pare-chocs (setChassis)
+        this.chassis.physical.body.collider(1)?.setEnabled(reglages.toit !== false)
+    }
+
     moveTo(position, rotation = 0)
     {
         const quaternion = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotation)
@@ -503,9 +538,10 @@ export class PhysicsVehicle
             if(groundObject && this.game.world.waterSurface)
             {
                 const onIce = groundObject.parent() === this.game.world.waterSurface.ice.physical.body
-                const iceFriction = lerp(this.wheels.settings.frictionSlip, 0.04, this.game.world.waterSurface.iceRatio.value)
+                const adherence = this.adherence(i)
+                const iceFriction = lerp(adherence, 0.04, this.game.world.waterSurface.iceRatio.value)
 
-                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : this.wheels.settings.frictionSlip)
+                this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : adherence)
             }
         }
 

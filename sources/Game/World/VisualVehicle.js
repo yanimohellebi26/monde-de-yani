@@ -103,7 +103,11 @@ export class VisualVehicle
 
         // Chassis
         this.parts.chassis.rotation.reorder('YXZ')
-        this.game.materials.updateObject(this.parts.chassis)
+        // Yani : une seule conversion des matériaux par modèle (on peut revenir à une voiture déjà conduite)
+        const premiereFois = !this.model.userData.materiauxPrets
+        this.model.userData.materiauxPrets = true
+        if(premiereFois)
+            this.game.materials.updateObject(this.parts.chassis)
         this.game.scene.add(this.parts.chassis)
 
         // Blinker left
@@ -123,7 +127,8 @@ export class VisualVehicle
             this.parts.backLights.visible = false
 
         // Wheel
-        this.game.materials.updateObject(this.parts.wheelContainer)
+        if(premiereFois)
+            this.game.materials.updateObject(this.parts.wheelContainer)
     }
 
     setPaints()
@@ -230,6 +235,11 @@ export class VisualVehicle
             if(!material)
                 return false
 
+            // Yani : la peinture choisie reste celle du 4×4 ; les autres voitures ont leurs couleurs
+            this.paints.actuelle = name
+            if(!this.parts.bodyPainted)
+                return false
+
             this.parts.bodyPainted.material = material
 
             for(const wheel of this.wheels.items)
@@ -249,12 +259,47 @@ export class VisualVehicle
         })
     }
 
+    /**
+     * Yani : la voiture active change de modèle (sources/yani/Garage.js). L'ancien châssis retourne dans sa
+     * scène glTF, pour qu'on puisse y revenir ; traces au sol et traînées du turbo sont gardées.
+     * trainees = [x, y, z] des deux traînées dans le repère de la voiture (z est symétrisé).
+     */
+    changerModele(model, trainees = [ -1.28, 0.1, 0.55 ])
+    {
+        if(model === this.model)
+            return
+
+        for(const wheel of this.wheels.items)
+            wheel.container.removeFromParent()
+        this.boostTrails.leftReference.removeFromParent()
+        this.boostTrails.rightReference.removeFromParent()
+        this.model.add(this.parts.chassis)
+        if(this.antenna)
+        {
+            this.model.add(this.antenna.head)
+            this.antenna = null
+        }
+
+        const pistes = this.wheels.items.map((wheel) => wheel.groundTrack)
+        this.model = model
+        this.setParts()
+        this.setWheels(pistes)
+        this.setAntenna()
+
+        this.boostTrails.leftReference.position.set(trainees[0], trainees[1], - trainees[2])
+        this.boostTrails.rightReference.position.set(trainees[0], trainees[1], trainees[2])
+        this.parts.chassis.add(this.boostTrails.leftReference, this.boostTrails.rightReference)
+
+        if(this.paints.actuelle)
+            this.paints.changeTo(this.paints.actuelle)
+    }
+
     setMainGroundTrack()
     {
         this.mainGroundTrack = this.game.tracks.add(new Track(1.5, 'g'))
     }
 
-    setWheels()
+    setWheels(pistes = null)
     {
         // Setup
         this.wheels = {}
@@ -286,8 +331,9 @@ export class VisualVehicle
             if(i === 0 || i === 2)
                 wheel.container.rotation.y = Math.PI
 
-            // Add new track
-            wheel.groundTrack = this.game.tracks.add(new Track(0.5, 'r'))
+            // Add new track (Yani : gardées quand on change de voiture)
+            wheel.groundTrack = pistes?.[i] ?? this.game.tracks.add(new Track(0.5, 'r'))
+            wheel.container.position.y = -0.686
 
             this.wheels.items.push(wheel)
         }
@@ -303,7 +349,7 @@ export class VisualVehicle
         let running = false
         let on = false
         // Yani : à pied, les flèches dirigent le personnage : la voiture garée ne clignote pas
-        const auVolant = () => !this.game.pieton?.actif
+        const auVolant = () => !this.game.pieton?.actif && !!this.parts.blinkerLeft
         const gauche = () => auVolant() && this.game.inputs.actions.get('left').active
         const droite = () => auVolant() && this.game.inputs.actions.get('right').active
 
@@ -368,12 +414,15 @@ export class VisualVehicle
         this.antenna = {}
         this.antenna.target = new THREE.Vector3(0, 2, 0)
         this.antenna.target = new THREE.Vector3(0, 2, 0)
-        this.antenna.object = this.parts.antenna
-        this.antenna.head = this.game.resources.vehicle.scene.getObjectByName('antennaHead')
+        // Yani : le mât par son nom exact (« antenna* » attrape aussi la tête, selon l'ordre de la scène)
+        this.antenna.object = this.parts.chassis.getObjectByName('antenna') ?? this.parts.antenna
+        this.antenna.head = this.model.getObjectByName('antennaHead')
         this.antenna.headAxle = this.antenna.head.children[0]
         this.antenna.headReference = this.antenna.object.getObjectByName('antennaHeadReference')
 
-        this.game.materials.updateObject(this.antenna.head)
+        if(!this.antenna.head.userData.materiauxPrets)
+            this.game.materials.updateObject(this.antenna.head)
+        this.antenna.head.userData.materiauxPrets = true
         this.game.scene.add(this.antenna.head)
     }
 
