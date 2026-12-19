@@ -100,8 +100,9 @@ def arc_cadre(name, r0, r1, y0, y1, z, col, seg=10):
 
 
 class Bat:
-    def __init__(self, bid, H):
-        spec = next(b for b in LAYOUT["buildings"] if b["id"] == bid)
+    def __init__(self, bid, H, spec=None):
+        # spec : pour un bâtiment qui n'est pas dans layout.buildings (le labo de l'îlot du phare, blender/archipel.py)
+        spec = spec or next(b for b in LAYOUT["buildings"] if b["id"] == bid)
         self.id, self.w, self.d, self.H = bid, spec["w"], spec["d"], H
         self.angle, self.x, self.z = spec["angle"], spec["x"], spec["z"]
         self.bas, self.haut, self.cols = [], [], []
@@ -109,6 +110,7 @@ class Bat:
         # que le jeu efface quand on est dans la salle
         self.dehors = []
         self.dyn, self.images, self.points = [], [], []
+        self.reperes = []   # autres repères lus par le jeu : (nom, position) -> ref<Nom>__id
         self.n = 0
         self.nv = 0     # compteur de vitres : trois sur cinq s'allument la nuit
         self.revetement = []   # quads du sol (M.nappe)
@@ -174,6 +176,10 @@ class Bat:
 
     def point(self, nom, x, y, z=F + 1.4):
         self.points.append((nom, (x, y, z)))
+
+    def repere(self, nom, x, y, z=F + 1.4):
+        """repère libre (ref<Nom>) : un point que le jeu traite à sa façon (postes du labo, sources/yani/Archipel.js)"""
+        self.reperes.append((nom, (x, y, z)))
 
     def dynamic(self, nom, parts, size, P, rz=0.0, mass=0.5, shape="cuboid"):
         self.n += 1
@@ -401,6 +407,8 @@ class Bat:
         tops.append(empty(f"refZoneFrustum__{self.id}", (0, 0, 0), (rf, rf, rf)))
         for nom, loc in self.points:
             tops.append(empty(f"refPoint{nom}__{self.id}", loc))
+        for nom, loc in self.reperes:
+            tops.append(empty(f"ref{nom}__{self.id}", loc))
         # porte (pour le jeu : sortir, sonner...)
         tops.append(empty(f"refPorte__{self.id}", (0, -self.d / 2 - 1.2, F)))
         bpy.context.view_layer.update()
@@ -1541,4 +1549,6 @@ def main():
     ecrire_lumieres("batiments")
 
 
-main()
+# blender/archipel.py importe ce fichier pour bâtir le labo avec la même classe : il ne doit pas relancer l'export
+if __name__ == "__main__":
+    main()
