@@ -13,6 +13,8 @@ export class Map
         this.game = Game.getInstance()
 
         this.initiated = false
+        // arrivées à portée d'E (Yani) : prêtes avant la première ouverture de la carte
+        this.arrivees = new Arrivees()
         this.modal = this.game.modals.items.get('map')
         this.element = this.modal.element.querySelector('.js-map-container')
 

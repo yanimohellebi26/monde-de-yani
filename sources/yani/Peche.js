@@ -294,6 +294,9 @@ export class Peche
 
     lancer()
     {
+        // depuis la pause (fiche fermée puis « Relancer », E ou « Lancer ») : l'indice de la pause s'en va
+        if(this.etat === 'pause')
+            this.game.pieton?.cacherIndice()
         this.etat = 'lancer'
         this.depuis = this.game.ticker.elapsed
         this.panneauOuvert = false
