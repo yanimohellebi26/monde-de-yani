@@ -70,9 +70,11 @@ export class Materials
         const context = canvas.getContext('2d')
 
         const colors = [
-            { stop: 0, value: '#ffb646' },
-            { stop: 0.5, value: '#ff347e' },
-            { stop: 1, value: '#01005f' },
+            // Yani, sprint 4 : traînées du turbo (Trails.js, seul usage) en crème, pêche et bleu passé, au lieu
+            // d'un orange, d'un rose néon et d'un bleu profond multipliés par 5
+            { stop: 0, value: '#fff1d6' },
+            { stop: 0.5, value: '#f0b48e' },
+            { stop: 1, value: '#5b6fa8' },
         ]
 
         const update = () =>

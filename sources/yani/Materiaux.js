@@ -1,25 +1,45 @@
 import * as THREE from 'three/webgpu'
-import { color, float, Fn, luminance, mix, positionWorld, sin, time, uniform, vec4 } from 'three/tsl'
+import { color, Discard, float, Fn, If, luminance, mix, positionWorld, sin, texture, time, uniform, vec3, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
 
 /**
- * Matériaux propres à l'île, nommés dans les modèles Blender (blender/lib.py : LUMINEUX).
+ * Matériaux propres à l'île, nommés dans les modèles Blender (blender/lib.py : LUMINEUX, blender/enseignes.py).
  *
- * - emissiveEnseigne* : une couleur lumineuse unie pour les lettres des enseignes, de l'arche et des
- *   panneaux. Elles ne dépendent pas de l'éclairage : lisibles de jour comme de nuit. L'intensité reste
- *   basse pour que le halo du rendu ne bave pas sur les lettres.
- * - emissiveEcran : écrans allumés des salles.
- * - eauPiscine : la surface de l'eau du bassin, translucide, avec des reflets qui glissent.
+ * Sprint 4 (Yani : « les couleurs fluo un peu partout, surtout pour les écritures, ça rend vraiment mal ») :
+ * - enseigneLettre : lettres peintes des enseignes modélisées. La couleur de la palette, éclairée comme le
+ *   décor le jour ; la nuit, la lumière chaude d'une applique s'y ajoute, sans dépasser le seuil du bloom (1).
+ * - enseigneRetro, enseigneRetroFroid : le contour derrière les lettres en relief. Absent de jour (écarté
+ *   dans le shader) ; il apparaît au crépuscule et devient la nuit une lueur douce, chaude ou blanc bleuté.
+ * - emissiveEnseigne* : les anciennes lettres lumineuses. Il n'en reste que sur de petits objets (voyants,
+ *   hologrammes, étoiles au sol) : couleurs désaturées et intensité sous le seuil du bloom, au lieu d'une
+ *   couleur divisée par sa luminance (le rose sortait à 2,9 en rouge, d'où l'effet fluo).
+ * - les dégradés lumineux du moteur (emissive*RadialGradient : ampoules, néons, feux) sont refaits de la même
+ *   façon : plus de division par la luminance, des teintes chaudes et douces.
+ * - emissiveEcran : écrans allumés des salles. eauPiscine : la surface de l'eau du bassin.
  */
 const ENSEIGNES = [
-    [ 'emissiveEnseigneBlanc', '#fff2d6', 1.45 ],
-    [ 'emissiveEnseigneOr',    '#ffc861', 1.35 ],
-    [ 'emissiveEnseigneRose',  '#ff6fd2', 1.3 ],
-    [ 'emissiveEnseigneCyan',  '#7cecff', 1.4 ],
-    [ 'emissiveEnseigneRouge', '#ff6a55', 1.25 ],
-    [ 'emissiveEnseigneVert',  '#b4ff8a', 1.35 ],
-    [ 'emissiveEcran',         '#cfe6ff', 1.15 ],
+    [ 'emissiveEnseigneBlanc', '#f6ead2', 0.95 ],
+    [ 'emissiveEnseigneOr',    '#f0c987', 0.9 ],
+    [ 'emissiveEnseigneRose',  '#e8a3b8', 0.85 ],
+    [ 'emissiveEnseigneCyan',  '#a9d6dc', 0.85 ],
+    [ 'emissiveEnseigneRouge', '#e09080', 0.85 ],
+    [ 'emissiveEnseigneVert',  '#bcd9a0', 0.85 ],
+    [ 'emissiveEcran',         '#cfe0f0', 0.95 ],
 ]
+
+// dégradés du moteur : nom, couleur du centre, couleur du bord, intensité (sans normalisation)
+const DEGRADES = [
+    [ 'emissiveOrangeRadialGradient', '#ffe2b8', '#f0a868', 1.05 ],
+    [ 'emissivePurpleRadialGradient', '#e6d6f2', '#a58cc8', 0.9 ],
+    [ 'emissiveBlueRadialGradient',   '#e2f0f6', '#8fb6d6', 0.9 ],
+    [ 'emissiveGreenRadialGradient',  '#eef2d0', '#a9c48a', 0.9 ],
+    [ 'emissiveWhiteRadialGradient',  '#fff8ec', '#d8d0c2', 1.25 ],
+    [ 'emissiveRedRadialGradient',    '#f4b4a4', '#c4483c', 1.0 ],
+]
+
+// lumière d'applique ajoutée la nuit aux lettres peintes, lueur des contours rétroéclairés
+const APPLIQUE = '#ffd9a8'
+const RETRO = [ [ 'enseigneRetro', '#ffc98a', 0.8 ], [ 'enseigneRetroFroid', '#dfe9f5', 0.75 ] ]
 
 export function creerMateriauxYani(materials)
 {
@@ -32,12 +52,45 @@ export function creerMateriauxYani(materials)
         const material = new THREE.MeshBasicNodeMaterial()
         material.outputNode = Fn(() =>
         {
-            const sortie = vec4(couleur.div(luminance(couleur)).mul(intensite), 1)
+            const sortie = vec4(mix(couleur, vec3(luminance(couleur)), 0.15).mul(intensite), 1)
             sortie.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, sortie))
             return sortie
         })()
         material.fog = false
         materials.save(nom, material)
+    }
+
+    for(const [ nom, a, b, force ] of DEGRADES)
+        materials.createEmissiveGradient(nom, a, b, force, false)
+
+    // enseignes modélisées (blender/enseignes.py) : la palette, éclairée, plus la lumière de l'applique la nuit
+    const allumage = game.halos?.allumage ?? uniform(0)
+    const palette = texture(game.resources.yaniPaletteTexture).rgb
+    const lettre = new MeshDefaultMaterial({ colorNode: palette })
+    const lettreSortie = lettre.outputNode
+    lettre.outputNode = Fn(() =>
+    {
+        const sortie = lettreSortie.toVar()
+        const ajout = palette.mul(color(APPLIQUE)).mul(allumage.mul(0.62))
+        // une lettre peinte reste lisible à l'ombre (face nord de l'arche) : jamais sous 55 % de sa couleur
+        sortie.rgb.assign(sortie.rgb.add(ajout).max(palette.mul(0.55)).min(0.98))
+        return sortie
+    })()
+    materials.save('enseigneLettre', lettre)
+
+    for(const [ nom, teinte, force ] of RETRO)
+    {
+        const retro = new MeshDefaultMaterial({ colorNode: palette })
+        const retroSortie = retro.outputNode
+        retro.outputNode = Fn(() =>
+        {
+            // de jour, le contour n'existe pas (les lettres seules, avec leur ombre portée) ; il naît au crépuscule
+            If(allumage.lessThan(0.3), () => { Discard() })
+            const sortie = retroSortie.toVar()
+            sortie.rgb.assign(mix(sortie.rgb, color(teinte).mul(force), allumage.sub(0.3).div(0.7).clamp(0, 1)))
+            return sortie
+        })()
+        materials.save(nom, retro)
     }
 
     // eau du bassin : deux trains de vaguelettes claires qui se croisent, sur un bleu translucide
