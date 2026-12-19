@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game/Game.js'
 import { projets } from './contenu/projets.ts'
 import { t } from './langue.js'
+import { InteractivePoints } from '../Game/InteractivePoints.js'
 import layout from '../../blender/layout.json'
 
 /**
@@ -13,7 +14,9 @@ import layout from '../../blender/layout.json'
  */
 
 const CLE = 'yaniPeche'
-const FENETRE = 1.25        // secondes pour ferrer quand ça mord
+// secondes pour ferrer quand ça mord : plus long au doigt (le bouton est plus lent à viser qu'une touche),
+// et encore plus avec l'option « Gestes tolérants » du menu (Accessibilite.js)
+const FENETRE = { clavier: 1.7, tactile: 2.4, tolerant: 4 }
 const PORTEE = 5.4          // distance du lancer, devant le ponton
 const DUREE_LANCER = 0.75
 const DUREE_SAUT = 0.95
@@ -48,7 +51,7 @@ export class Peche
     constructor()
     {
         this.game = Game.getInstance()
-        this.etat = 'repos'         // repos, lancer, attente, touche, prise
+        this.etat = 'repos'         // repos, lancer, attente, touche, prise, pause (fiche fermée, canne en main)
         this.pris = lire()
         this.depuis = 0
         this.prochain = 0
@@ -63,15 +66,13 @@ export class Peche
             if(e.detail?.piece === 'peche' && this.etat === 'repos')
                 this.commencer()
         })
-        // la fiche de la prise fermée, on relance tout seul
+        // la fiche de la prise fermée (✕, Échap) : on ne relance pas tout seul (bug 5 de l'audit). La canne
+        // reste en main ; « Lancer » (ou E) relance, « Ranger la canne » ou quelques pas la rangent.
+        // « Relancer » dans la fiche, lui, relance tout de suite.
         window.addEventListener('yani:panneau-ferme', () =>
         {
             if(this.etat === 'prise')
-            {
-                this.lancer()
-                // M-05 : on ne savait pas comment repartir
-                this.indice(t({ fr: 'Je relance. « Ranger la canne » pour repartir.', en: 'Casting again. "Put the rod away" to leave.' }), 3.5)
-            }
+                this.pause()
         })
         this.game.inputs.events.on('interact', (action) =>
         {
@@ -79,6 +80,47 @@ export class Peche
                 this.ferrer()
         })
         this.game.ticker.events.on('tick', () => this.update(), 9)
+        this.game.ticker.events.on('tick', () => this.setRive(), 15)
+    }
+
+    /**
+     * Un second point « Pêcher » au pied du ponton, côté rive (sprint 5) : la voiture ne va pas au bout du
+     * ponton, et la téléportation de la carte la pose ici (Arrivees.js). E lance la pêche comme au bout :
+     * le personnage descend et se retrouve au bout du ponton.
+     */
+    setRive()
+    {
+        if(this.pointRive !== undefined || !this.game.interactivePoints)
+            return
+        const P = layout.peche
+        this.pointRive = null
+        if(!P)
+            return
+        const position = new THREE.Vector3(P.x0 + 1.6, 0.9, P.z)
+        const boutons = this.game.inputs.interactiveButtons
+        const item = this.game.interactivePoints.create(
+            position,
+            t({ fr: 'Pêcher', en: 'Go fishing' }),
+            InteractivePoints.ALIGN_RIGHT,
+            InteractivePoints.STATE_CONCEALED,
+            () =>
+            {
+                boutons.clearItems()
+                window.dispatchEvent(new CustomEvent('yani:contenu', { detail: { piece: 'peche', cle: 'peche' } }))
+            },
+            () => { boutons.addItems(['interact']) },
+            () => { boutons.removeItems(['interact']) },
+            () => { boutons.removeItems(['interact']) }
+        )
+        item.rayon = 3.6
+        item.disponible = () => this.etat === 'repos' && !this.game.salle?.batiment
+        this.pointRive = { item, x: position.x, z: position.z }
+        this.game.ticker.events.on('tick', () =>
+        {
+            const voir = item.disponible()
+            if(item.group.visible !== voir)
+                item.group.visible = voir
+        }, 15)
     }
 
     // ------------------------------------------------------------------ canne, ligne, bouchon, poisson
@@ -176,7 +218,7 @@ export class Peche
         this.el = document.createElement('div')
         this.el.className = 'yani-peche'
         this.el.innerHTML = `
-            <button type="button" class="ferrer">${t({ fr: 'Ferrer', en: 'Strike' })}<small>E</small></button>
+            <button type="button" class="ferrer"><span>${t({ fr: 'Ferrer', en: 'Strike' })}</span><small>E</small></button>
             <button type="button" class="ranger">${t({ fr: 'Ranger la canne', en: 'Put the rod away' })}</button>
         `
         this.el.inert = true    // caché : hors de portée de Tab et des lecteurs d'écran
@@ -193,6 +235,8 @@ export class Peche
                 display: flex; gap: 10px; align-items: center; opacity: 0; pointer-events: none;
                 transition: opacity 0.25s ease-in, transform 0.25s ease-in; }
             .yani-peche.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+            /* la fiche de la prise est ouverte : « Ferrer » ne reste pas derrière (bug 15 de l'audit) */
+            .yani-peche.visible.sous-fiche { opacity: 0; pointer-events: none; }
             .yani-peche button { border: 0; cursor: pointer; font: 800 16px/1 "Nunito", system-ui, sans-serif; color: #0d1730; }
             .yani-peche .ferrer { display: flex; align-items: center; gap: 10px; padding: 14px 22px; border-radius: 999px;
                 background: #6fc3ff; box-shadow: 0 8px 24px rgba(5, 8, 20, 0.45); transition: transform 0.2s ease-in, background 0.2s ease-in; }
@@ -253,6 +297,8 @@ export class Peche
         this.etat = 'lancer'
         this.depuis = this.game.ticker.elapsed
         this.panneauOuvert = false
+        this.el.classList.remove('sous-fiche')
+        this.libelle(t({ fr: 'Ferrer', en: 'Strike' }))
         this.poisson.visible = false
         this.boutonFerrer.classList.remove('mord')
         // un peu à gauche ou à droite à chaque lancer
@@ -275,9 +321,38 @@ export class Peche
         this.game.sons?.jouer('ploufPeche')
     }
 
+    /** la fiche fermée sans « Relancer » : canne en main, ligne rentrée, le bouton devient « Lancer » */
+    pause()
+    {
+        this.etat = 'pause'
+        this.poisson.visible = false
+        this.el.classList.remove('sous-fiche')
+        this.libelle(t({ fr: 'Lancer', en: 'Cast' }))
+        this.indice(this.game.pieton?.tactile?.()
+            ? t({ fr: '« Lancer » pour une autre prise, « Ranger la canne » pour repartir', en: '"Cast" for another catch, "Put the rod away" to leave' })
+            : t({ fr: 'E pour relancer, Échap pour ranger la canne', en: 'E to cast again, Esc to put the rod away' }), 3.5)
+    }
+
+    libelle(texte)
+    {
+        const span = this.boutonFerrer.querySelector('span')
+        if(span.textContent !== texte)
+            span.textContent = texte
+    }
+
+    /** fenêtre pour ferrer : au doigt plus large, et plus encore avec les gestes tolérants */
+    fenetre()
+    {
+        if(this.game.accessibilite?.tolerant)
+            return FENETRE.tolerant
+        return this.game.pieton?.tactile?.() ? FENETRE.tactile : FENETRE.clavier
+    }
+
     ferrer()
     {
-        if(this.etat === 'attente')
+        if(this.etat === 'pause')
+            this.lancer()
+        else if(this.etat === 'attente')
         {
             this.indice(t({ fr: 'Trop tôt, il a filé. Je relance.', en: 'Too early, it got away. Casting again.' }), 1.8)
             this.lancer()
@@ -319,9 +394,10 @@ export class Peche
         const ouvrirPrise = (p, nouveau = false) => panneau.prise(p, {
             nouveau,
             nombre: this.pris.size,
-            relancer: () => {},
+            relancer: () => this.lancer(),
             collection: () => panneau.collection(this.pris, (q) => ouvrirPrise(q)),
         })
+        this.el.classList.add('sous-fiche')
         ouvrirPrise(this.projet, this.nouveau)
     }
 
@@ -332,7 +408,7 @@ export class Peche
         this.etat = 'repos'
         this.groupe.visible = false
         this.poisson.visible = false
-        this.el.classList.remove('visible')
+        this.el.classList.remove('visible', 'sous-fiche')
         this.el.inert = true
         this.boutonFerrer.classList.remove('mord')
         this.game.pieton?.cacherIndice()
@@ -402,7 +478,8 @@ export class Peche
                 this.etat = 'touche'
                 this.depuis = maintenant
                 this.boutonFerrer.classList.add('mord')
-                this.indice(t({ fr: 'Ça mord ! Ferre !', en: 'A bite! Strike now!' }), FENETRE)
+                this.fenetreTouche = this.fenetre()
+                this.indice(t({ fr: 'Ça mord ! Ferre !', en: 'A bite! Strike now!' }), this.fenetreTouche)
                 this.ricochet(0.5)
                 this.game.sons?.jouer('touchePeche')
             }
@@ -414,7 +491,7 @@ export class Peche
             b.y = this.eau - 0.11
             if(ecoule > 0.4 && this.ronds.every((r) => r.userData.age > 0.35))
                 this.ricochet(0.35)
-            if(ecoule > FENETRE)
+            if(ecoule > this.fenetreTouche)
             {
                 this.indice(t({ fr: 'Raté, il s\'est décroché', en: 'Missed, it slipped off' }), 1.6)
                 this.lancer()
@@ -438,10 +515,16 @@ export class Peche
             if(k < 1)
                 this.panneauOuvert = false
         }
+        else if(this.etat === 'pause')
+        {
+            // ligne rentrée : le bouchon pend sous le bout de la canne
+            b.copy(bout)
+            b.y -= 0.55 + Math.sin(maintenant * 2.4) * 0.02
+        }
         this.bouchon.rotation.z = this.etat === 'touche' ? Math.sin(maintenant * 19) * 0.35 : Math.sin(maintenant * 1.7) * 0.08
 
         // la ligne : du bout de la canne au bouchon, avec un peu de mou
-        const mou = this.etat === 'touche' || this.etat === 'prise' ? 0.05 : 0.5
+        const mou = this.etat === 'touche' || this.etat === 'prise' || this.etat === 'pause' ? 0.05 : 0.5
         const positions = this.ligne.geometry.attributes.position
         for(let i = 0; i < this.points.length; i++)
         {
