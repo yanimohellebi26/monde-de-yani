@@ -61,6 +61,7 @@ export class Map
             { name: 'Circuit', respawnName: 'circuit', offset: { x: 0, y: -0.03 } },
             { name: 'Bowling', respawnName: 'bowling', offset: { x: 0, y: 0 }, dessous: true },
             { name: t({ fr: 'Pêche', en: 'Fishing' }), respawnName: 'peche', offset: { x: 0, y: -0.03 } },
+            { name: t({ fr: 'Phare et <br>labo IA', en: 'Lighthouse <br>and AI lab' }), respawnName: 'phare', offset: { x: 0, y: -0.03 } },
         ]
 
         // Yani : le bowling n'a pas de point de réapparition dans placements.json ;
