@@ -72,8 +72,8 @@ cree=$(runpodctl pod create --cloud-type COMMUNITY --gpu-id "NVIDIA GeForce RTX 
     --image "$IMAGE" --container-disk-in-gb 20 --name blender-monde-yani --ssh=false \
     --env "$(python3 -c 'import json,sys,base64; print(json.dumps({"COMMANDE": sys.argv[1], "PROG": base64.b64encode(sys.argv[2].encode()).decode()}))' "$COMMANDE" "$distant")" \
     --docker-args 'bash -c echo${IFS}$PROG|base64${IFS}-d|bash'  --wait-for running 2>"$tmp/cree.err") || true
-pod=$(printf '%s' "$cree" | grep -o '"id": *"[a-z0-9]*"' | head -1 | grep -o '[a-z0-9]*"$' | tr -d '"')
-[ -z "$pod" ] && pod=$(grep -o '"id": *"[a-z0-9]*"' "$tmp/cree.err" | head -1 | grep -o '[a-z0-9]*"$' | tr -d '"')
+pod=$(printf '%s' "$cree" | grep -o '"id": *"[a-z0-9]*"' | head -1 | grep -o '[a-z0-9]*"$' | tr -d '"' || true)
+[ -z "$pod" ] && pod=$(grep -o '"id": *"[a-z0-9]*"' "$tmp/cree.err" | head -1 | grep -o '[a-z0-9]*"$' | tr -d '"' || true)
 [ -n "$pod" ] || { echo "$cree"; tail -5 "$tmp/cree.err"; exit 1; }
 echo "machine $pod démarrée"
 
