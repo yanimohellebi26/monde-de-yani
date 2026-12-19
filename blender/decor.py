@@ -304,6 +304,21 @@ def sport():
         Z.solide((sx, sy, 0.5), (x, y, -0.225))
     for k in range(-4, 5):
         Z.plat.append(box("joint", (0.05, pd + 1.0 + 2 * lp_ - 0.3, 0.01), (k * 2.2, 0, 0.03), "pierreFonce"))
+    # muret bas autour de la plage : le pont des sports arrive droit sur le bassin, et une voiture qui filait
+    # tout droit après le pont finissait dans l'eau. On entre à pied par les quatre angles, sur les grands côtés,
+    # loin de l'axe du pont ; le muret reste en deçà du bord intérieur de la piste
+    ex_, ey_ = hw + 0.5 + lp_ + 0.15, hd + 0.5 + lp_ + 0.15
+    hm_, em_ = 0.62, 0.3
+    passage_ = 2.6
+    lg_ = 2 * (ex_ - passage_)
+    for x, y, sx, sy in ((0, ey_, lg_, em_), (0, -ey_, lg_, em_), (ex_, 0, em_, 2 * ey_ + em_), (-ex_, 0, em_, 2 * ey_ + em_)):
+        Z.dur.append(box("muret", (sx, sy, hm_), (x, y, hm_ / 2 - 0.04), "pierre", bevel=0.03))
+        Z.dur.append(box("chaperon", (sx + 0.08, sy + 0.08, 0.07), (x, y, hm_ - 0.02), "blanc", bevel=0.02))
+        Z.solide((sx, sy, hm_ + 0.3), (x, y, (hm_ + 0.3) / 2 - 0.04))
+    # un plot clair à chaque passage, pour qu'on le voie de loin
+    for sx_ in (-1, 1):
+        for sy_ in (-1, 1):
+            Z.dur.append(box("plotMuret", (0.42, 0.42, hm_ + 0.16), (sx_ * (ex_ - passage_ + 0.05), sy_ * ey_, (hm_ + 0.16) / 2 - 0.04), "blanc", bevel=0.04))
     # l'eau : une surface translucide à la hauteur de flottaison (−0,3), animée par le jeu
     Z.deco.append(box("eauPiscine", (pw, pd, 0.02), (0, 0, -0.31), mat=LUMINEUX["eau"]))
     for k in range(4):

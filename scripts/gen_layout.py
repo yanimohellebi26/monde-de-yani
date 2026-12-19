@@ -106,7 +106,7 @@ L = {
  # placements.py et carte.py.
  "carfoot": {"x": -103, "z": 83, "demiX": 10, "demiZ": 16, "coin": 3, "mur": 2.4,
              "but": {"largeur": 7, "hauteur": 3.2, "profondeur": 2.6},
-             "entrees": [{"z": 75, "largeur": 5}, {"z": 91, "largeur": 5}],
+             "entrees": [{"z": 75, "largeur": 6.5}, {"z": 91, "largeur": 6.5}],
              "ballon": {"rayon": 1.0}},
  "buildings": [
    B("arcade", -28, -38, 270),
