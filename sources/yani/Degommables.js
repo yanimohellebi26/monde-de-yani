@@ -20,6 +20,8 @@ import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
  *   y      facultatif, mètres au-dessus du sol trouvé (pour poser sur une table ou au 2e étage d'une pyramide)
  *   pile   facultatif, nombre d'objets empilés à cet endroit (murs de pneus, tours de caisses), 1 par défaut
  *   echelle facultatif, taille relative (0,5 à 2), 1 par défaut
+ *   chaine facultatif, nom d'une chaîne de dominos : les objets qui portent le même nom, dans l'ordre du
+ *          fichier, forment une file qui tombe en chaîne quand l'onde du klaxon la touche (au lieu de sauter)
  *
  * Le sol est trouvé par un rayon vertical vers les corps fixes (terrain, routes, décor). Un objet dont le sol
  * n'est pas encore chargé (îlot chargé à la demande) attend et réessaie à l'approche.
@@ -254,6 +256,7 @@ export class Degommables
         this.game = Game.getInstance()
         this.groupes = new Map()      // 'type' ou 'type#variante' → { def, base, references, instancedGroup }
         this.objets = []
+        this.chaines = new Map()      // nom → maillons (objets), dans l'ordre du fichier
         this.enAttente = []
         this.sonDepuis = 0
         this.pret = false
@@ -332,6 +335,7 @@ export class Degommables
                 touches.add(groupe)
                 this.enAttente.push({
                     item, groupe, reference, echelle,
+                    chaine: typeof item.chaine === 'string' ? `${source}:${item.chaine}` : null,
                     // une pile tourne un peu d'un étage à l'autre, comme posée à la main
                     lacet: Math.PI / 2 - THREE.MathUtils.degToRad(item.rot ?? 0) + (pile > 1 ? (etage % 2) * 0.35 : 0),
                     dessus: (item.y ?? 0) + etage * (def.hauteur * echelle + 0.01),
@@ -376,7 +380,7 @@ export class Degommables
         const restants = []
         for(const attente of this.enAttente)
         {
-            const { item, groupe, reference, echelle, lacet, dessus } = attente
+            const { item, groupe, reference, echelle, lacet, dessus, chaine } = attente
             const sol = this.sol(item.x, item.z)
             if(sol === null)
             {
@@ -419,7 +423,18 @@ export class Degommables
                     onCollision: (force) => this.toc(force, groupe.def),
                 }
             )
-            this.objets.push({ objet, groupe, reference, echelle, dernierMouvement: -Infinity, calmeJusqua: 0, deplace: false, apparition: 1 })
+            const o = { objet, groupe, reference, echelle, dernierMouvement: -Infinity, calmeJusqua: 0, deplace: false, apparition: 1 }
+            if(chaine)
+            {
+                // face large du domino : (cos lacet, 0, -sin lacet) ; les maillons gardent l'ordre du fichier
+                o.chaine = chaine
+                o.face = new THREE.Vector3(Math.cos(lacet), 0, - Math.sin(lacet))
+                o.hauteur = def.hauteur * echelle
+                const maillons = this.chaines.get(chaine) ?? []
+                maillons.push(o)
+                this.chaines.set(chaine, maillons)
+            }
+            this.objets.push(o)
         }
         this.enAttente = restants
         for(const groupe of this.groupes.values())
@@ -431,11 +446,11 @@ export class Degommables
     /** onde de choc (klaxon) : tout ce qui est à moins de `rayon` m saute, d'autant plus fort que c'est proche */
     onde(centre, rayon = 8, force = 1)
     {
-        let touches = 0
+        let touches = this.chaineOnde(centre, rayon)
         for(const o of this.objets)
         {
             const corps = o.objet.physical.body
-            if(!corps.isEnabled() || o.objet.reseting)
+            if(!corps.isEnabled() || o.objet.reseting || o.chaine)
                 continue
             const p = corps.translation()
             const dx = p.x - centre.x
@@ -453,6 +468,68 @@ export class Degommables
             touches++
         }
         return touches
+    }
+
+    /**
+     * chaînes de dominos : l'onde ne les fait pas sauter. Le maillon debout le plus proche du klaxon reçoit une
+     * poussée en haut, vers l'extérieur de l'onde, le long de la file ; s'il est au milieu de la file, son
+     * voisin de l'autre côté part dans l'autre sens. Les autres tombent l'un sur l'autre (physique Rapier).
+     */
+    chaineOnde(centre, rayon)
+    {
+        let touches = 0
+        for(const maillons of this.chaines.values())
+        {
+            let proche = -1
+            let distance = rayon
+            maillons.forEach((o, i) =>
+            {
+                const corps = o.objet.physical.body
+                if(!corps.isEnabled() || o.objet.reseting || o.deplace)
+                    return
+                const p = corps.translation()
+                const d = Math.hypot(p.x - centre.x, p.z - centre.z)
+                if(d < distance)
+                {
+                    distance = d
+                    proche = i
+                }
+            })
+            if(proche < 0)
+                continue
+
+            const o = maillons[proche]
+            const p = o.objet.physical.body.translation()
+            // côté du klaxon le long de la file : on pousse vers l'autre côté
+            const long = (p.x - centre.x) * o.face.x + (p.z - centre.z) * o.face.z
+            const sens = long >= 0 ? 1 : - 1
+            const force = 1 - distance / rayon * 0.5
+            this.pousser(o, sens, force)
+            touches++
+            // klaxon à hauteur du milieu de la file : l'onde part dans les deux sens
+            const voisin = maillons[proche - sens]
+            if(Math.abs(long) < 1.2 && voisin && !voisin.deplace)
+            {
+                this.game.ticker.wait(3, () => this.pousser(voisin, - sens, force))
+                touches++
+            }
+        }
+        return touches
+    }
+
+    /** fait basculer un domino : une poussée près du haut, dans le sens de sa face (sens = ±1) */
+    pousser(o, sens, force = 1)
+    {
+        const corps = o.objet.physical.body
+        const masse = corps.mass()
+        const p = corps.translation()
+        const k = (1.1 + 0.4 * force) * masse * sens
+        corps.wakeUp()
+        corps.applyImpulseAtPoint(
+            { x: o.face.x * k, y: 0, z: o.face.z * k },
+            { x: p.x, y: p.y + o.hauteur * 0.4, z: p.z },
+            true
+        )
     }
 
     /** remet chaque objet déplacé à sa place */
