@@ -741,10 +741,11 @@ def disques():
     B = Bat("disques", 4.0)
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
-    B.shell("turquoise", "creme", socle="pierre", porte="boisClair", plinthe="boisClair")
+    B.shell("turquoise", "parquetJoint", socle="pierre", porte="boisClair", plinthe="boisClair")
+    B.sol_parquet(("parquetMiel", "parquetMiel2", "parquetMiel3", "parquetMiel"), larg=0.26)
     B.haut.extend(ceinture("bandeau", w + 0.14, d + 0.14, 0.7, (0, 0, H - 0.35), "saumon"))
     for u in (-3.0, 3.0):
-        B.window("front", u, 2.45, 2.6, 1.5, cadre="boisClair", croisillon=False)
+        B.window("front", u, 2.45, 2.6, 1.5, cadre="boisClair")
         aw = []
         for k in range(7):
             aw.append(box("store", (0.44, 1.1, 0.06), (-1.32 + k * 0.44, -0.55, 0), "saumon" if k % 2 else "creme"))
@@ -754,7 +755,7 @@ def disques():
         put(aw, (u, -hd - 0.05, 3.55), 0)
         B.haut.extend(aw)
     for f in ("left", "right"):
-        B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair", croisillon=False)
+        B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair")
     top = B.roof_flat("saumon", "boisClair", parapet=0.3)
     B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, plaque="nuit", lettres="or", pw=4.2, ph=0.62, y=-hd - 0.06)
     # platine géante sur le toit
@@ -778,7 +779,7 @@ def disques():
     # intérieur
     for x, y in ((-2.6, 1.1), (0.2, 1.1)):
         B.add(M.table_bacs(), (x, y))
-    B.add(M.tapis(3.4, 2.2, "turquoise", "saumon"), (1.2, -1.5))
+    B.add(M.tapis(3.4, 2.2, "turquoise", "saumon", "creme"), (1.2, -1.5))
     # mur de pochettes
     wy = hd - T - 0.2
     B.bas.append(box("panneau", (5.2, 0.12, 2.6), (-0.6, wy, F + 1.3), "boisFonce", bevel=0.02))
@@ -806,9 +807,17 @@ def disques():
     B.add(M.plante(1.3, "saumon", "vertFonce"), (hw - T - 0.5, -hd + T + 0.5))
     B.add(M.fauteuil("saumon", "creme"), (3.6, -0.3), DROITE - 0.3)
     lampe(B, 4.4, 1.1, "saumon")
-    for k in range(2):
-        B.dynamic("vinyle", [cyl("disque", 0.16, 0.012, (0, 0, 0.006), "noir", verts=18), cyl("label", 0.05, 0.014, (0, 0, 0.007), "jaune", verts=10)],
-                  (0.32, 0.32, 0.02), (0.6 + k * 1.2, -1.5, F + 0.03), 0, mass=0.05)
+    # plus de vinyles qui traînent par terre : une caisse de disques à côté du fauteuil, deux pochettes sorties
+    # posées dessus
+    cx, cy = 3.0, -1.5
+    B.bas.append(box("caisse", (0.7, 0.5, 0.42), (cx, cy, F + 0.23), "bois", bevel=0.02))
+    for k in range(7):
+        o = box("pochette", (0.62, 0.02, 0.32), (cx, cy - 0.19 + k * 0.055, F + 0.5), M.LIVRES[(k * 3 + 2) % len(M.LIVRES)])
+        o.rotation_euler.x = -0.22
+        B.bas.append(o)
+    B.bas += [cyl("disque", 0.15, 0.012, (cx + 0.02, cy - 0.3, F + 0.58), "noir", axis="Y", verts=16, rot=(-0.22, 0, 0)),
+              cyl("label", 0.05, 0.016, (cx + 0.02, cy - 0.3, F + 0.58), "jaune", axis="Y", verts=8, rot=(-0.22, 0, 0))]
+    B.solid((0.7, 0.5, 0.7), (cx, cy, F + 0.35))
     # présentoir : le bac des coups de cœur, près de l'entrée, tourné vers la caméra
     Pb = (-2.3, -2.7)
     B.presentoir(M.presentoir_disques(), Pb, lum=("or", 3.4, 1.0))
