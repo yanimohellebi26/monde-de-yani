@@ -129,3 +129,63 @@ def le_long(pts, ecart, decalage=0.0):
             t += ecart
         reste = t - seg
     return out
+
+
+# ------------------------------------------------------------------ circuit v2 : voie des stands et zones DRS
+
+def _doux(t):
+    t = max(0.0, min(1.0, t))
+    return t * t * (3 - 2 * t)
+
+
+def sur_circuit(C, s_rel):
+    """point, tangente et normale du circuit à s_rel mètres de la ligne de départ (négatif = avant la ligne)"""
+    n = len(C["pts"])
+    s = (C["s"][C["depart"]] + s_rel) % C["longueur"]
+    i = max(k for k in range(n) if C["s"][k] <= s)
+    j = (i + 1) % n
+    fin = C["s"][j] if j else C["longueur"]
+    f = (s - C["s"][i]) / ((fin - C["s"][i]) or 1)
+    mix = lambda a, b: (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+    return mix(C["pts"][i], C["pts"][j]), mix(C["tang"][i], C["tang"][j]), mix(C["norm"][i], C["norm"][j])
+
+
+def indice_circuit(C, s_rel):
+    """indice du point du circuit le plus proche de s_rel mètres après la ligne"""
+    s = (C["s"][C["depart"]] + s_rel) % C["longueur"]
+    return min(range(len(C["pts"])), key=lambda k: abs(C["s"][k] - s))
+
+
+def stands(pas=0.5):
+    """voie des stands (layout.json, circuit.stands), du côté intérieur de la piste : axe de la voie (elle quitte
+    la piste, la longe à « ecart » mètres, puis la rejoint), emplacement de l'arrêt et centres des garages.
+    Chaque repère donne x, z et la direction de la course (tx, tz) ; la normale (-tz, tx) va vers l'intérieur."""
+    S = L["circuit"].get("stands")
+    if not S:
+        return None
+    C = circuit()
+    (e0, e1), (f0, f1) = S["entree"], S["sortie"]
+    depart = C["w"] / 2 - S["w"] / 2 - 0.3      # au départ du raccord, la voie est encore sur la piste
+    pts, s = [], e0
+    while s <= f1 + 1e-6:
+        k = _doux((s - e0) / (e1 - e0)) if s < e1 else 1.0 if s <= f0 else 1 - _doux((s - f0) / (f1 - f0))
+        (x, z), _, (nx, nz) = sur_circuit(C, s)
+        v = depart + (S["ecart"] - depart) * k
+        pts.append((round(x + nx * v, 3), round(z + nz * v, 3)))
+        s += pas
+
+    def repere(s_rel, v):
+        (x, z), (tx, tz), (nx, nz) = sur_circuit(C, s_rel)
+        return {"x": round(x + nx * v, 3), "z": round(z + nz * v, 3), "tx": round(tx, 4), "tz": round(tz, 4)}
+
+    g = S["garage"]
+    return {"pts": pts, "w": S["w"], "ecart": S["ecart"], "droite": [e1, f0], "arret": S["arret"],
+            "box": {**repere(S["box"], S["ecart"]), "longueur": 4.6, "largeur": S["w"] - 0.5},
+            "garages": [repere(s_, S["ecart"] + S["w"] / 2 + g["profondeur"] / 2) for s_ in S["garages"]],
+            "garage": g}
+
+
+def drs():
+    """zones DRS (layout.json, circuit.drs) : indices de début et de fin dans les points du circuit"""
+    C = circuit()
+    return [{"debut": indice_circuit(C, z["debut"]), "fin": indice_circuit(C, z["fin"])} for z in L["circuit"].get("drs", [])]

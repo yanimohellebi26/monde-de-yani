@@ -77,6 +77,36 @@ def main():
         (ax, az), (bx, bz) = pt["a"], pt["b"]
         d.line([vers(ax, az), vers(bx, bz)], fill=(150, 95, 55), width=int(pt["w"] * k))
 
+    # circuit v2 : voie des stands, emplacement de l'arrêt, garages
+    st = reseau.stands()
+    if st:
+        d.line([vers(x, z) for x, z in st["pts"]], fill=(74, 80, 100), width=int(st["w"] * k), joint="curve")
+        for q in [st["box"]] + st["garages"]:
+            lo, la = (q["longueur"], q["largeur"]) if "longueur" in q else (st["garage"]["largeur"], st["garage"]["profondeur"])
+            coins = [(q["x"] + q["tx"] * a * lo / 2 - q["tz"] * b * la / 2, q["z"] + q["tz"] * a * lo / 2 + q["tx"] * b * la / 2)
+                     for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            d.polygon([vers(x, z) for x, z in coins], outline=(242, 207, 74) if "longueur" in q else (236, 228, 212))
+    for zone in reseau.drs():
+        n_ = len(ci["pts"])
+        i = zone["debut"]
+        while i != zone["fin"]:
+            px, pz = vers(*ci["pts"][i])
+            d.ellipse((px - 2, pz - 2, px + 2, pz + 2), fill=(95, 220, 240))
+            i = (i + 1) % n_
+    # Car-Foot : terrain, cages, entrées
+    cf = L.get("carfoot")
+    if cf:
+        d.rectangle((*vers(cf["x"] - cf["demiX"], cf["z"] - cf["demiZ"]), *vers(cf["x"] + cf["demiX"], cf["z"] + cf["demiZ"])),
+                    fill=(86, 160, 78), outline=(246, 239, 228), width=2)
+        b = cf["but"]
+        for s_ in (-1, 1):
+            z0 = cf["z"] + s_ * cf["demiZ"]
+            z1 = z0 + s_ * b["profondeur"]
+            d.rectangle((*vers(cf["x"] - b["largeur"] / 2, min(z0, z1)), *vers(cf["x"] + b["largeur"] / 2, max(z0, z1))), outline=(255, 255, 255))
+        for e in cf["entrees"]:
+            x = cf["x"] + cf["demiX"]
+            d.line([vers(x, e["z"] - e["largeur"] / 2), vers(x, e["z"] + e["largeur"] / 2)], fill=(240, 138, 60), width=4)
+
     # sport, place, portail
     t = L["track"]
     a_ = t["straight"] / 2

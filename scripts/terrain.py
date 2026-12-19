@@ -64,6 +64,10 @@ CIRCUIT = reseau.circuit()
 # ---------- routes ----------
 # goudron (routes et circuit) : des maillages posés par blender/decor.py ; ici on enlève juste l'herbe dessous
 goudron = ile.masque_routes(PX, [r for r in ROUTES if r["type"] == "route"], CIRCUIT, marge=1.0)
+# circuit v2 : la voie des stands est goudronnée elle aussi, et le sol des garages est dallé (plus bas)
+STANDS = reseau.stands()
+if STANDS:
+    goudron = np.maximum(goudron, ile.dessiner_traits(PX, [(STANDS["pts"], STANDS["w"] + 1.0)]))
 # chemins de terre battue
 chemins = ile.dessiner_traits(PX, [(r["pts"], r["w"]) for r in ROUTES if r["type"] == "chemin"])
 # allées pavées de chaque porte à la route
@@ -116,6 +120,23 @@ for _il in L.get("archipel", {}).get("ilots", []):
         _f = _il["phare"]
         clair_ilot = np.maximum(clair_ilot, (np.hypot(X - _f["x"], Z - _f["z"]) < 5.4).astype(float))
 
+# Car-Foot (blender/terrains.py) : la pelouse du stade est un maillage, comme le sol de la place ; pas d'herbe
+# dessous, ni sous les cages et les gradins de l'ouest
+clair_stade = np.zeros_like(slabs)
+_cf = L.get("carfoot")
+if _cf:
+    _b = _cf["but"]
+    clair_stade = ((np.abs(X - _cf["x"]) < _cf["demiX"] + 0.9) & (np.abs(Z - _cf["z"]) < _cf["demiZ"] + 0.9)).astype(float)
+    clair_stade = np.maximum(clair_stade, (np.abs(X - _cf["x"]) < _b["largeur"] / 2 + 0.8) & (np.abs(Z - _cf["z"]) < _cf["demiZ"] + _b["profondeur"] + 0.8))
+    clair_stade = np.maximum(clair_stade, (X > _cf["x"] - _cf["demiX"] - 5.2) & (X < _cf["x"] - _cf["demiX"]) & (np.abs(Z - _cf["z"]) < _cf["demiZ"] - 2.5))
+# garages du circuit : un sol dallé sous chaque garage et devant lui
+if STANDS:
+    _g = STANDS["garage"]
+    for _q in STANDS["garages"]:
+        _lu = (X - _q["x"]) * _q["tx"] + (Z - _q["z"]) * _q["tz"]
+        _lv = -(X - _q["x"]) * _q["tz"] + (Z - _q["z"]) * _q["tx"]
+        slabs = np.maximum(slabs, ((np.abs(_lu) < _g["largeur"] / 2 + 0.3) & (np.abs(_lv) < _g["profondeur"] / 2 + 0.5)).astype(float))
+
 # piste ovale : pas d'herbe dessous (le revêtement est un modèle posé dessus)
 cx0 = np.clip(X - t["x"], -t["straight"] / 2, t["straight"] / 2)
 track_d = np.hypot(X - t["x"] - cx0, Z - t["z"])
@@ -161,6 +182,7 @@ clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
 clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)
 G = G * (1 - clair.astype(float))
 G = G * (1 - clair_ilot)
+G = G * (1 - clair_stade)
 G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
@@ -348,6 +370,10 @@ for (x, z), (nx, nz) in zip(CIRCUIT["pts"], CIRCUIT["norm"]):
     cote_sec.append([bool(ile.echantillon(C["d"], x + s_ * nx * off, z + s_ * nz * off) < -1.0) for s_ in (-1, 1)])
 circuit_genere = {k: CIRCUIT[k] for k in ("pts", "norm", "tang", "courb", "s", "w", "longueur", "depart")}
 circuit_genere["sec"] = cote_sec
+# circuit v2 : voie des stands et zones DRS (scripts/reseau.py), pour Blender, Circuit.js et la carte
+if STANDS:
+    circuit_genere["stands"] = STANDS
+circuit_genere["drs"] = reseau.drs()
 genere = {
     "_doc": "Écrit par scripts/terrain.py à partir de layout.json : ne pas modifier à la main.",
     "routes": troncons,
