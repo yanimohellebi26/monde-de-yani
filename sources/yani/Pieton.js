@@ -120,11 +120,27 @@ export class Pieton
         })
         this.p.patinG.visible = false
         this.p.patinD.visible = false
+        // deux tenues sur le même squelette : blender/perso.py pose « tenue » (1 ou 2) sur chaque vêtement
+        this.vetements = []
+        this.model.traverse((child) =>
+        {
+            if(child.userData.tenue)
+                this.vetements.push(child)
+        })
+        this.changerTenue(Number(new URLSearchParams(window.location.search).get('tenue')) || 1)
         this.repos = {}
         for(const nom of [ 'bassin', 'torse', 'tete', 'sac' ])
             this.repos[nom] = this.p[nom].position.clone()
         this.model.visible = false
         this.game.scene.add(this.model)
+    }
+
+    /** tenue 1 : sweat bleu roi et jogger ; tenue 2 : polo crème et pantalon de lin */
+    changerTenue(numero)
+    {
+        this.tenue = this.vetements.some((vetement) => vetement.userData.tenue === numero) ? numero : 1
+        for(const vetement of this.vetements)
+            vetement.visible = vetement.userData.tenue === this.tenue
     }
 
     // ------------------------------------------------------------------ physique
@@ -706,7 +722,9 @@ export class Pieton
             this.phase += vh * dt / 2.4 * Math.PI * 2 * (pousse ? 1 : 0.2)
             const a = this.phase
             const amp = pousse ? Math.min(1, vh / 6) : 0
-            c.bassinY = -0.07
+            // La jambe d'appui pliée (hanche -0,45, genou 0,75) ne raccourcit que de 3,5 cm : en baissant le
+            // bassin de 7 cm, les roues passaient de 4 à 6 cm sous le sol.
+            c.bassinY = -0.033
             c.torseX = 0.35 + vh * 0.012
             c.hancheGX = -0.45 + Math.max(0, Math.sin(a)) * 0.5 * amp
             c.hancheDX = -0.45 + Math.max(0, - Math.sin(a)) * 0.5 * amp
