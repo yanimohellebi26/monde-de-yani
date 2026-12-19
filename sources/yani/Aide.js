@@ -15,7 +15,8 @@ const CLAVIER = [
     [ { fr: [ 'Souris' ], en: [ 'Mouse' ] }, null, { fr: 'Vers un bord de l\'écran : la vue tourne de ce côté', en: 'Toward an edge of the screen: the view turns that way' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner et incliner la caméra. La molette zoome.', en: 'Turn and tilt the camera. The wheel zooms.' } ],
     [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
-    [ [ 'F' ], null, { fr: 'Descendre de la voiture ou y remonter', en: 'Get out of the car or back in' } ],
+    [ [ 'F' ], null, { fr: 'Descendre de la voiture ; à pied, conduire la voiture la plus proche', en: 'Get out of the car; on foot, drive the nearest car' } ],
+    [ [ 'G' ], null, { fr: 'Ramener les quatre voitures au paddock', en: 'Bring the four cars back to the paddock' } ],
     [ { fr: [ 'Maj', 'Espace', 'B' ], en: [ 'Shift', 'Space', 'B' ] }, null, { fr: 'Turbo ou courir, sauter, freiner', en: 'Boost or run, jump, brake' } ],
     [ [ 'P' ], null, { fr: 'Mettre ou enlever les patins (à pied)', en: 'Put on or take off skates (on foot)' } ],
     [ [ 'M', 'R' ], null, { fr: 'La carte ; revenir sur la route la plus proche si tu es coincé', en: 'The map; back to the nearest road if you are stuck' } ],
@@ -26,7 +27,7 @@ const TACTILE = [
     [ { fr: [ 'Pouce droit' ], en: [ 'Right thumb' ] }, null, { fr: 'Glisser pour tourner la caméra, pincer pour zoomer', en: 'Slide to turn the camera, pinch to zoom' } ],
     [ { fr: [ 'Sauter', 'Courir', 'Freiner' ], en: [ 'Jump', 'Run', 'Brake' ] }, null, { fr: 'Les boutons ronds à droite ; « Courir » devient « Turbo » en voiture', en: 'The round buttons on the right; "Run" becomes "Boost" in the car' } ],
     [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
-    [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture, puis « Monter » pour y revenir', en: 'Leave the car, then "Get in" to drive again' } ],
+    [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture ; « Monter » prend la voiture la plus proche', en: 'Leave the car; "Get in" takes the nearest car' } ],
 ]
 
 export class Aide

@@ -86,6 +86,15 @@ PALETTE_PERSO = [
 for _i, (_n, _) in enumerate(PALETTE_PERSO):
     IDX[_n] = 127 - _i
 
+# Couleurs des voitures garées (blender/voitures.py) : cases 112 à 116, entre les salles et le personnage.
+PALETTE_VOITURES = [
+    ("cobalt", "#2b53c6"), ("nacre", "#eef1f6"), ("rougeCourse", "#d62f3a"), ("cyanVif", "#3fd6ec"),
+    ("carbone", "#2c2f38"),
+]
+CASE_VOITURES = 112
+assert CASE_VOITURES + len(PALETTE_VOITURES) <= 127 - len(PALETTE_PERSO) + 1
+IDX.update({n: CASE_VOITURES + i for i, (n, _) in enumerate(PALETTE_VOITURES)})
+
 
 # Couleurs de l'archipel (blender/archipel.py : phare, labo IA, îlot) : cases 70 à 79.
 PALETTE_ARCHIPEL = [
@@ -107,6 +116,7 @@ def write_palette(path):
     cases.update({CASE_PLACE + i: c for i, (_, c) in enumerate(PALETTE_PLACE)})
     cases.update({127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)})
     cases.update({CASE_ARCHIPEL + i: c for i, (_, c) in enumerate(PALETTE_ARCHIPEL)})
+    cases.update({CASE_VOITURES + i: c for i, (_, c) in enumerate(PALETTE_VOITURES)})
     rows = []
     for _ in range(h):
         row = bytearray([0])

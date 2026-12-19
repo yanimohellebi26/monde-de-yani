@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import { t } from './langue.js'
+import { RAYON } from './Garage.js'
 
 /**
  * Yani à pied, en patins ou à la nage.
@@ -47,6 +48,7 @@ const TMP2 = new THREE.Vector3()
 // textes relus à chaque image : un seul objet chacun
 const TXT_DESCENDRE = { fr: 'Descendre', en: 'Get out' }
 const TXT_MONTER = { fr: 'Monter', en: 'Get in' }
+const TXT_CONDUIRE = { fr: 'F Conduire — ', en: 'F Drive — ' }
 const ENTREE = new THREE.Vector3()
 const NUL = new THREE.Vector3()
 
@@ -415,7 +417,12 @@ export class Pieton
             this.montrerIndice(t({ fr: 'Sors d\'abord du bâtiment', en: 'Leave the building first' }), 1.5)
             return
         }
-        if(this.position.distanceTo(voiture.position) > 3.4)
+        // Yani : une voiture garée plus proche que la voiture active ? On la prend (sources/yani/Garage.js)
+        const garage = this.game.garage
+        const proche = this.voitureProche()
+        if(garage && proche.fiche && proche.fiche !== garage.active && proche.distance <= RAYON)
+            garage.prendre(proche.fiche)
+        if(this.position.distanceTo(voiture.position) > RAYON)
         {
             this.montrerIndice(t({ fr: 'Rapproche-toi de la voiture', en: 'Get closer to the car' }), 1.5)
             return
@@ -428,6 +435,7 @@ export class Pieton
         if(typeof this.zoomVoiture === 'number')
             this.game.view.zoom.baseRatio = this.zoomVoiture
         this.cacherIndice()
+        this.indiceVoiture = false
     }
 
     /** téléportation (carte, R) : la voiture est posée au point, le piéton à côté, jamais sur le toit */
@@ -877,8 +885,9 @@ export class Pieton
                 const libre = this.game.player.state === Player.STATE_DEFAULT && this.game.inputs.filters.has('wandering')
                 // dans une salle, la voiture est dehors, derrière le mur : pas de « Monter »
                 const dedans = !!this.game.salle?.batiment
+                const proche = this.actif && !dedans ? this.voitureProche() : null
                 const texte = !this.actif && voiture.xzSpeed < 3 ? t(TXT_DESCENDRE)
-                    : this.actif && !dedans && this.position.distanceTo(voiture.position) < 3.4 ? t(TXT_MONTER)
+                    : proche && proche.distance < RAYON ? (proche.fiche && this.game.garage.fiches.length > 1 ? `${t(TXT_MONTER)} · ${this.game.garage.nom(proche.fiche)}` : t(TXT_MONTER))
                     : null
                 if(libre && texte)
                 {
@@ -893,11 +902,14 @@ export class Pieton
 
             if(this.actif)
             {
-                const proche = !this.game.salle?.batiment && this.position.distanceTo(voiture.position) < 3.4
-                if(proche && !this.indiceVoiture && !this.tactile())
+                const voisine = this.game.salle?.batiment ? null : this.voitureProche()
+                const proche = !!voisine && voisine.distance < RAYON
+                // « F Conduire — Monoplace F1 » : le nom suit la voiture la plus proche
+                const texte = proche ? (voisine.fiche ? t(TXT_CONDUIRE) + this.game.garage.nom(voisine.fiche) : t({ fr: 'F pour monter dans la voiture', en: 'F to get in the car' })) : null
+                if(proche && this.indiceVoiture !== texte && !this.tactile())
                 {
-                    this.indiceVoiture = true
-                    this.montrerIndice(t({ fr: 'F pour monter dans la voiture', en: 'F to get in the car' }), 0)
+                    this.indiceVoiture = texte
+                    this.montrerIndice(texte, 0)
                 }
                 else if(!proche && this.indiceVoiture)
                 {
@@ -906,6 +918,16 @@ export class Pieton
                 }
             }
         }, 8)
+    }
+
+    /** la voiture la plus proche (garée ou active) : { fiche, distance } ; fiche = null sans garage */
+    voitureProche()
+    {
+        if(this.game.garage?.pret)
+            return this.game.garage.plusProche(this.position)
+        this.procheSeule ??= { fiche: null, distance: 0 }
+        this.procheSeule.distance = this.position.distanceTo(this.game.physicalVehicle.position)
+        return this.procheSeule
     }
 
     /** sur écran tactile, les indications au clavier n'ont pas de sens : les boutons sont à l'écran */
