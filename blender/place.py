@@ -188,7 +188,9 @@ ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (7.4, LIGNE_Z)]
 # cette caméra, ni le lampadaire du coin ni le platane de la promenade ne passent devant eux. lueur = couleur du
 # liseré et de la flèche, lisible de nuit et quand la face du panneau est à l'ombre.
 BIOMES = [
-    {"id": "pinede", "x": 21.1, "z": 7.8, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
+    # sprint 5 : pinède reculée au coin nord-est de la promenade (elle était collée à la place 1 du paddock,
+    # son petit sapin juste devant le 4×4 du départ)
+    {"id": "pinede", "x": 21.3, "z": 1.4, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
     {"id": "sakura", "x": 15.3, "z": 15.2, "fr": "SAKURA & CULTURE", "en": "SAKURA & CULTURE", "col": "biomeSakura", "lueur": "rose", "sens": "gauche"},
     {"id": "automne", "x": LIGNE_X, "z": 1.9, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
     {"id": "crique", "x": LIGNE_X, "z": LIGNE_Z, "fr": "CRIQUE & SPORT", "en": "COVE & SPORT", "col": "biomeCrique", "lueur": "cyan", "sens": "haut"},
@@ -528,34 +530,45 @@ def place_centrale(Zone, GEN):
 # ------------------------------------------------------------------ le lion
 
 def lion(sens=-1):
-    """lion stylisé, debout, de profil le long du panneau (sens = −1 : il regarde vers −x). Posé sur z = 0."""
+    """lion stylisé, debout, de profil le long du panneau (sens = −1 : il regarde vers −x). Posé sur z = 0.
+    Sprint 5 : volumes arrondis (ellipsoïdes lissés, pattes en fuseaux, crinière en mèches) ; la version en
+    blocs biseautés ressemblait de près à un chien en voxels (audit, § 2.5). Mêmes dimensions qu'avant."""
     s = sens
     p = [
-        # corps et arrière-train
-        box("corps", (1.1, 0.44, 0.5), (s * -0.05, 0, 0.84), "or", bevel=0.12),
-        box("croupe", (0.5, 0.42, 0.5), (s * -0.5, 0, 0.82), "or", bevel=0.14),
-        # crinière : un bloc à facettes autour du cou, plus sombre
-        sphere("criniere", 0.44, (s * 0.5, 0, 1.0), "orFonce", subdiv=1, scale=(0.92, 0.9, 1.12), smooth=False),
-        box("nuque", (0.34, 0.42, 0.3), (s * 0.58, 0, 1.36), "orFonce", bevel=0.09),
-        # tête, museau, truffe, oreilles
-        box("tete", (0.36, 0.34, 0.34), (s * 0.84, 0, 1.2), "or", bevel=0.08),
-        box("museau", (0.22, 0.22, 0.18), (s * 1.02, 0, 1.11), "or", bevel=0.05),
-        box("truffe", (0.06, 0.1, 0.06), (s * 1.13, 0, 1.17), "orFonce"),
+        # corps, poitrail et arrière-train : trois ellipsoïdes qui se fondent
+        sphere("corps", 0.5, (s * -0.05, 0, 0.86), "or", subdiv=2, scale=(1.2, 0.46, 0.52)),
+        sphere("poitrail", 0.3, (s * 0.36, 0, 0.92), "or", subdiv=2, scale=(1.0, 0.75, 1.05)),
+        sphere("croupe", 0.3, (s * -0.52, 0, 0.88), "or", subdiv=2, scale=(1.0, 0.74, 0.95)),
+        # crinière : un volume plus sombre autour de la tête, et des mèches en couronne
+        sphere("criniere", 0.4, (s * 0.62, 0, 1.12), "orFonce", subdiv=2, scale=(0.8, 0.62, 1.0)),
+        # tête, museau, menton, truffe
+        sphere("tete", 0.2, (s * 0.86, 0, 1.19), "or", subdiv=2, scale=(1.05, 0.85, 0.95)),
+        sphere("museau", 0.11, (s * 1.03, 0, 1.11), "or", subdiv=2, scale=(1.15, 1.0, 0.8)),
+        sphere("menton", 0.07, (s * 0.98, 0, 1.03), "or", subdiv=1, scale=(1.0, 0.9, 0.7)),
+        sphere("truffe", 0.035, (s * 1.14, 0, 1.15), "orFonce", subdiv=1),
         # queue relevée et son toupet
-        tuyau("queue", [(s * -0.7, 0, 0.92), (s * -0.95, 0, 0.98), (s * -1.12, 0, 1.2), (s * -1.1, 0, 1.46), (s * -0.95, 0, 1.6)],
-              [0.055, 0.05, 0.045, 0.04, 0.04], "or", seg=6),
-        sphere("toupet", 0.11, (s * -0.9, 0, 1.64), "orFonce", subdiv=1, smooth=False),
+        tuyau("queue", [(s * -0.72, 0, 0.92), (s * -0.95, 0, 0.98), (s * -1.12, 0, 1.2), (s * -1.1, 0, 1.46), (s * -0.95, 0, 1.6)],
+              [0.05, 0.045, 0.04, 0.035, 0.035], "or", seg=8),
+        sphere("toupet", 0.1, (s * -0.92, 0, 1.64), "orFonce", subdiv=2, scale=(1.0, 0.9, 1.2)),
     ]
+    for k in range(9):
+        a = math.radians(-70 + k * 30)
+        p.append(sphere("meche", 0.12, (s * (0.62 - math.cos(a) * 0.3), 0, 1.12 + math.sin(a) * 0.38), "orFonce", subdiv=1,
+                        scale=(0.9, 1.6, 1.1)))
     for sy in (-1, 1):
-        p.append(box("oreille", (0.08, 0.1, 0.11), (s * 0.74, sy * 0.15, 1.4), "or", bevel=0.02))
-        # pattes avant (l'une avancée : il marche), cuisses, jarrets, pieds
-        ax = 0.5 if sy > 0 else 0.34
-        p.append(box("patteAvant", (0.16, 0.15, 0.62), (s * ax, sy * 0.14, 0.38), "or", bevel=0.04))
-        p.append(box("piedAvant", (0.25, 0.17, 0.1), (s * (ax + 0.05), sy * 0.14, 0.05), "or", bevel=0.03))
-        bx = -0.5 if sy > 0 else -0.66
-        p.append(box("cuisse", (0.32, 0.15, 0.42), (s * bx, sy * 0.16, 0.6), "or", bevel=0.06, rot=(0, s * 0.25, 0)))
-        p.append(box("jarret", (0.14, 0.13, 0.42), (s * (bx - 0.04), sy * 0.16, 0.26), "or", bevel=0.03))
-        p.append(box("piedArriere", (0.24, 0.16, 0.1), (s * (bx + 0.02), sy * 0.16, 0.05), "or", bevel=0.03))
+        p.append(sphere("oreille", 0.06, (s * 0.78, sy * 0.13, 1.37), "or", subdiv=1, scale=(0.7, 0.9, 1.0)))
+        p.append(sphere("oeil", 0.022, (s * 0.98, sy * 0.1, 1.24), "orFonce", subdiv=1))
+        # pattes avant (l'une avancée : il marche) en fuseaux, pieds ronds
+        ax = 0.46 if sy > 0 else 0.3
+        p.append(tuyau("patteAvant", [(s * ax, sy * 0.13, 0.82), (s * (ax + 0.02), sy * 0.13, 0.42), (s * (ax + 0.03), sy * 0.13, 0.1)],
+                       [0.1, 0.075, 0.065], "or", seg=8))
+        p.append(sphere("piedAvant", 0.09, (s * (ax + 0.07), sy * 0.13, 0.06), "or", subdiv=2, scale=(1.4, 1.0, 0.6)))
+        # pattes arrière : cuisse ronde, jarret coudé, pied
+        bx = -0.48 if sy > 0 else -0.64
+        p.append(sphere("cuisse", 0.2, (s * bx, sy * 0.15, 0.68), "or", subdiv=2, scale=(1.0, 0.55, 1.25)))
+        p.append(tuyau("jarret", [(s * bx, sy * 0.15, 0.58), (s * (bx - 0.09), sy * 0.15, 0.3), (s * (bx - 0.02), sy * 0.15, 0.1)],
+                       [0.085, 0.065, 0.06], "or", seg=8))
+        p.append(sphere("piedArriere", 0.085, (s * (bx + 0.03), sy * 0.15, 0.06), "or", subdiv=2, scale=(1.4, 1.0, 0.6)))
     return p
 
 

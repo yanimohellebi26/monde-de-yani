@@ -193,9 +193,11 @@ def portail():
     # sprint 4 : lettres crème découpées, détachées d'un bandeau émaillé bleu nuit et rétroéclairées la nuit
     # (avant : lettres blanches lumineuses ; un premier essai en laiton sur pierre manquait de contraste).
     # Des deux côtés : la caméra regarde vers le nord, mais on passe dans les deux sens.
+    # Sprint 5 : contour rétroéclairé ramené de 8 à 4,5 % de la hauteur des lettres (trop gras la nuit).
     for sy_, rz_ in ((-1, 0.0), (1, math.pi)):
         Z.dur += put(EN.relief("LE MONDE DE YANI", "YANI'S WORLD", 0.48, col="enseigneCreme", fond="emailBleu",
-                               larg=ecart * 2 + 1.0, haut=0.66, fonte="slab", depth=0.05, ecart=0.03), (0, sy_ * 0.38, h + 0.55), rz_)
+                               larg=ecart * 2 + 1.0, haut=0.66, fonte="slab", depth=0.05, ecart=0.03, contour=0.045),
+                     (0, sy_ * 0.38, h + 0.55), rz_)
     for s in (-1, 1):
         Z.lum(s * (ecart + 0.9), -0.2, "chaud", 5.0, 1.0)
     # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
@@ -731,15 +733,34 @@ def ponts():
 # ------------------------------------------------------------------ rochers
 
 def rocher(nom, taille, loc, col, rnd):
-    o = sphere(nom, 1.0, (0, 0, 0), col, subdiv=1, smooth=False,
-               scale=(taille * rnd.uniform(1.0, 1.5), taille * rnd.uniform(0.8, 1.2), taille * rnd.uniform(0.55, 0.85)))
+    """rocher de bord de mer. Sprint 5 : plus de facettes (icosphère subdivisée deux fois), quelques grandes faces
+    taillées par des plans au hasard, une assise aplatie qui se pose dans l'eau ; l'ancien polyèdre à 80 faces
+    faisait caillou brut (audit, § 2.5)."""
+    from mathutils import Vector as _V
+    o = sphere(nom, 1.0, (0, 0, 0), col, subdiv=2, smooth=False)
     me = o.data
+    # grandes cassures : chaque plan rabat les sommets qui le dépassent
+    plans = []
+    for _ in range(4):
+        n = _V((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-0.2, 1))).normalized()
+        plans.append((n, rnd.uniform(0.72, 0.9)))
     for v in me.vertices:
-        v.co.x *= rnd.uniform(0.82, 1.12)
-        v.co.y *= rnd.uniform(0.82, 1.12)
-        v.co.z *= rnd.uniform(0.85, 1.1)
+        c = v.co
+        for n, d in plans:
+            e = c.dot(n) - d
+            if e > 0:
+                c -= n * e
+        c.x *= rnd.uniform(0.94, 1.06)
+        c.y *= rnd.uniform(0.94, 1.06)
+        if c.z < -0.38:
+            c.z = -0.38 + (c.z + 0.38) * 0.2
+    sx, sy, sz = taille * rnd.uniform(1.0, 1.45), taille * rnd.uniform(0.85, 1.2), taille * rnd.uniform(0.55, 0.8)
+    for v in me.vertices:
+        v.co.x *= sx
+        v.co.y *= sy
+        v.co.z *= sz
     o.location = loc
-    o.rotation_euler = (rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15), rnd.uniform(0, math.tau))
+    o.rotation_euler = (rnd.uniform(-0.1, 0.1), rnd.uniform(-0.1, 0.1), rnd.uniform(0, math.tau))
     return o
 
 
