@@ -107,6 +107,19 @@ assert len(PALETTE) <= CASE_ARCHIPEL and CASE_ARCHIPEL + len(PALETTE_ARCHIPEL) <
 IDX.update({n: CASE_ARCHIPEL + i for i, (n, _) in enumerate(PALETTE_ARCHIPEL)})
 
 
+# Suite de la palette, cases 128 à 255, une plage par chantier du sprint 3 (ajouts seulement, dans sa plage) :
+# place-labo 128-159, terrains 160-191, biomes 192-239, conduite 240-255.
+PALETTE_SUITE = {}
+
+
+def ajouter_couleurs(debut, couleurs):
+    """couleurs : [(nom, "#rrggbb")] rangées à partir de la case debut (>= 128)"""
+    for k, (nom, c) in enumerate(couleurs):
+        assert 128 <= debut + k < 256 and debut + k not in PALETTE_SUITE, (nom, debut + k)
+        PALETTE_SUITE[debut + k] = c
+        IDX[nom] = debut + k
+
+
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
     w, h = 128, 4
@@ -117,11 +130,15 @@ def write_palette(path):
     cases.update({127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)})
     cases.update({CASE_ARCHIPEL + i: c for i, (_, c) in enumerate(PALETTE_ARCHIPEL)})
     cases.update({CASE_VOITURES + i: c for i, (_, c) in enumerate(PALETTE_VOITURES)})
+    # Cases 128 à 255 (PALETTE_SUITE) : lignes 0 et 3, lues en v = 0,125. Les cases 0 à 127 restent sur les
+    # lignes 1 et 2, lues en v = 0,5 : les modèles déjà exportés ne changent pas, quel que soit le sens de v.
+    cases.update(PALETTE_SUITE)
     rows = []
-    for _ in range(h):
+    for ligne in range(h):
+        base = 128 if ligne in (0, 3) else 0
         row = bytearray([0])
         for i in range(w):
-            row += bytes(hex_rgb(cases[i]) if i in cases else (255, 0, 255))
+            row += bytes(hex_rgb(cases[base + i]) if base + i in cases else (255, 0, 255))
         rows.append(bytes(row))
     raw = b"".join(rows)
 
@@ -161,9 +178,10 @@ def colorize(ob, col=None, mat=None):
     if not me.uv_layers:
         me.uv_layers.new(name="UVMap")
     if col:
-        u = (IDX[col] + 0.5) / 128
+        i = IDX[col]
+        u, v = ((i % 128) + 0.5) / 128, (0.125 if i >= 128 else 0.5)
         for d in me.uv_layers.active.data:
-            d.uv = (u, 0.5)
+            d.uv = (u, v)
         me.materials.clear()
         me.materials.append(material("yani"))
     else:
