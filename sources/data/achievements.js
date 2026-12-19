@@ -1,4 +1,4 @@
-// Succès du monde de Yani : [ clé, titre, description, total, unique ]
+// Succès du monde de Yani (sprint 5 : « cataclysm » retiré, la tornade n'est jamais lancée hors débogage) : [ clé, titre, description, total, unique ]
 // Les clés gardées du moteur (honk, flips, météo…) sont déclenchées par son code ;
 // les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike) par sources/yani.
 
@@ -16,8 +16,8 @@ const donnees =
     [
         'areas',
         'Le tour du propriétaire',
-        'Entre dans les <strong>neuf</strong> bâtiments.',
-        9,
+        'Entre dans les <strong>dix</strong> bâtiments, labo IA du phare compris.',
+        10,
         true
     ],
     [
@@ -121,10 +121,11 @@ const donnees =
         true
     ],
     [
+        // le point le plus haut qu'on atteint est le sommet du belvédère (7 m, sprint 4 reliefs)
         'goHigh',
         'Altitude',
-        'Monte à <strong>15 mètres</strong>.',
-        15
+        'Monte à <strong>7 mètres</strong>, au sommet du belvédère.',
+        7
     ],
     [
         'fullDay',
@@ -143,12 +144,6 @@ const donnees =
         'Tour de l\'île',
         'Roule <strong>10 km</strong>.',
         10
-    ],
-    [
-        'cataclysm',
-        'Dans l\'œil du cyclone',
-        'Assiste à une tornade.',
-        1
     ],
     [
         'weatherRain',
@@ -192,7 +187,7 @@ const donnees =
 const EN =
 [
     [ 'pieton', 'Feet on the ground', 'Get out of the car (<strong>F</strong> key).' ],
-    [ 'areas', 'The grand tour', 'Walk into all <strong>nine</strong> buildings.' ],
+    [ 'areas', 'The grand tour', 'Walk into all <strong>ten</strong> buildings, the lighthouse AI lab included.' ],
     [ 'contenu', 'Curious', 'Open <strong>ten</strong> different displays in the buildings.' ],
     [ 'patins', 'Eight wheels', 'Put on the skates (<strong>P</strong> key).' ],
     [ 'nage', 'Pool length', 'Swim in the pool or in the sea.' ],
@@ -209,11 +204,10 @@ const EN =
     [ 'suspensions', 'Suspension', 'Make the car hop <strong>4</strong> times.' ],
     [ 'honk', 'Beep beep', 'Honk <strong>10</strong> times.' ],
     [ 'explosiveCrates', 'Demolition', 'Blow up all the explosive crates.' ],
-    [ 'goHigh', 'Altitude', 'Climb to <strong>15 metres</strong>.' ],
+    [ 'goHigh', 'Altitude', 'Climb to <strong>7 metres</strong>, at the top of the lookout.' ],
     [ 'fullDay', 'A whole day', 'Stay for a full day.' ],
     [ 'distanceDriven', 'First kilometre', 'Drive <strong>1 km</strong>.' ],
     [ 'distanceDriven', 'Round the island', 'Drive <strong>10 km</strong>.' ],
-    [ 'cataclysm', 'Eye of the storm', 'Witness a tornado.' ],
     [ 'weatherRain', 'In the rain', 'Witness a shower.' ],
     [ 'weatherSnow', 'Snow', 'Witness a snowfall.' ],
     [ 'lightning', 'Struck', 'Get hit by lightning.' ],

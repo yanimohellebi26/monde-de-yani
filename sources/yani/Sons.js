@@ -240,10 +240,38 @@ export class Sons
             this.brancher(m, this.busMusique)
         }
         m.finie = finie
-        m.el.src = src
         m.enCours = true
-        if(!this.cache)
-            m.el.play().catch(() => {})
+        m.demande = src
+        // Chaque morceau est téléchargé une fois, puis lu depuis la mémoire (Blob, 2,5 Mo). Lu par l'URL,
+        // l'élément <audio> fait des requêtes par plages que le cache HTTP ne garde pas toujours : au
+        // deuxième passage, le morceau était retéléchargé en entier (audit du 19/12, § 4.3).
+        this.morceau(src).then((url) =>
+        {
+            if(m.demande !== src || !m.enCours)
+                return
+            m.el.src = url
+            if(!this.cache)
+                m.el.play().catch(() => {})
+        })
+    }
+
+    /** URL locale (blob:) du morceau, téléchargé une seule fois ; l'URL d'origine si le téléchargement échoue */
+    morceau(src)
+    {
+        this.morceaux ??= new Map()
+        if(!this.morceaux.has(src))
+        {
+            const promesse = fetch(src)
+                .then((reponse) => reponse.ok ? reponse.blob() : Promise.reject(new Error(String(reponse.status))))
+                .then((blob) => URL.createObjectURL(blob))
+                .catch(() =>
+                {
+                    this.morceaux.delete(src)
+                    return src
+                })
+            this.morceaux.set(src, promesse)
+        }
+        return this.morceaux.get(src)
     }
 
     arreterMusique()

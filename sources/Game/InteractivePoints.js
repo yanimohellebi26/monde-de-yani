@@ -386,6 +386,8 @@ export class InteractivePoints
         const item = {}
         item.group = group
         item.position = new THREE.Vector2(position.x, position.z)
+        // Yani : le texte de l'étiquette (tests, accessibilité)
+        item.texte = text
         item.interactCallback = interactCallback
         item.revealCallback = revealCallback
         item.concealCallback = concealCallback

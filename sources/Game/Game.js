@@ -15,6 +15,7 @@ import { Circuit } from '../yani/Circuit.js'
 import { Bowling } from '../yani/Bowling.js'
 import { CarFoot } from '../yani/CarFoot.js'
 import { Peche } from '../yani/Peche.js'
+import { Accessibilite } from '../yani/Accessibilite.js'
 import { Aide } from '../yani/Aide.js'
 import { Salle } from '../yani/Salle.js'
 import { Fluidite } from '../yani/Fluidite.js'
@@ -247,6 +248,7 @@ export class Game
         this.carfoot = new CarFoot()
         this.peche = new Peche()
         this.aide = new Aide()
+        this.accessibilite = new Accessibilite()
         this.salle = new Salle()
         this.fluidite = new Fluidite()
         this.closingManager = new ClosingManager()
