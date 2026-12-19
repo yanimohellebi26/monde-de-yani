@@ -47,14 +47,26 @@ def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 
 
+# Couleurs du personnage (blender/perso.py) : rangées à la fin de la palette, à partir de la case 127 en
+# descendant, pour ne jamais décaler les cases du décor quand on en ajoute de ce côté-là.
+PALETTE_PERSO = [
+    ("sweatRoi", "#3f63c4"), ("sweatCote", "#385ab6"), ("jeanClair", "#8fb0d0"), ("jeanOmbre", "#7494b6"),
+    ("peauYani", "#e2ae88"), ("levre", "#a8594a"), ("oeilBrun", "#3b2417"), ("lin", "#d8c6a2"),
+    ("linOmbre", "#c2ae88"), ("daim", "#7b5237"), ("ecaille", "#6b4226"),
+]
+for _i, (_n, _) in enumerate(PALETTE_PERSO):
+    IDX[_n] = 127 - _i
+
+
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
     w, h = 128, 4
     rows = []
     for _ in range(h):
         row = bytearray([0])
+        fin = {127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)}
         for i in range(w):
-            row += bytes(hex_rgb(PALETTE[i][1]) if i < len(PALETTE) else (255, 0, 255))
+            row += bytes(hex_rgb(PALETTE[i][1]) if i < len(PALETTE) else hex_rgb(fin[i]) if i in fin else (255, 0, 255))
         rows.append(bytes(row))
     raw = b"".join(rows)
 

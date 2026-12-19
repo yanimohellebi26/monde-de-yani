@@ -87,10 +87,16 @@ bo = L["bowling"]
 piste_bowling = (np.abs(X - bo["x"]) < bo["w"] / 2 + 2.6) & (Z > bo["z0"] - 3) & (Z < bo["z1"] + 1.5)
 slabs = np.maximum(slabs, piste_bowling.astype(float))
 p = L["pool"]
-deck = (np.abs(X - p["x"]) < p["w"] / 2 + 2) & (np.abs(Z - p["z"]) < p["d"] / 2 + 2)
+# la plage dallée posée par decor.py dépasse le bassin de 3,4 m : ni herbe ni terre sous elle
+deck = (np.abs(X - p["x"]) < p["w"] / 2 + 3.6) & (np.abs(Z - p["z"]) < p["d"] / 2 + 3.6)
 slabs = np.maximum(slabs, deck.astype(float))
 # la piscine elle-même : un creux rempli par l'eau du moteur
 pool = (np.abs(X - p["x"]) < p["w"] / 2) & (np.abs(Z - p["z"]) < p["d"] / 2)
+# Le sol du jeu est un maillage à mailles de 1,5 m : entre un sommet au fond et un sommet sur la berge, il
+# monte en pente, et cette pente traversait le bassin le long des parois (une bande de terrain dans l'eau).
+# On creuse donc 1,8 m plus large que le bassin : la pente passe sous la plage dallée, plus dans l'eau.
+MARGE_CREUX = 1.8
+creux = (np.abs(X - p["x"]) < p["w"] / 2 + MARGE_CREUX) & (np.abs(Z - p["z"]) < p["d"] / 2 + MARGE_CREUX)
 
 # piste ovale : pas d'herbe dessous (le revêtement est un modèle posé dessus)
 cx0 = np.clip(X - t["x"], -t["straight"] / 2, t["straight"] / 2)
@@ -139,10 +145,10 @@ G = np.where(inside_track & ~deck, np.maximum(G, 0.85 * terre), G)
 G = blur(G, 0.8)
 
 Rch = slabs * terre * (1 - pool)
-G = G * (1 - pool)
-B = np.where(pool, 1.0, B)
+G = G * (1 - creux)
+B = np.where(creux, 1.0, B)
 B = blur(B, 0.6)
-B = np.where(pool, np.maximum(B, 0.85), B)
+B = np.where(pool, 1.0, B)
 R = np.hypot(X, Z)
 
 img = np.zeros((PX, PX, 4), np.uint8)
