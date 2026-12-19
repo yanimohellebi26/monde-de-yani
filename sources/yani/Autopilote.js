@@ -59,6 +59,34 @@ export class Autopilote
                 if(action.active && this.actif)
                     this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }))
             })
+
+        // R (revenir sur la route) et G (rappel au paddock) : arrêt immédiat, avant même le fondu (bug 16 de
+        // l'audit : la voiture repartait seule vers l'ancien chemin depuis le point de réapparition)
+        for(const nom of [ 'respawn', 'paddock' ])
+            this.game.inputs.events.on(nom, (action) =>
+            {
+                if(action.active && this.actif)
+                    this.arreter(t({ fr: 'Pilote auto arrêté', en: 'Autopilot stopped' }))
+            })
+    }
+
+    /**
+     * Toute transition en fondu arrête le pilote : « Revenir » du menu, rappel au paddock, téléportation de la
+     * carte, retour du large, entrée dans une salle. L'overlay est créé après le pilote (Game.js) : on se
+     * branche sur son show() à la première image.
+     */
+    brancherFondu()
+    {
+        const overlay = this.game.overlay
+        if(this.fonduBranche || !overlay)
+            return
+        this.fonduBranche = true
+        const montrer = overlay.show.bind(overlay)
+        overlay.show = (...args) =>
+        {
+            this.arreter()
+            return montrer(...args)
+        }
     }
 
     // ------------------------------------------------------------------ graphe des routes
@@ -346,7 +374,7 @@ export class Autopilote
             ouverts.delete(courant)
             for(const v of N[courant].voisins)
             {
-                if(this.interdits?.has(v.i))
+                if(this.interdits?.has(v.i) || this.liensInterdits?.has(courant < v.i ? `${courant}-${v.i}` : `${v.i}-${courant}`))
                     continue
                 const essai = g.get(courant) + v.cout
                 if(essai < (g.get(v.i) ?? Infinity))
@@ -464,17 +492,80 @@ export class Autopilote
             rotation = Math.atan2(- (centre.z - z), centre.x - x)
         // hauteur : le sol (relief, ponts, dalles, îlots) sous le point, plus la garde de la voiture
         let y = respawn.position.y
+        let px = x
+        let pz = z
         const RAPIER = g.RAPIER
         if(RAPIER && g.physics?.world)
         {
             const corps = g.physicalVehicle.chassis.physical.body
             const fixe = (collider) => !!collider.parent()?.isFixed()
-            const rayon = new RAPIER.Ray({ x, y: 60, z }, { x: 0, y: - 1, z: 0 })
-            const touche = g.physics.world.castRay(rayon, 120, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe)
-            if(touche)
-                y = 60 - touche.timeOfImpact + 1.0
+            const sol = (sx, sz) =>
+            {
+                const touche = g.physics.world.castRay(new RAPIER.Ray({ x: sx, y: 60, z: sz }, { x: 0, y: - 1, z: 0 }), 120, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe)
+                return touche ? 60 - touche.timeOfImpact : null
+            }
+            // sous les quatre roues : la voiture se posait sur 3 roues aux Écrits (son pare-chocs sur un cône du
+            // slalom) et, à « Place et CV », sur le toit du 4×4 garé. Si le sol est inégal ou la place occupée
+            // (voiture garée, objet renversable, banc, mur), on cherche tout près une place plate et libre, au même cap.
+            const fx = Math.cos(rotation), fz = - Math.sin(rotation)
+            const boite = new RAPIER.Cuboid(1.5, 0.6, 1.0)
+            const cap = { x: 0, y: Math.sin(rotation / 2), z: 0, w: Math.cos(rotation / 2) }
+            const libre = (cx, cy, cz) =>
+            {
+                let occupe = false
+                // de 0,3 m à 1,5 m au-dessus du sol : ni le relief ni les dalles ne comptent
+                g.physics.world.intersectionsWithShape({ x: cx, y: cy + 0.9, z: cz }, cap, boite, (c) =>
+                {
+                    occupe = c.shapeType() !== RAPIER.ShapeType.HeightField
+                    return !occupe
+                }, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, corps)
+                return !occupe
+            }
+            const roues = (cx, cz) =>
+            {
+                const h = []
+                for(const [ a, b ] of [ [ 0, 0 ], [ 0.9, 0.75 ], [ 0.9, - 0.75 ], [ - 0.9, 0.75 ], [ - 0.9, - 0.75 ] ])
+                {
+                    const hy = sol(cx + fx * a - fz * b, cz + fz * a + fx * b)
+                    // rien dessous, ou un auvent, un toit, un mur : pas une place pour une voiture
+                    if(hy === null || (h.length && Math.abs(hy - h[0]) > 0.9))
+                        return null
+                    h.push(hy)
+                }
+                if(!libre(cx, Math.max(...h), cz))
+                    return null
+                return { ecart: Math.max(...h) - Math.min(...h), haut: Math.max(...h) }
+            }
+            let meilleur = roues(x, z)
+            if(!meilleur || meilleur.ecart > 0.08)
+                for(const r of [ 0.75, 1.5, 2.5, 3.5, 4.5 ])
+                {
+                    // la plus proche d'abord : on s'arrête au premier anneau qui donne une place plate
+                    if(meilleur && meilleur.ecart <= 0.08)
+                        break
+                    for(let k = 0; k < 8; k++)
+                    {
+                        const cx = x + Math.cos(k * Math.PI / 4) * r
+                        const cz = z + Math.sin(k * Math.PI / 4) * r
+                        const essai = roues(cx, cz)
+                        if(essai && (!meilleur || essai.ecart < meilleur.ecart - 0.04))
+                        {
+                            meilleur = essai
+                            px = cx
+                            pz = cz
+                        }
+                    }
+                }
+            if(meilleur)
+                y = meilleur.haut + 1.0
+            else
+            {
+                const centre = sol(x, z)
+                if(centre !== null)
+                    y = centre + 1.0
+            }
         }
-        return { position: new THREE.Vector3(x, y, z), rotation }
+        return { position: new THREE.Vector3(px, y, pz), rotation }
     }
 
     partir(x, z, nom = '')
@@ -488,6 +579,7 @@ export class Autopilote
         this.nom = nom
         this.actif = true
         this.bloque = { essais: 0, marcheArriere: 0, record: - Infinity, depuis: this.game.ticker.elapsed, replanifier: false }
+        this.demiTour = { teste: false, jusqua: 0 }
         this.annonce(t({ fr: `Pilote auto vers ${nom} · une commande pour reprendre la main`, en: `Autopilot to ${nom} · any control to take over` }))
         return true
     }
@@ -517,11 +609,33 @@ export class Autopilote
                     this.interdits.add(i)
             })
         }
+        // et les liaisons qui passent contre elles : au paddock, la diagonale de la grille de la place passait
+        // entre deux voitures garées (2,75 m d'axe à axe) et le pilote reculait trois fois avant de s'en sortir
+        this.liensInterdits = new Set()
+        const garees = (this.game.garage?.fiches ?? [])
+            .filter((f) => f !== this.game.garage.active && f.objet?.physical.body.isEnabled())
+            .map((f) => f.objet.physical.body.translation())
+        if(garees.length)
+            this.noeuds.forEach((n, i) =>
+            {
+                const p = garees.find((q) => Math.hypot(n.x - q.x, n.z - q.z) < 7)
+                if(!p)
+                    return
+                // à hauteur de la voiture garée (la voiture conduite peut être ailleurs, en haut d'une butte)
+                const hauteurs = [ p.y - 0.75, p.y - 0.2 ]
+                for(const voisin of n.voisins)
+                {
+                    const cle = i < voisin.i ? `${i}-${voisin.i}` : `${voisin.i}-${i}`
+                    if(!this.liensInterdits.has(cle) && !this.ligneLibre(n, this.noeuds[voisin.i], [ 0, - 0.8, 0.8, - 1.25, 1.25 ], hauteurs))
+                        this.liensInterdits.add(cle)
+                }
+            })
         let indices = this.astar(a, b)
-        if(!indices && this.interdits.size)
+        if(!indices && (this.interdits.size || this.liensInterdits.size))
         {
             // pas de chemin sans frôler une voiture garée : on passe quand même, le LiDAR la contourne
             this.interdits.clear()
+            this.liensInterdits.clear()
             indices = this.astar(a, b)
         }
         if(!indices)
@@ -561,6 +675,7 @@ export class Autopilote
             return
         this.actif = false
         this.chemin = null
+        this.dernierePos = null
         this.annonce(null)
         if(message)
             this.game.pieton?.montrerIndice?.(message, 2.5)
@@ -577,6 +692,15 @@ export class Autopilote
         const v = g.physicalVehicle
 
         if(!this.disponible())
+        {
+            this.arreter()
+            return
+        }
+        // la voiture a été déplacée d'un coup (moveTo, quel qu'en soit l'auteur) : le chemin ne vaut plus rien
+        const p = v.position
+        const saut = this.dernierePos ? Math.hypot(p.x - this.dernierePos.x, p.z - this.dernierePos.z) : 0
+        this.dernierePos = { x: p.x, z: p.z }
+        if(saut > 4)
         {
             this.arreter()
             return
@@ -635,6 +759,12 @@ export class Autopilote
         // coincé : petite marche arrière, puis on recalcule le chemin d'où l'on est ; au bout de quatre fois, on rend la main
         const b = this.bloque
         const maintenant = g.ticker.elapsed
+
+        // départ à contresens (garée face à un bâtiment, au paddock, après une téléportation) : demi-tour en
+        // plusieurs coups avant de suivre le chemin. Avant, la voiture tournait en grand en marche avant et
+        // accrochait les lanternes et le chêne devant le musée.
+        if(this.manoeuvreDepart(pos, v, maintenant))
+            return
         if(maintenant < b.marcheArriere)
         {
             joueur.accelerating = - 0.8
@@ -739,6 +869,72 @@ export class Autopilote
             joueur.braking = Math.min(1, 0.3 + (vitesse - cible) * 0.25)
     }
 
+    /**
+     * Départ à contresens : la route est derrière (plus de 100°). Demi-tour en plusieurs fois, comme on le
+     * ferait : en avant, braqué vers la route, tant qu'il y a de la place devant ; puis en arrière, braqué de
+     * l'autre côté, tant qu'il y a de la place derrière ; au plus quatre fois. On commence par où il y a la place.
+     * true tant que la manœuvre tient les commandes.
+     */
+    manoeuvreDepart(pos, v, maintenant)
+    {
+        const d = this.demiTour
+        if(!d)
+            return false
+        const f = v.forward
+        const visee = this.pointDevant(pos.x, pos.z, 6)
+        const angle = Math.atan2(f.x * (visee.y - pos.z) - f.z * (visee.x - pos.x), f.x * (visee.x - pos.x) + f.z * (visee.y - pos.z))
+        const point = (recul) => ({ x: pos.x + f.x * recul, z: pos.z + f.z * recul })
+        const placeDevant = (m) => this.ligneLibre(pos, point(m), [ 0, - 0.8, 0.8 ])
+        const placeDerriere = (m) => this.ligneLibre(pos, point(- m), [ 0, - 0.8, 0.8 ])
+        const finir = () =>
+        {
+            this.demiTour = null
+            this.bloque.record = - Infinity
+            this.bloque.depuis = maintenant
+            this.volantLisse = 0
+            return false
+        }
+        if(!d.teste)
+        {
+            d.teste = true
+            if(Math.abs(angle) < 1.75)
+            {
+                this.demiTour = null
+                return false
+            }
+            const devant = placeDevant(4.2)
+            const derriere = placeDerriere(3.6)
+            if(!devant && !derriere)
+            {
+                this.demiTour = null
+                return false
+            }
+            d.sens = devant ? 1 : - 1
+            d.depuis = maintenant
+            d.coups = 1
+            d.jusqua = maintenant + 12
+        }
+        if(Math.abs(angle) < 1.0 || maintenant > d.jusqua)
+            return finir()
+        // fin d'un coup : plus de place, ou assez longtemps ; on repart dans l'autre sens
+        const bout = d.sens > 0 ? !placeDevant(2.6) : !placeDerriere(2.9)
+        if(bout || maintenant - d.depuis > (d.sens > 0 ? 3.2 : 2.6))
+        {
+            if(d.coups >= 4)
+                return finir()
+            d.sens = - d.sens
+            d.coups++
+            d.depuis = maintenant
+        }
+        // en avant, on braque vers la cible ; en arrière, de l'autre côté : dans les deux cas le nez vient vers elle
+        const joueur = this.game.player
+        const cote = Math.sign(angle) || 1
+        joueur.steering = d.sens > 0 ? - cote : cote
+        const vitesse = v.xzSpeed ?? 0
+        joueur.accelerating = vitesse < 2.2 ? 0.8 * d.sens : 0
+        return true
+    }
+
     /** distance (m) de a à la projection de (x, z) sur le segment ab */
     projection(x, z, a, b)
     {
@@ -829,6 +1025,7 @@ export class Autopilote
 
     apresPhysique()
     {
+        this.brancherFondu()
         const L = this.lidar
         const montrer = this.actif
         L.eventail.visible = montrer
