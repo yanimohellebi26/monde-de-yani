@@ -480,6 +480,23 @@ export class Sons
             this.note(t, { type: 'triangle', freq: 1800, fin: 1200, duree: 0.035, niveau: 0.035, attaque: 0.002 })
         },
 
+        // route musicale (biomes) : une lame de xylophone, demiTons au-dessus du do central ; force de 0 à 1
+        dalleMusicale(t, demiTons = 0, force = 1)
+        {
+            const f = 261.63 * Math.pow(2, demiTons / 12)
+            this.note(t, { type: 'triangle', freq: f, duree: 0.7, niveau: 0.17 * force, attaque: 0.004 })
+            this.note(t, { type: 'sine', freq: f * 2, duree: 0.4, niveau: 0.07 * force, attaque: 0.003 })
+            this.note(t, { type: 'sine', freq: f * 3.98, duree: 0.12, niveau: 0.035 * force, attaque: 0.002 })
+        },
+
+        // drive-in (biomes) : le projecteur change de bobine
+        bobine(t)
+        {
+            this.souffle(t, { filtre: 'bandpass', freq: 1800, q: 2, duree: 0.05, niveau: 0.06 })
+            this.souffle(t + 0.07, { filtre: 'bandpass', freq: 1500, q: 2, duree: 0.05, niveau: 0.05 })
+            this.note(t + 0.12, { type: 'triangle', freq: 880, fin: 1320, duree: 0.25, niveau: 0.07 })
+        },
+
         // porte d'un bâtiment : le loquet puis le battant
         porte(t)
         {

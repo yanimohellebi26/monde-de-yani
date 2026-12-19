@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
-import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2, vec3 } from 'three/tsl'
 import layout from '../../blender/layout.json'
 
 export class Terrain
@@ -107,15 +107,46 @@ export class Terrain
             return data
         })
         
-        this.colorNode = Fn(([terrainData]) =>
+        // Yani : relief et biomes (scripts/terrain.py). relief.png : R = hauteur (255 = hauteurMax), G et B = pente
+        // vers l'est et vers le sud (128 = à plat). biomes.png : moitié gauche = couleur de l'herbe, moitié
+        // droite = couleur de la terre nue.
+        const relief = layout.relief
+        const reliefTexture = this.game.resources.reliefTexture
+        const biomesTexture = this.game.resources.biomesTexture
+        this.reliefNode = Fn(([position]) => texture(reliefTexture, worldPositionToUvNode(position)))
+        /** hauteur du sol au-dessus du niveau des routes, en mètres */
+        this.elevationNode = Fn(([position]) => this.reliefNode(position).r.mul(relief.hauteurMax))
+        /** normale du sol (monde) */
+        this.normalNode = Fn(([position]) =>
+        {
+            const pente = this.reliefNode(position).gb.sub(128 / 255).mul(255 / 127 * relief.penteMax)
+            return vec3(pente.x.negate(), 1, pente.y.negate()).normalize()
+        })
+        const biomeUv = (position, moitie) =>
+        {
+            const base = worldPositionToUvNode(position)
+            return vec2(base.x.clamp(0.004, 0.996).mul(0.5).add(moitie), base.y)
+        }
+        /** couleur de l'herbe et de la terre nue à cet endroit */
+        this.herbeNode = Fn(([position]) => texture(biomesTexture, biomeUv(position, 0)).rgb)
+        this.solNode = Fn(([position]) => texture(biomesTexture, biomeUv(position, 0.5)).rgb)
+
+        // position (xz, monde) : facultative. Avec elle, la terre et l'herbe prennent la couleur du biome.
+        this.colorNode = Fn(([terrainData, position]) =>
         {
             // Dirt and water
-            const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus()))
+            const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus())).rgb.toVar()
 
-            // Grass
-            baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
+            if(position)
+            {
+                // la terre du biome sur la terre ferme, le sable du rivage dès que le sol descend vers l'eau
+                baseColor.assign(mix(this.solNode(position), baseColor, terrainData.b.smoothstep(0, 0.08)))
+                baseColor.assign(mix(baseColor, this.herbeNode(position), terrainData.g))
+            }
+            else
+                baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
 
-            return baseColor.rgb
+            return baseColor
         })
 
         if(this.game.debug.active)

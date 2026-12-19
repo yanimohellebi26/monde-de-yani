@@ -642,3 +642,11 @@ def ecrire_lumieres(nom):
     import json
     json.dump(LUMIERES, open(os.path.join(ROOT, "blender", f"lumieres-{nom}.json"), "w"), separators=(",", ":"))
     print(f"lumieres-{nom}.json : {len(LUMIERES)} sources")
+
+
+# Sprint 3, biomes : les cases 192 à 239 (blender/palette_biomes.py) sont remplies par tout script qui importe lib,
+# pour que write_palette ne les laisse pas en magenta quand un autre script réécrit la palette.
+try:
+    import palette_biomes  # noqa: E402,F401
+except ImportError:
+    pass

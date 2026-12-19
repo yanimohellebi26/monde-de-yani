@@ -20,6 +20,7 @@ import { Salle } from '../yani/Salle.js'
 import { Fluidite } from '../yani/Fluidite.js'
 import { Halos } from '../yani/Halos.js'
 import { Archipel } from '../yani/Archipel.js'
+import { Biomes } from '../yani/Biomes.js'
 import { Garage } from '../yani/Garage.js'
 import { Degommables } from '../yani/Degommables.js'
 import { Autopilote } from '../yani/Autopilote.js'
@@ -200,6 +201,9 @@ export class Game
                 [ 'lanternsModel',                         `lanterns/lanterns${compressedModelSuffix}.glb${cb}`,                                 'gltf' ],
                 [ 'terrainTexture',                        `terrain/terrain.${compressedTextureExtension}${cb}`,                                 compressedTextureFormat, (resource) => { resource.flipY = false; } ],
                 [ 'terrainModel',                          `terrain/terrain${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
+                // Yani : relief et couleurs des biomes (scripts/terrain.py)
+                [ 'reliefTexture',                         `terrain/relief.png${cb}`,                                                           'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; } ],
+                [ 'biomesTexture',                         `terrain/biomes.png${cb}`,                                                           'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}${cb}`,                                   compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -209,6 +213,7 @@ export class Game
                 [ 'cherryTreesReferencesModel',            `cherryTrees/cherryTreesReferences${compressedModelSuffix}.glb${cb}`,                 'gltf' ],
                 [ 'yaniBatiments',                         `yani/batiments-draco.glb${cb}`,                                                          'gltf' ],
                 [ 'yaniDecor',                             `yani/decor-draco.glb${cb}`,                                                              'gltf' ],
+                [ 'yaniBiomes',                            `yani/biomes-draco.glb${cb}`,                                                             'gltf' ],
                 [ 'yaniPerso',                             `yani/perso-draco.glb${cb}`,                                                              'gltf' ],
                 [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],
                 [ 'tornadoPathReferencesModel',            `tornado/tornadoPathReferences${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
@@ -253,6 +258,7 @@ export class Game
         // this.monitoring = new Monitoring()
         this.world.step(1)
         this.archipel = new Archipel()
+        this.biomes = new Biomes()
         this.garage = new Garage()
         this.degommables = new Degommables()
         this.autopilote = new Autopilote()
