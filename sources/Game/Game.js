@@ -25,6 +25,7 @@ import { Garage } from '../yani/Garage.js'
 import { Degommables } from '../yani/Degommables.js'
 import { Autopilote } from '../yani/Autopilote.js'
 import { Conduite } from '../yani/Conduite.js'
+import { Effets } from '../yani/Effets.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -261,6 +262,8 @@ export class Game
         this.biomes = new Biomes()
         this.garage = new Garage()
         this.degommables = new Degommables()
+        // effets rendus dans Blender (sprint 4) : lueurs, fumée, onde, confettis, feuilles
+        this.effets = new Effets()
         this.autopilote = new Autopilote()
         this.conduite = new Conduite()
         this.overlay = new Overlay()

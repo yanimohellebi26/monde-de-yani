@@ -379,8 +379,9 @@ def drivein():
         p.append(box("jambe", (0.14, 0.14, (bas + H) * 1.05), (sx, 1.4, (bas + H) / 2 - 0.1), "portique",
                      rot=(math.radians(-17), 0, 0)))
     # bandeau lumineux au-dessus de l'écran
-    p += texte2("enseigne", "DRIVE-IN", "DRIVE-IN", 0.62, (0, -0.06, bas + H + 0.62), mat=LUMINEUX["rouge"], depth=0.1)
-    p.append(box("bandeau", (4.2, 0.12, 0.85), (0, 0.04, bas + H + 0.62), "portique"))
+    # sprint 4 (enseignes) : lettres rouges découpées sur un bandeau crème, rétroéclairées (avant : rouge lumineux)
+    import enseignes as EN
+    p += put(EN.relief("DRIVE-IN", "DRIVE-IN", 0.62, col="peintureRouge", fond="emailFond", larg=4.2, haut=0.85, fonte="slab"), (0, 0.04, bas + H + 0.62))
     for k in range(14):
         p.append(sphere("ampoule", 0.06, (-2.0 + k * 4.0 / 13, -0.04, bas + H + 0.16), mat="emissiveLanterne", subdiv=1))
     put(p, (ex, ey, eh), rz)

@@ -149,7 +149,7 @@ export class VisualVehicle
             const baseOutput = material.outputNode
             const colorA = uniform(color('#ff9c20'))
             const colorB = uniform(color('#ff0000'))
-            const emissiveStrength = uniform(7.75)
+            const emissiveStrength = uniform(1.15) // Yani, sprint 4 : flammes peintes sans effet fluo (avant 7,75)
 
             material.outputNode = Fn(() =>
             {

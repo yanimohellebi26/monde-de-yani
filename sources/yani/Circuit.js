@@ -272,7 +272,7 @@ export class Circuit
             const material = new THREE.MeshBasicNodeMaterial()
             material.outputNode = Fn(() =>
             {
-                const sortie = vec4(mix(color('#3a1216'), color('#ff3322').mul(2.6), allume), 1)
+                const sortie = vec4(mix(color('#3a1216'), color('#ff6a52').mul(1.25), allume), 1) // sprint 4 : rouge franc mais sans saturation (avant ×2,6)
                 sortie.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, sortie))
                 return sortie
             })()

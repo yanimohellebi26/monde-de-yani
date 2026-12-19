@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, Fn, mix, uniform, uv, vec3, vec4 } from 'three/tsl'
+import { color, Fn, mix, uniform, uv, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
 
 /**
@@ -16,7 +16,7 @@ import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
  * - la nuit, emissiveVitre* s'allume en crème chaud (#ffe4ad, force vers 1,05) ; les variantes
  *   emissiveVitre*B restent éteintes (verre sombre), pour qu'une partie seulement des fenêtres brille.
  *
- * Lampes (emissiveLanterne) : le dégradé orange d'origine la nuit, un verre ambré éteint le jour.
+ * Lampes (emissiveLanterne) : un blanc chaud doux la nuit (sprint 4), un verre ambré éteint le jour.
  */
 
 // verre de jour : bas, haut
@@ -64,8 +64,10 @@ export function creerLumieresJourNuit(materials)
     }
 
     // lampes du dehors
-    const chaud = mix(color('#ff8641'), color('#ff3e00'), uv().sub(0.5).length().mul(2))
-    const allume = chaud.div(chaud.dot(vec3(0.2126, 0.7152, 0.0722))).mul(1.7)
+    // sprint 4 : un blanc chaud de lampe à incandescence, à peine au-dessus du seuil du bloom au cœur (avant : un
+    // orange divisé par sa luminance puis ×1,7, soit près de 5 en rouge : la lampe saturait et bavait)
+    const chaud = mix(color('#ffe9c6'), color('#ffbb7a'), uv().sub(0.5).length().mul(2))
+    const allume = chaud.mul(1.12)
     const lanterne = new THREE.MeshBasicNodeMaterial({ transparent: true })
     lanterne.outputNode = Fn(() =>
     {

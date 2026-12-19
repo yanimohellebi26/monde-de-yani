@@ -63,7 +63,7 @@ export class RouteMusicale
 
         const materiau = new MeshDefaultMaterial({
             // une dalle allumée blanchit et brille (au-dessus du seuil du bloom la nuit)
-            colorNode: Fn(() => mix(teinte, teinte.mul(2.2).add(vec3(0.35)), lueur))(),
+            colorNode: Fn(() => mix(teinte, teinte.mul(1.45).add(vec3(0.18)), lueur))(), // sprint 4 : moins vif (avant ×2,2 + 0,35)
             hasWater: false,
         })
         this.game.materials?.save?.('dallesMusicales', materiau)

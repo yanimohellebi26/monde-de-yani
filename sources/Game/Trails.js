@@ -38,7 +38,7 @@ export class Trails
         this.subdivisions = 32
         this.texel = 1 / this.subdivisions
         this.distanceThrottle = 0.4
-        this.emissiveMultiplier = uniform(5)
+        this.emissiveMultiplier = uniform(0.8) // Yani, sprint 4 : sous le seuil du bloom (avant : 5, une traînée fluo)
         this.fresnelOffset = uniform(0.25)
         this.decay = 0.2
         this.items = []

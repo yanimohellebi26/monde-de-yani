@@ -29,8 +29,21 @@ from lib import (LAYOUT, LUMINEUX, REPLI, ROOT, VITRES, box, ceinture, collider,
                  frustum, gable, glow, image_plane, langues, lumiere, materiau_repli, merge, new_object, place, polar, put, reset,
                  sphere, texte, texte2, torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
+import enseignes as EN  # noqa: E402
 
 PI = math.pi
+
+
+def etendue(parts):
+    """abscisses extrêmes et haut des pièces d'une enseigne (avant placement)"""
+    xs, zs = [], []
+    for o in parts:
+        for v in o.data.vertices:
+            c = o.matrix_basis @ v.co
+            xs.append(c.x)
+            zs.append(c.z)
+    return min(xs), max(xs), max(zs)
+
 # dans une salle, la caméra regarde depuis l'avant droit vers le fond gauche (Salle.js : + 0,22 π) : une pièce
 # posée avec cette rotation montre sa face avant à la caméra. Le mur du fond et le mur gauche se voient de
 # face ; ce qui est adossé au mur droit se voit de dos.
@@ -342,22 +355,23 @@ class Bat:
                 self.haut.append(box("parapet", size, loc, bord, bevel=0.03))
         return H + h
 
-    def sign(self, txt, size, z, plaque="bleuNuit", lettres="or", pw=None, ph=None, y=None, mat=None, face="front", u=0.0):
-        """enseigne ; txt peut être (français, anglais). lettres : une clé de LUMINEUX (blanc, or, rose, cyan,
-        rouge, vert) : les lettres sont lumineuses et unies, donc lisibles de nuit comme de jour."""
-        hd = self.d / 2
+    def sign(self, txt, size, z, style="planche", y=None, face="front", u=0.0, lampes=2, lumiere_=True, **kw):
+        """enseigne modélisée (blender/enseignes.py) ; txt peut être (français, anglais). style : planche (bois
+        peint), plaque (émaillée), relief (lettres découpées, rétroéclairées la nuit), affiche (encadrée).
+        lampes : nombre de lampes col-de-cygne au-dessus, qui l'éclairent la nuit (halo chaud sur la façade)."""
         fr, en = txt if isinstance(txt, tuple) else (txt, txt)
-        pw = pw or max(len(fr), len(en)) * size * 0.78 + 0.7
-        ph = ph or size * 1.7
-        parts = []
-        if plaque:
-            parts.append(box("enseigne", (pw, 0.14, ph), (0, -0.07, 0), plaque, bevel=0.03))
-        mat = mat or LUMINEUX.get(lettres)
-        parts += texte2("lettres", fr, en, size, (0, -0.17, 0), col=None if mat else lettres, mat=mat, depth=0.08)
+        parts = {"planche": EN.planche, "plaque": EN.plaque, "relief": EN.relief, "affiche": EN.affiche}[style](fr, en, size, **kw)
+        x0, x1, z1 = etendue(parts)
+        if lampes:
+            larg = x1 - x0
+            xs = [0.0] if lampes == 1 else [x0 + larg * (0.18 + 0.64 * k / (lampes - 1)) for k in range(lampes)]
+            parts += EN.col_de_cygne(xs, z1 + 0.06, y=0.06)
         P, rz = self.face(face, u, z)
         P = (P[0], P[1] if y is None else y, P[2])
         put(parts, P, rz)
         self.haut.extend(parts)
+        if lumiere_ and face == "front":
+            self.lum_dehors(u, -self.d / 2 - 0.6, "chaud", 3.6, 0.75)
 
     # ---------- export
     def build(self):
@@ -573,7 +587,8 @@ def biblio():
         B.window("back", u, 2.6, 1.1, 1.5, cadre="pierre", arc=True)
     top = B.roof_flat("bleuPierre", "pierre", parapet=0.5)
     B.haut.extend(ceinture("corniche", w + 0.7, d + 0.7, 0.22, (0, 0, H - 0.05), "pierre", ep=0.75, bevel=0.04))
-    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.34, F + DH + 0.66, plaque="nuit", lettres="or")
+    # bandeau de bois sombre, lettres de laiton découpées
+    B.sign(("BIBLIOTHÈQUE", "LIBRARY"), 0.34, F + DH + 0.66, style="relief", col="laitonMat", fond="boisPeint", fonte="slab", depth=0.04)
     wall_lamp(B, "front", -1.45, 2.65)
     wall_lamp(B, "front", 1.45, 2.65)
     # le livre géant ouvert sur le toit
@@ -664,16 +679,19 @@ def cine():
     B.haut.append(box("gradin", (1.9, 1.0, 0.4), (0, -hd + 0.2, tz - 0.2), "brique", bevel=0.03))
     for k in range(3):
         B.haut.append(box("gradin", (1.2 - k * 0.3, 0.8 - k * 0.15, 0.35), (0, -hd + 0.2, tz + 3.95 + k * 0.35), ["saumon", "brique", "or"][k], bevel=0.03))
+    # tour art déco : deux joncs de laiton (avant : deux néons violets) et les lettres CINÉ découpées, crème,
+    # rétroéclairées la nuit (planche 15 du pack de concepts)
     for sx in (-1, 1):
-        B.haut.append(glow("neon", (0.08, 0.1, 4.0), (sx * 0.8, -hd - 0.27, tz + 1.7), "emissivePurpleRadialGradient"))
+        B.haut.append(box("jonc", (0.07, 0.08, 4.0), (sx * 0.8, -hd - 0.27, tz + 1.7), "laitonMat", bevel=0.02))
     for k, ch in enumerate("CINÉ"):
-        B.haut.append(texte("lettre", ch, 0.8, (0, -hd - 0.28, tz + 3.2 - k * 0.92), mat=LUMINEUX["or"], depth=0.1))
+        zc = tz + 3.2 - k * 0.92
+        B.haut.append(EN.mot("lettreRetro", ch, 0.8, (0, -hd - 0.255, zc), "rouge", fonte="pally", depth=0.006, offset=0.06, mat="enseigneRetro"))
+        B.haut.append(EN.mot("lettre", ch, 0.8, (0, -hd - 0.33, zc), "enseigneCreme", fonte="pally", depth=0.08))
     # marquise
     mz = F + DH + 0.5
     B.haut.append(box("marquise", (4.6, 1.8, 0.5), (0, -hd - 0.75, mz), "saumon", bevel=0.05))
-    # le programme : un caisson sombre aux lettres lumineuses, cerné d'ampoules (lisible de nuit)
-    B.haut.append(box("panneau", (4.2, 0.1, 0.46), (0, -hd - 1.68, mz + 0.03), "nuit"))
-    B.haut += texte2("programme", "CE SOIR", "TONIGHT", 0.32, (0, -hd - 1.77, mz + 0.03), mat=LUMINEUX["blanc"], depth=0.06)
+    # le programme : un tableau à lettres crème, rainuré, aux lettres noires enfichées, cerné d'ampoules
+    B.haut += put(EN.tableau("CE SOIR", "TONIGHT", 0.3, 4.2, 0.5, cadre="laitonMat"), (0, -hd - 1.68, mz + 0.03))
     for k in range(13):
         B.haut.append(sphere("ampoule", 0.06, (-2.2 + k * 0.366, -hd - 1.7, mz - 0.3), mat="emissiveOrangeRadialGradient", subdiv=1))
     for sx in (-1, 1):
@@ -681,7 +699,7 @@ def cine():
             B.haut.append(sphere("ampoule", 0.05, (sx * 2.32, -hd - 0.1 - k * 0.38, mz - 0.3), mat="emissiveOrangeRadialGradient", subdiv=1))
     B.lum_dehors(0, -hd - 1.6, "or", 6.0, 1.0)
     for sx in (-1, 1):
-        B.lum_dehors(sx * 0.8, -hd - 0.8, "rose", 4.0, 0.5)
+        B.lum_dehors(sx * 0.8, -hd - 0.8, "chaud", 4.0, 0.4)
     # tapis rouge et potelets dorés devant la porte
     B.dehors.append(box("tapisRouge", (DW + 0.5, 2.6, 0.03), (0, -hd - 1.5, 0.165), "rouge"))
     for sx in (-1, 1):
@@ -799,7 +817,8 @@ def disques():
     for f in ("left", "right"):
         B.window(f, 0, 2.45, 1.8, 1.3, cadre="boisClair")
     top = B.roof_flat("saumon", "boisClair", parapet=0.3)
-    B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, plaque="nuit", lettres="or", pw=4.2, ph=0.62, y=-hd - 0.06)
+    # lettres brunes découpées sur un bandeau crème, rétroéclairées la nuit (planche 16 du pack de concepts)
+    B.sign(("DISQUES", "RECORDS"), 0.44, H - 0.35, style="relief", col="boisPeint", fond="emailFond", larg=4.2, haut=0.66, fonte="pally", y=-hd - 0.06)
     # platine géante sur le toit
     s = 6.0
     tt = M.platine(s, "boisClair")[0]
@@ -925,7 +944,8 @@ def musee():
                sphere("soleil", 0.25, (0.7, fy - 0.0, fz + 0.4), "jaune", subdiv=1, scale=(1, 0.2, 1)),
                sphere("colline", 1.0, (-0.6, fy - 0.0, fz - 0.95), "vert", subdiv=2, scale=(1.2, 0.08, 0.6)),
                sphere("colline", 0.9, (0.8, fy + 0.01, fz - 1.0), "vertFonce", subdiv=2, scale=(1.1, 0.08, 0.55))]
-    B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, plaque="nuit", lettres="or", pw=3.4, ph=0.5, y=-hd - 2.6)
+    # lettres de laiton sur une frise de pierre
+    B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, style="relief", col="laitonMat", fond="pierre", larg=3.4, haut=0.6, fonte="slab", depth=0.04, y=-hd - 2.6, lampes=0)
     # statues dehors
     # sur le parvis, de part et d'autre des marches (les lanternes du parvis sont plus loin, aux angles)
     for sx in (-1, 1):
@@ -1010,7 +1030,8 @@ def gym():
         B.window(f, -1.5, 2.65, 3.2, 1.6, cadre="bleuNuit")
     B.window("back", 0, 2.65, 5.0, 1.6, cadre="bleuNuit")
     top = B.roof_flat("bleu", "bleuNuit", parapet=0.35)
-    B.sign("GYM", 0.8, H - 0.05, plaque="bleuNuit", lettres="blanc", pw=2.6, ph=1.1, y=-hd - 0.05, u=0)
+    # grande plaque émaillée de club de sport, lettres rouge brique
+    B.sign("GYM", 0.8, H - 0.05, style="plaque", larg=2.6, haut=1.15, filet="emailRouge", encre="emailRouge", y=-hd - 0.42, u=0)  # devant les blocs de façade (-hd - 0.35)
     # haltère géante
     bz = top + 1.6
     B.haut.append(cyl("barre", 0.17, 9.5, (0, 0.2, bz), "chrome", axis="X", verts=14))
@@ -1144,11 +1165,12 @@ def ecrits():
     # enseigne de bois suspendue à une potence, au-dessus de la porte
     B.haut += [box("potence", (0.1, 1.0, 0.1), (1.9, -hd - 0.5, 3.05), "boisFonce"),
                box("jambeDeForce", (0.08, 0.7, 0.08), (1.9, -hd - 0.35, 2.75), "boisFonce", rot=(0.75, 0, 0)),
-               box("planche", (1.7, 0.08, 0.56), (1.9, -hd - 0.85, 2.6), "boisFonce", bevel=0.02)]
+               box("planche", (1.7, 0.08, 0.56), (1.9, -hd - 0.85, 2.6), "boisPeint", bevel=0.02),
+               box("cadrePlanche", (1.78, 0.06, 0.64), (1.9, -hd - 0.85, 2.6), "boisVieilli", bevel=0.02)]
     for sx in (-1, 1):
         B.haut.append(box("chaine", (0.03, 0.03, 0.2), (1.9 + sx * 0.7, -hd - 0.85, 2.95), "noir"))
     for sy_, rot_ in ((-1, (PI / 2, 0, 0)), (1, (PI / 2, 0, PI))):
-        B.haut += texte2("enseigne", "ÉCRITS", "WRITING", 0.3, (1.9, -hd - 0.85 + sy_ * 0.05, 2.6), rot=rot_, mat=LUMINEUX["or"], depth=0.04)
+        B.haut += EN.mots("enseigne", "ÉCRITS", "WRITING", 0.28, (1.9, -hd - 0.85 + sy_ * 0.047, 2.6), "enseigneCreme", rot=rot_, depth=0.012)
     wall_lamp(B, "front", -1.4, 2.5)
     # boîte aux lettres
     # boîte aux lettres : caisson au dos rond, fente, petit drapeau, pied à embase
@@ -1268,7 +1290,8 @@ def anime():
     nr = M.noren(DW - 0.06, 0.74)
     put(nr, (0, -hd - 0.06, F + DH - 0.06), 0)
     B.haut.extend(nr)
-    B.sign("ANIME & MANGA", 0.32, 3.55, plaque="nuit", lettres="blanc", y=-hd - 0.95)
+    # planche de bois sombre, lettres crème peintes (kanban de boutique)
+    B.sign("ANIME & MANGA", 0.32, 3.55, style="planche", y=-hd - 0.95)
     for x in (-4.5, -2.5, 2.5, 4.5):
         B.lum_dehors(x, -hd - 1.2, "chaud", 3.4, 0.6)
     for sx in (-1, 1):
@@ -1343,7 +1366,8 @@ def bureau():
         o = box("solaire", (1.4, 0.9, 0.06), (-hw * 0.32 - 1.6 + k * 1.6, 0.6, top + 2.45), "bleuNuit", rot=(0.4, 0, 0))
         B.haut.append(o)
         B.haut.append(box("pied", (0.08, 0.08, 0.35), (-hw * 0.32 - 1.6 + k * 1.6, 0.8, top + 2.3), "metal"))
-    B.sign(("BUREAU", "OFFICE"), 0.38, H - 0.3, plaque="nuit", lettres="cyan", y=-hd - 0.05, u=2.8)
+    # plaque émaillée bleu de Prusse sur crème
+    B.sign(("BUREAU", "OFFICE"), 0.38, H - 0.3, style="plaque", y=-hd - 0.05, u=2.8)
     # écran de statut géant dehors
     sx_, sy_ = -hw + 0.4, -hd - 2.0
     B.dehors += [box("pied", (0.3, 0.3, 2.5), (sx_, sy_ + 0.3, 1.25), "ardoise"),
@@ -1435,35 +1459,36 @@ def arcade():
     B.haut.extend(ceinture("bandeau", w + 0.16, d + 0.16, 0.5, (0, 0, H - 0.25), "turquoise"))
     for sx in (-1, 1):
         for sy in (-1, 1):
-            B.haut.append(glow("neonCoin", (0.12, 0.12, H - CUT), (sx * (hw + 0.04), sy * (hd + 0.04), (CUT + H) / 2), "emissiveBlueRadialGradient"))
-            B.bas.append(glow("neonCoin", (0.12, 0.12, CUT - F), (sx * (hw + 0.04), sy * (hd + 0.04), (F + CUT) / 2), "emissiveBlueRadialGradient"))
+            # baguettes d'angle peintes (avant : néons bleus)
+            B.haut.append(box("baguetteCoin", (0.12, 0.12, H - CUT), (sx * (hw + 0.04), sy * (hd + 0.04), (CUT + H) / 2), "peintureBleu", bevel=0.02))
+            B.bas.append(box("baguetteCoin", (0.12, 0.12, CUT - F), (sx * (hw + 0.04), sy * (hd + 0.04), (F + CUT) / 2), "peintureBleu", bevel=0.02))
     for sy in (-1, 1):
-        B.haut.append(glow("neonToit", (w + 0.3, 0.1, 0.1), (0, sy * (hd + 0.1), H + 0.02), "emissivePurpleRadialGradient"))
+        B.haut.append(box("corniche", (w + 0.3, 0.1, 0.1), (0, sy * (hd + 0.1), H + 0.02), "peintureMoutarde", bevel=0.02))
     for sx in (-1, 1):
-        B.haut.append(glow("neonToit", (0.1, d + 0.3, 0.1), (sx * (hw + 0.1), 0, H + 0.02), "emissivePurpleRadialGradient"))
+        B.haut.append(box("corniche", (0.1, d + 0.3, 0.1), (sx * (hw + 0.1), 0, H + 0.02), "peintureMoutarde", bevel=0.02))
     for u in (-3.3, 3.3):
         B.window("front", u, 2.5, 1.8, 1.5, cadre="nuit", teinte="rose")
     for f in ("left", "right"):
         B.window(f, 0, 2.5, 2.4, 1.2, cadre="nuit", teinte="cyan")
     top = B.roof_flat("nuit", "violet", parapet=0.3)
-    B.sign("ARCADE", 0.6, H + 0.75, plaque="nuit", lettres="cyan", pw=4.2, ph=0.95, y=-hd - 0.1)
-    B.lum_dehors(0, -hd - 1.6, "cyan", 6.0, 0.8)
-    for sx in (-1, 1):
-        B.lum_dehors(sx * (hw + 0.6), -hd - 0.6, "cyan", 3.5, 0.7)
+    # lettres moutarde découpées sur un caisson bleu, rétroéclairées
+    B.sign("ARCADE", 0.6, H + 0.75, style="relief", col="peintureMoutarde", fond="peintureBleu", larg=4.2, haut=0.95, y=-hd - 0.1)
+    B.lum_dehors(0, -hd - 1.6, "or", 5.0, 0.7)
     # formes néon sur la façade
     sy0 = -hd - 0.06
     # deux tubes de néon tenus par des pattes de métal : un rond rose, un carré vert d'un seul tube aux coins
     # d'onglet (avant : quatre barres qui se chevauchaient aux coins)
-    B.haut.append(torus("rond", 0.35, 0.04, (-3.3, sy0 - 0.06, 3.75), mat=LUMINEUX["rose"], rot=(PI / 2, 0, 0), major=24, minor=6))
-    B.haut.append(torus("carre", 0.43, 0.04, (3.3, sy0 - 0.06, 3.72), mat=LUMINEUX["vert"], rot=(PI / 2, PI / 4, 0), major=4, minor=6))
+    # (sprint 4 : ce sont des formes de tôle peinte, plus des néons)
+    B.haut.append(torus("rond", 0.35, 0.045, (-3.3, sy0 - 0.06, 3.75), "roseFane", rot=(PI / 2, 0, 0), major=24, minor=6))
+    B.haut.append(torus("carre", 0.43, 0.045, (3.3, sy0 - 0.06, 3.72), "sauge", rot=(PI / 2, PI / 4, 0), major=4, minor=6))
     for cx_, pts in ((-3.3, ((0, 0.35), (0.3, -0.175), (-0.3, -0.175))), (3.3, ((0, 0.3), (0.3, -0.3), (-0.3, -0.3)))):
         for dx, dz in pts:
             B.haut.append(cyl("patte", 0.022, 0.1, (cx_ + dx, sy0 - 0.02, 3.75 + dz - (0.03 if cx_ > 0 else 0)), "metal", axis="Y", verts=6))
     # marquise au-dessus de la porte, ourlée d'un tube rose, et deux affiches en pixels de part et d'autre
     B.haut += [box("marquise", (2.7, 0.95, 0.14), (0, -hd - 0.47, F + DH + 0.36), "nuit", bevel=0.03),
-               box("marquiseTube", (2.74, 0.05, 0.05), (0, -hd - 0.96, F + DH + 0.36), mat=LUMINEUX["rose"])]
+               box("marquiseTube", (2.74, 0.05, 0.05), (0, -hd - 0.96, F + DH + 0.36), "peintureMoutarde")]
     for sx in (-1, 1):
-        B.haut.append(box("marquiseTube", (0.05, 0.95, 0.05), (sx * 1.37, -hd - 0.49, F + DH + 0.36), mat=LUMINEUX["rose"]))
+        B.haut.append(box("marquiseTube", (0.05, 0.95, 0.05), (sx * 1.37, -hd - 0.49, F + DH + 0.36), "peintureMoutarde"))
         B.haut.append(box("tirant", (0.03, 0.03, 0.75), (sx * 1.2, -hd - 0.5, F + DH + 0.75), "metal", rot=(-0.85, 0, 0)))
     envahisseur = ["..X.....X..", "...X...X...", "..XXXXXXX..", ".XX.XXX.XX.", "XXXXXXXXXXX", "X.XXXXXXX.X", "X.X.....X.X", "...XX.XX..."]
     coeur = [".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."]
