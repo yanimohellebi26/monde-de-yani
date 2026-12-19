@@ -26,6 +26,8 @@ export const RAYON = 3.5
 // (mesuré sur le 4×4 ; mêmes ressorts et mêmes roues pour toutes les voitures).
 const ROUE_Y = -0.686
 const SOL_Y = -1.086
+// où l'on range le corps de la voiture conduite (sa copie garée cachée), loin de tout
+const CACHETTE_Y = -400
 
 const PLACES_REPLI = [
     { x: -2, z: -4, angle: 0 },
@@ -181,7 +183,7 @@ export class Garage
     {
         const RAPIER = this.game.RAPIER
         const rayon = new RAPIER.Ray({ x: place.x, y: 12, z: place.z }, { x: 0, y: -1, z: 0 })
-        const sol = this.game.physics.world.castRay(rayon, 30, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, undefined, (c) => !c.parent() || c.parent().isFixed())
+        const sol = this.game.physics.world.castRay(rayon, 30, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, this.game.physics.categories.object, undefined, undefined, (c) => !c.parent() || c.parent().isFixed())
         const y = (sol ? 12 - sol.timeOfImpact : 0) - SOL_Y + 0.02
         return { position: new THREE.Vector3(place.x, y, place.z), lacet: Math.PI / 2 - THREE.MathUtils.degToRad(place.angle ?? 0) }
     }
@@ -233,6 +235,9 @@ export class Garage
         {
             corps.setLinvel({ x: 0, y: 0, z: 0 }, false)
             corps.setAngvel({ x: 0, y: 0, z: 0 }, false)
+            // un corps désactivé reste visible des rayons de Rapier : les roues de la voiture conduite, posée
+            // juste à sa place, le touchaient et la voiture était projetée à 6 m de haut. On le range sous l'île.
+            corps.setTranslation({ x: 0, y: CACHETTE_Y, z: 0 }, false)
         }
         corps.setEnabled(!cachee)
         fiche.objet.visual.object3D.visible = !cachee
