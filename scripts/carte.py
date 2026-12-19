@@ -175,6 +175,27 @@ def dessiner(nom):
                 px, pz = monde_vers_px(x, z)
                 d.ellipse((px - 9, pz - 9, px + 9, pz + 9), fill=(255, 205, 110, 235))
 
+    # îlot du phare : esplanade, labo (toit bleu) et phare (pastille blanche cerclée de bleu)
+    for ilot in L.get("archipel", {}).get("ilots", []):
+        if "labo" not in ilot:
+            continue
+        e, la, ph = ilot["esplanade"], ilot["labo"], ilot["phare"]
+        px, pz = monde_vers_px(e["x"], e["z"])
+        r = e["r"] / SIZE * N
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#e8e2d4", pal["lumiere"]))
+        pts = rectangle(la["x"], la["z"], la["w"], la["d"], la["angle"])
+        d.polygon([(x + 10, z + 14) for x, z in pts], fill=pal["ombre"])
+        d.polygon(pts, fill=teinte("#eceff2", pal["lumiere"]), outline=teinte("#3d6fd0", pal["lumiere"]), width=6)
+        cx_, cz_ = monde_vers_px(la["x"], la["z"])
+        rc = 2.0 / SIZE * N
+        d.ellipse((cx_ - rc, cz_ - rc, cx_ + rc, cz_ + rc), fill=teinte("#7fb4ff", 1.0 if nom == "nuit" else pal["lumiere"]))
+        px, pz = monde_vers_px(ph["x"], ph["z"])
+        r = 2.6 / SIZE * N
+        d.ellipse((px - r + 10, pz - r + 14, px + r + 10, pz + r + 14), fill=pal["ombre"])
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#f4f1ea", pal["lumiere"]), outline=teinte("#2f5fc0", pal["lumiere"]), width=7)
+        r *= 0.45
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=(255, 205, 110, 255) if nom == "nuit" else teinte("#c8463a", pal["lumiere"]))
+
     img = Image.alpha_composite(img, calque)
     if nom == "nuit":
         # halos des lampadaires
