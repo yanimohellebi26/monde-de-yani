@@ -27,6 +27,7 @@ import { Degommables } from '../yani/Degommables.js'
 import { Autopilote } from '../yani/Autopilote.js'
 import { Conduite } from '../yani/Conduite.js'
 import { Effets } from '../yani/Effets.js'
+import { Visite } from '../yani/Visite.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -269,6 +270,7 @@ export class Game
         this.autopilote = new Autopilote()
         this.conduite = new Conduite()
         this.overlay = new Overlay()
+        this.visite = new Visite()
 
         // Pre-render if quality high
         if(this.quality.level === 0 && this.rendering.renderer.backend.isWebGPUBackend)
