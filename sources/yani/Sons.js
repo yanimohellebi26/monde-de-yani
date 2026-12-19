@@ -142,6 +142,13 @@ export class Sons
         this.appliquer()
 
         this.game.ticker.events.on('tick', () => this.update(), 14)
+
+        // un petit déclic sous chaque bouton de l'interface (menus, réglages, commandes tactiles)
+        document.addEventListener('click', (event) =>
+        {
+            if(event.target instanceof Element && event.target.closest('button, [role="button"], .button, summary'))
+                this.jouer('clic')
+        }, true)
     }
 
     // ------------------------------------------------------------------ réglages
@@ -327,7 +334,7 @@ export class Sons
     // ------------------------------------------------------------------ bruitages
 
     /** un bruitage bref, par son nom ; sans effet avant le premier geste ou son coupé */
-    jouer(nom)
+    jouer(nom, ...options)
     {
         if(!this.ctx || this.cache || this.coupe || this.volume === 0)
             return
@@ -337,7 +344,7 @@ export class Sons
             console.warn(`Sons > bruitage inconnu : ${nom}`)
             return
         }
-        recette.call(this, this.ctx.currentTime + 0.005)
+        recette.call(this, this.ctx.currentTime + 0.005, ...options)
     }
 
     /** une note : oscillateur avec enveloppe (attaque courte, descente exponentielle) */
@@ -418,6 +425,27 @@ export class Sons
             this.note(t + 0.3, { type: 'sine', freq: 523, duree: 0.7, niveau: 0.08 })
         },
 
+        // pas du piéton : un frottement sourd, un peu différent à chaque pas
+        pas(t)
+        {
+            const f = 260 + Math.random() * 140
+            this.souffle(t, { filtre: 'lowpass', freq: f * 2.2, fin: f, q: 0.8, duree: 0.09, niveau: 0.05, attaque: 0.003 })
+            this.note(t, { freq: f * 0.35, fin: f * 0.22, duree: 0.06, niveau: 0.035 })
+        },
+
+        // choc de la voiture contre un obstacle : un coup sourd (la force, de 0 à 1, est passée par jouer)
+        choc(t, force = 0.5)
+        {
+            this.note(t, { freq: 95, fin: 42, duree: 0.22 + force * 0.1, niveau: 0.1 + force * 0.18, attaque: 0.003 })
+            this.souffle(t, { filtre: 'lowpass', freq: 900, fin: 250, q: 0.7, duree: 0.16, niveau: 0.05 + force * 0.08 })
+        },
+
+        // bouton de l'interface : un petit déclic
+        clic(t)
+        {
+            this.note(t, { type: 'triangle', freq: 1800, fin: 1200, duree: 0.035, niveau: 0.035, attaque: 0.002 })
+        },
+
         // porte d'un bâtiment : le loquet puis le battant
         porte(t)
         {
@@ -456,6 +484,40 @@ export class Sons
             son.gain.gain.setTargetAtTime(f * 0.12, t, f > 0 ? 0.03 : 0.08)
             son.filtre.frequency.setTargetAtTime(800 + f * 700, t, 0.05)
         })
+
+        // pas du piéton : un bruit par foulée, au sol, sans patins ni nage
+        const p = game.pieton
+        if(p?.actif && p.auSol && !p.patins && !p.nage && p.vitesse)
+        {
+            const v = Math.hypot(p.vitesse.x, p.vitesse.z)
+            if(v > 0.6)
+            {
+                this.foulee = (this.foulee ?? 0) + v * game.ticker.delta
+                // foulée de 0,7 m en marchant, jusqu'à 1,2 m en courant
+                if(this.foulee > Math.min(1.2, 0.55 + v * 0.1))
+                {
+                    this.foulee = 0
+                    this.jouer('pas')
+                }
+            }
+        }
+
+        // chocs de la voiture : une forte perte de vitesse d'une image à l'autre
+        const vitesse = enVoiture && vehicule ? vehicule.xzSpeed : 0
+        if(enVoiture && this.vitessePrecedente !== undefined)
+        {
+            const perte = this.vitessePrecedente - vitesse
+            const maintenant = performance.now()
+            // un saut de position (retour au départ, téléportation) n'est pas un choc
+            const saut = this.positionPrecedente ? Math.hypot(vehicule.position.x - this.positionPrecedente.x, vehicule.position.z - this.positionPrecedente.z) : 0
+            if(perte > 3 && saut < 2 && !(maintenant < this.chocJusqua))
+            {
+                this.chocJusqua = maintenant + 250
+                this.jouer('choc', Math.min(1, perte / 14))
+            }
+        }
+        this.vitessePrecedente = enVoiture ? vitesse : undefined
+        this.positionPrecedente = enVoiture ? { x: vehicule.position.x, z: vehicule.position.z } : null
 
         // patins : un roulement sourd qui suit la vitesse
         this.suivre('patins', this.forceRoulement(), () => this.tenir(null, 'lowpass', 300, 0), (son, f, t) =>
