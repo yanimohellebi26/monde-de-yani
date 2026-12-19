@@ -105,16 +105,11 @@ export class Map
 
             element.addEventListener('click', () =>
             {
-                // Yani : en voiture, le pilote automatique y conduit par la route (sources/yani/Autopilote.js)
-                if(this.game.autopilote?.versLieu(item.respawnName, nom))
-                {
-                    this.game.modals.close()
-                    return
-                }
-                this.game.player.respawn(item.respawnName, () =>
-                {
-                    this.game.view.focusPoint.isTracking = true
-                })
+                // Yani : au volant du Buggy IA, le pilote automatique y conduit par la route ; sinon on y est
+                // téléporté, voiture posée sur le sol et tournée vers le lieu (sources/yani/Autopilote.js)
+                const suivre = () => { this.game.view.focusPoint.isTracking = true }
+                if(!this.game.autopilote?.versLieu(item.respawnName, nom) && !this.game.autopilote?.teleporter(item.respawnName, suivre))
+                    this.game.player.respawn(item.respawnName, suivre)
                 this.game.modals.close()
             })
         }

@@ -3,6 +3,7 @@ import { color, vec4, uniform } from 'three/tsl'
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import layout from '../../blender/layout.json'
+import genere from '../../blender/genere.json'
 import { t } from './langue.js'
 
 /**
@@ -18,7 +19,8 @@ import { t } from './langue.js'
  */
 
 const PAS = 3
-const ARRIVEE = 4.5
+const ARRIVEE = 3
+const VITESSE_MAX = 8.5
 
 function catmull(points, ferme, pas)
 {
@@ -97,6 +99,77 @@ export class Autopilote
                 lier(precedent, premier)
         }
 
+        // le circuit automobile (genere.json, boucle fermée) : le bout d'acces-circuit le touche, il mène au
+        // départ du circuit et au bowling
+        const circuit = genere.circuit?.pts
+        if(circuit?.length > 10)
+        {
+            let precedent = null
+            let premier = null
+            for(let k = 0; k < circuit.length; k += 3)
+            {
+                const i = ajouter(circuit[k][0], circuit[k][1], 'circuit')
+                if(precedent !== null)
+                    lier(precedent, i)
+                else
+                    premier = i
+                precedent = i
+            }
+            lier(precedent, premier)
+        }
+        // la voie des stands, ouverte : ses deux bouts rejoignent le circuit (carrefours plus bas)
+        const stands = genere.circuit?.stands?.pts
+        if(stands?.length > 4)
+        {
+            let precedent = null
+            for(const p of catmull(stands, false, PAS))
+            {
+                const i = ajouter(p.x, p.z, 'stands')
+                if(precedent !== null)
+                    lier(precedent, i)
+                precedent = i
+            }
+        }
+
+        // Car-Foot : de chaque entrée, une allée droite jusqu'au chemin vers-carfoot, et une allée intérieure
+        // qui relie les deux entrées (pour ressortir d'où que l'on soit dans le stade)
+        const cf = layout.carfoot
+        if(cf?.entrees?.length)
+        {
+            const xMur = cf.x + cf.demiX
+            const xIn = xMur - 7
+            let precedentInterieur = null
+            for(const [ k, e ] of cf.entrees.entries())
+            {
+                let precedent = null
+                for(let x = xIn; x <= xMur + 1.81; x += (xMur + 1.8 - xIn) / 4)
+                {
+                    const i = ajouter(x, e.z, `carfoot-entree-${k}`)
+                    if(precedent !== null)
+                        lier(precedent, i)
+                    else
+                    {
+                        if(precedentInterieur !== null)
+                        {
+                            // allée intérieure, nœuds tous les 4 m environ
+                            const a = noeuds[precedentInterieur]
+                            const n = Math.max(1, Math.round(Math.abs(e.z - a.z) / 4))
+                            let p = precedentInterieur
+                            for(let j = 1; j < n; j++)
+                            {
+                                const q = ajouter(xIn, a.z + (e.z - a.z) * j / n, 'carfoot-interieur')
+                                lier(p, q)
+                                p = q
+                            }
+                            lier(p, i)
+                        }
+                        precedentInterieur = i
+                    }
+                    precedent = i
+                }
+            }
+        }
+
         // carrefours : deux routes qui se touchent
         for(let a = 0; a < noeuds.length; a++)
             for(let b = a + 1; b < noeuds.length; b++)
@@ -138,7 +211,8 @@ export class Autopilote
     /**
      * La place est garnie (kiosque, charrette, lampadaires, jardinières : blender/place.py) : au premier départ,
      * quand les collisions du décor existent, on retire de la grille les liaisons qu'un obstacle fixe coupe
-     * (trois rayons Rapier à hauteur de capot, au milieu et à 1,5 m de chaque côté : la voiture coupe un peu les virages).
+     * (cinq rayons Rapier à hauteur de capot, du milieu à 1,5 m de chaque côté, espacés de 0,75 m pour ne pas laisser passer
+     * un lampadaire entre deux rayons : la voiture coupe un peu les virages).
      */
     degagerPlace()
     {
@@ -149,28 +223,8 @@ export class Autopilote
         if(!RAPIER || !g.physics?.world)
             return
         this.placeDegagee = true
-        const corps = g.physicalVehicle.chassis.physical.body
-        const fixe = (collider) => collider.parent()?.isFixed() && collider.shapeType() !== RAPIER.ShapeType.HeightField
-        const coupe = (a, b) =>
-        {
-            const dx = b.x - a.x
-            const dz = b.z - a.z
-            const longueur = Math.hypot(dx, dz)
-            const ux = dx / longueur
-            const uz = dz / longueur
-            for(const decalage of [ 0, - 1.5, 1.5 ])
-            {
-                const ox = a.x - uz * decalage
-                const oz = a.z + ux * decalage
-                for(const y of [ 0.45, 1.1 ])
-                {
-                    const rayon = new RAPIER.Ray({ x: ox, y, z: oz }, { x: ux, y: 0, z: uz })
-                    if(g.physics.world.castRay(rayon, longueur, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, corps, fixe))
-                        return true
-                }
-            }
-            return false
-        }
+        // la place est plate : hauteurs absolues, au milieu et à 1,5 m de chaque côté
+        const coupe = (a, b) => !this.ligneLibre(a, b, [ 0, - 0.75, 0.75, - 1.5, 1.5 ], [ 0.45, 1.1 ], false)
         let retirees = 0
         for(const n of this.noeuds)
         {
@@ -190,10 +244,52 @@ export class Autopilote
         this.liaisonsRetirees = retirees
     }
 
-    plusProche(x, z, cap = null)
+    /**
+     * true si rien de fixe (décor, culée, barrière en dur) ne coupe le trajet de a vers b : des rayons Rapier
+     * horizontaux, décalés sur les côtés de `decalages` mètres, à chacune des hauteurs `hauteurs` (y absolus).
+     * Le relief (heightfield) et les objets qu'on renverse ne comptent pas.
+     */
+    ligneLibre(a, b, decalages = [ 0, - 0.55, 0.55, - 1.1, 1.1 ], hauteurs = null, lourds = true)
     {
-        let meilleur = -1
-        let score = Infinity
+        const g = this.game
+        const RAPIER = g.RAPIER
+        if(!RAPIER || !g.physics?.world)
+            return true
+        const dx = b.x - a.x
+        const dz = (b.z ?? b.y) - (a.z ?? a.y)
+        const longueur = Math.hypot(dx, dz)
+        if(longueur < 0.3)
+            return true
+        const ux = dx / longueur
+        const uz = dz / longueur
+        const corps = g.physicalVehicle.chassis.physical.body
+        // le décor fixe, et les corps lourds (voitures garées : 5 kg dans Rapier, les cônes 0,1)
+        const fixe = (collider) =>
+        {
+            const corpsTouche = collider.parent()
+            if(!corpsTouche || collider.shapeType() === RAPIER.ShapeType.HeightField)
+                return false
+            return corpsTouche.isFixed() || (lourds && corpsTouche.isDynamic() && corpsTouche.isEnabled() && corpsTouche.mass() >= 1)
+        }
+        // à 0,35 m et 0,9 m du sol (l'origine du châssis est à 1,09 m du sol) : les murets bas comptent
+        const ys = hauteurs ?? [ g.physicalVehicle.position.y - 0.75, g.physicalVehicle.position.y - 0.2 ]
+        for(const decalage of decalages)
+        {
+            const ox = a.x - uz * decalage
+            const oz = (a.z ?? a.y) + ux * decalage
+            for(const y of ys)
+            {
+                const rayon = new RAPIER.Ray({ x: ox, y, z: oz }, { x: ux, y: 0, z: uz })
+                if(g.physics.world.castRay(rayon, longueur, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe))
+                    return false
+            }
+        }
+        return true
+    }
+
+    plusProche(x, z, cap = null, voir = false)
+    {
+        const scores = []
         for(let i = 0; i < this.noeuds.length; i++)
         {
             const n = this.noeuds[i]
@@ -206,13 +302,19 @@ export class Autopilote
                 const c = ((n.x - x) * cap.x + (n.z - z) * cap.z) / d
                 d += (1 - c) * 3
             }
-            if(d < score)
-            {
-                score = d
-                meilleur = i
-            }
+            scores.push([ d, i ])
         }
-        return meilleur
+        if(!scores.length)
+            return -1
+        scores.sort((p, q) => p[0] - q[0])
+        // au départ, le nœud doit se voir depuis la voiture : sinon elle fonce droit dans une barrière ou une culée
+        // pour le rejoindre (Car-Foot : la barrière du stade d'athlétisme était entre la voiture et le chemin)
+        // à l'arrivée aussi : le dernier bout, hors route, se fait tout droit depuis un nœud d'où l'on voit le lieu
+        if(cap || voir)
+            for(const [ , i ] of scores)
+                if(Math.hypot(this.noeuds[i].x - x, this.noeuds[i].z - z) < 40 && this.ligneLibre({ x, z }, this.noeuds[i]))
+                    return i
+        return scores[0][1]
     }
 
     /** A* du nœud a au nœud b : liste d'indices, ou null */
@@ -244,6 +346,8 @@ export class Autopilote
             ouverts.delete(courant)
             for(const v of N[courant].voisins)
             {
+                if(this.interdits?.has(v.i))
+                    continue
                 const essai = g.get(courant) + v.cout
                 if(essai < (g.get(v.i) ?? Infinity))
                 {
@@ -289,24 +393,28 @@ export class Autopilote
     {
         if(!this.bascule)
             return
-        const enVoiture = this.disponible()
-        this.bascule.hidden = !enVoiture
+        // seul le Buggy IA conduit tout seul ; avec une autre voiture, à pied ou en patins, le clic téléporte
+        const buggy = this.disponible()
+        this.bascule.hidden = !buggy
         this.bascule.textContent = this.permis
-            ? t({ fr: 'Pilote auto : la voiture t\'y conduit', en: 'Autopilot: the car drives you there' })
+            ? t({ fr: 'Pilote auto : le buggy t\'y conduit', en: 'Autopilot: the buggy drives you there' })
             : t({ fr: 'Pilote auto coupé : téléportation', en: 'Autopilot off: teleport' })
         this.bascule.setAttribute('aria-pressed', String(this.permis))
         const consigne = this.game.modals.items.get('map')?.element.querySelector('.consigne')
-        if(consigne && enVoiture && this.permis)
-            consigne.textContent = t({ fr: 'Choisis un lieu : la voiture t\'y emmène par la route', en: 'Pick a place: the car takes you there by road' })
+        if(consigne)
+            consigne.textContent = buggy && this.permis
+                ? t({ fr: 'Choisis un lieu : le buggy t\'y emmène par la route', en: 'Pick a place: the buggy takes you there by road' })
+                : t({ fr: 'Choisis un lieu : tu y es téléporté', en: 'Pick a place: you\'ll be teleported there' })
     }
 
+    /** le pilote auto n'existe qu'au volant du Buggy IA */
     disponible()
     {
         const g = this.game
-        return !g.pieton?.actif && !g.salle?.batiment && g.player.state === Player.STATE_DEFAULT
+        return !g.pieton?.actif && !g.salle?.batiment && g.player.state === Player.STATE_DEFAULT && g.garage?.active?.id === 'buggy'
     }
 
-    /** appelé par la carte (Map.js) : true si la voiture part en pilote automatique */
+    /** appelé par la carte (Map.js) : true si le buggy part en pilote automatique */
     versLieu(nomRespawn, nom)
     {
         if(!this.permis || !this.disponible())
@@ -314,10 +422,78 @@ export class Autopilote
         const respawn = this.game.respawns.getByName(nomRespawn)
         if(!respawn)
             return false
-        return this.partir(respawn.position.x, respawn.position.z, nom)
+        const parti = this.partir(respawn.position.x, respawn.position.z, nom)
+        if(parti)
+            this.nomRespawn = nomRespawn
+        return parti
+    }
+
+    /**
+     * Téléportation depuis la carte (toute voiture sauf le buggy en pilote auto, à pied, en patins) : un fondu
+     * court, puis la voiture posée sur le sol au point de réapparition, roues en bas, tournée vers le lieu.
+     */
+    teleporter(nomRespawn, apres = null)
+    {
+        const g = this.game
+        const respawn = g.respawns.getByName(nomRespawn)
+        if(!respawn)
+            return false
+        this.arreter()
+        g.overlay.show(() =>
+        {
+            const pose = this.poseArrivee(nomRespawn, respawn)
+            g.physicalVehicle.moveTo(pose.position, pose.rotation)
+            g.pieton?.teleporter(pose.position, pose.rotation)
+            g.player.state = Player.STATE_DEFAULT
+            if(apres)
+                apres()
+            g.overlay.hide()
+        })
+        return true
+    }
+
+    poseArrivee(nomRespawn, respawn)
+    {
+        const g = this.game
+        const x = respawn.position.x
+        const z = respawn.position.z
+        // tournée vers le bâtiment quand il est tout près ; sinon le cap prévu par placements.py
+        let rotation = respawn.rotation
+        const centre = g.world.batiments?.items.get(nomRespawn)?.centre
+        if(centre && Math.hypot(centre.x - x, centre.z - z) < 40)
+            rotation = Math.atan2(- (centre.z - z), centre.x - x)
+        // hauteur : le sol (relief, ponts, dalles, îlots) sous le point, plus la garde de la voiture
+        let y = respawn.position.y
+        const RAPIER = g.RAPIER
+        if(RAPIER && g.physics?.world)
+        {
+            const corps = g.physicalVehicle.chassis.physical.body
+            const fixe = (collider) => !!collider.parent()?.isFixed()
+            const rayon = new RAPIER.Ray({ x, y: 60, z }, { x: 0, y: - 1, z: 0 })
+            const touche = g.physics.world.castRay(rayon, 120, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps, fixe)
+            if(touche)
+                y = 60 - touche.timeOfImpact + 1.0
+        }
+        return { position: new THREE.Vector3(x, y, z), rotation }
     }
 
     partir(x, z, nom = '')
+    {
+        if(!this.planifier(x, z))
+            return false
+        this.dest = { x, z }
+        this.nomRespawn = null
+        this.volantLisse = 0
+        this.approche = false
+        this.nom = nom
+        this.actif = true
+        this.bloque = { essais: 0, marcheArriere: 0, record: - Infinity, depuis: this.game.ticker.elapsed, replanifier: false }
+        this.annonce(t({ fr: `Pilote auto vers ${nom} · une commande pour reprendre la main`, en: `Autopilot to ${nom} · any control to take over` }))
+        return true
+    }
+
+    /** calcule le chemin de la voiture jusqu'à (x, z) ; false s'il n'y en a pas */
+    planifier(x, z)
     {
         const v = this.game.physicalVehicle
         const cap = { x: v.forward.x, z: v.forward.z }
@@ -326,31 +502,56 @@ export class Autopilote
         cap.z /= n
         this.degagerPlace()
         const a = this.plusProche(v.position.x, v.position.z, cap)
-        const b = this.plusProche(x, z)
-        const indices = this.astar(a, b)
+        const b = this.plusProche(x, z, null, true)
+        // les voitures garées (au paddock, ou là où on les a laissées) bouchent les nœuds tout près d'elles
+        this.interdits = new Set()
+        for(const fiche of this.game.garage?.fiches ?? [])
+        {
+            const corps = fiche.objet?.physical.body
+            if(fiche === this.game.garage.active || !corps?.isEnabled())
+                continue
+            const p = corps.translation()
+            this.noeuds.forEach((n, i) =>
+            {
+                if(i !== a && i !== b && Math.hypot(n.x - p.x, n.z - p.z) < 2.3)
+                    this.interdits.add(i)
+            })
+        }
+        let indices = this.astar(a, b)
+        if(!indices && this.interdits.size)
+        {
+            // pas de chemin sans frôler une voiture garée : on passe quand même, le LiDAR la contourne
+            this.interdits.clear()
+            indices = this.astar(a, b)
+        }
         if(!indices)
             return false
         const points = indices.map((i) => new THREE.Vector2(this.noeuds[i].x, this.noeuds[i].z))
         // le dernier bout, hors route (lieu un peu à l'écart) : tout droit s'il est court
-        if(Math.hypot(points.at(-1).x - x, points.at(-1).y - z) < 30)
+        if(Math.hypot(points.at(-1).x - x, points.at(-1).y - z) < 40)
             points.push(new THREE.Vector2(x, z))
-        // on saute les premiers points derrière la voiture
+        // on saute les premiers points derrière la voiture, mais seulement les proches, et seulement si le
+        // point suivant se voit : sinon la voiture coupait tout droit à travers ce qui sépare de la route
+        // (au Car-Foot, elle allait se coller à la barrière du stade d'athlétisme, une fois sur deux selon son cap)
+        const pos = { x: v.position.x, z: v.position.z }
         while(points.length > 2)
         {
             const p = points[0]
-            const dx = p.x - v.position.x
-            const dz = p.y - v.position.z
-            if(dx * cap.x + dz * cap.z < 0 || Math.hypot(dx, dz) < 2)
+            const dx = p.x - pos.x
+            const dz = p.y - pos.z
+            const d = Math.hypot(dx, dz)
+            const derriere = dx * cap.x + dz * cap.z < 0
+            if((d < 2 || (derriere && d < 7)) && this.ligneLibre(pos, points[1]))
                 points.shift()
             else
                 break
         }
         this.chemin = points
         this.progres = 0
-        this.nom = nom
-        this.actif = true
-        this.bloque = { depuis: 0, marcheArriere: 0, essais: 0 }
-        this.annonce(t({ fr: `Pilote auto vers ${nom} · une commande pour reprendre la main`, en: `Autopilot to ${nom} · any control to take over` }))
+        // abscisse (mètres) du début de chaque segment : sert à mesurer l'avancée
+        this.abscisses = [ 0 ]
+        for(let i = 1; i < points.length; i++)
+            this.abscisses.push(this.abscisses[i - 1] + points[i].distanceTo(points[i - 1]))
         return true
     }
 
@@ -394,12 +595,27 @@ export class Autopilote
         const resteFin = Math.hypot(fin.x - pos.x, fin.y - pos.z)
         const vitesse = v.xzSpeed ?? 0
 
+        // arrivée : la vitesse est déjà presque nulle (profil de freinage plus bas), on finit de s'arrêter
         if(resteFin < ARRIVEE)
         {
             joueur.braking = 1
-            if(vitesse < 0.6)
+            joueur.steering = this.volantLisse = (this.volantLisse ?? 0) * 0.8
+            if(vitesse < 0.4)
                 this.arreter(t({ fr: `Arrivé : ${this.nom}`, en: `Arrived: ${this.nom}` }))
             return
+        }
+
+        // le décor d'un lieu (ses murs) ne se charge qu'à l'approche : à 45 m, on recalcule la fin du trajet
+        // avec ses collisions (au bowling, le dernier bout passait à travers le mur du bâtiment des stands)
+        if(!this.approche && Math.hypot(this.dest.x - pos.x, this.dest.z - pos.z) < 45)
+        {
+            this.approche = true
+            if(this.planifier(this.dest.x, this.dest.z))
+            {
+                this.bloque.record = - Infinity
+                this.bloque.depuis = g.ticker.elapsed
+                return
+            }
         }
 
         // avancer sur le chemin : le segment le plus proche, puis un point visé devant
@@ -415,60 +631,123 @@ export class Autopilote
             }
         }
         this.progres = meilleur
-        const visee = this.pointDevant(pos.x, pos.z, 4.5 + vitesse * 0.55)
 
-        // angle vers le point visé (positif = à droite)
-        const f = v.forward
-        const dx = visee.x - pos.x
-        const dz = visee.y - pos.z
-        const angle = Math.atan2(f.x * dz - f.z * dx, f.x * dx + f.z * dz)
-        let volant = -angle / Math.max(0.2, v.steeringAmplitude)
-
-        // LiDAR : un obstacle droit devant fait ralentir et passer du côté le plus libre
-        const lidar = this.lidar.mesure
-        let prudence = 1
-        if(lidar.devant < 6)
-        {
-            prudence = Math.max(0.2, (lidar.devant - 1.5) / 4.5)
-            volant += (lidar.gauche > lidar.droite ? 1 : -1) * (1 - prudence) * 0.9
-        }
-
-        // vitesse : plus lente dans les virages serrés et en arrivant
-        const virage = Math.abs(angle)
-        const cible = Math.min(7.5, 2.8 + resteFin * 0.35) * (virage > 0.6 ? 0.5 : virage > 0.3 ? 0.75 : 1) * prudence
-
-        // coincé : petite marche arrière, puis on réessaie ; au bout de trois fois, on rend la main
+        // coincé : petite marche arrière, puis on recalcule le chemin d'où l'on est ; au bout de quatre fois, on rend la main
         const b = this.bloque
         const maintenant = g.ticker.elapsed
         if(maintenant < b.marcheArriere)
         {
-            joueur.accelerating = -0.8
-            joueur.steering = Math.max(-1, Math.min(1, -volant))
+            joueur.accelerating = - 0.8
+            joueur.steering = b.volantArriere
             return
         }
-        if(vitesse < 0.5)
+        if(b.replanifier)
         {
-            b.depuis = b.depuis || maintenant
-            if(maintenant - b.depuis > 2.2)
+            b.replanifier = false
+            if(!this.planifier(this.dest.x, this.dest.z))
             {
-                b.essais++
-                b.depuis = 0
-                if(b.essais > 3)
-                {
-                    this.arreter(t({ fr: 'Le pilote auto est bloqué : à toi de jouer', en: 'The autopilot is stuck: your turn' }))
-                    return
-                }
-                b.marcheArriere = maintenant + 1.1
+                this.arreter(t({ fr: 'Le pilote auto est bloqué : à toi de jouer', en: 'The autopilot is stuck: your turn' }))
+                return
             }
+            b.record = - Infinity
+            b.depuis = maintenant
+            return
         }
-        else
-            b.depuis = 0
+        // l'avancée se mesure le long du chemin : à l'arrêt, ou en frottant contre un obstacle sans progresser
+        // (la voiture glissait le long d'une barrière à 0,5 m/s, sous le seuil de vitesse d'avant), c'est un blocage
+        const avancee = this.abscisses[this.progres] + this.projection(pos.x, pos.z, chemin[this.progres], chemin[this.progres + 1])
+        if(avancee > b.record + 1)
+        {
+            b.record = avancee
+            b.depuis = maintenant
+        }
+        else if(maintenant - b.depuis > (vitesse < 0.5 ? 2.5 : 4.5))
+        {
+            b.essais++
+            if(b.essais > 4)
+            {
+                // cinq dégagements ratés : plutôt que de laisser le joueur coincé, un fondu court jusqu'au lieu
+                const nom = this.nom
+                const respawn = this.nomRespawn
+                this.arreter()
+                if(respawn)
+                {
+                    this.teleporter(respawn)
+                    g.pieton?.montrerIndice?.(t({ fr: `Route bouchée : te voilà à ${nom}`, en: `Road blocked: here you are at ${nom}` }), 2.5)
+                }
+                else
+                    g.pieton?.montrerIndice?.(t({ fr: 'Le pilote auto est bloqué : à toi de jouer', en: 'The autopilot is stuck: your turn' }), 2.5)
+                return
+            }
+            // on recule en braquant à l'opposé de la route visée : le nez revient vers elle
+            const visee = this.pointDevant(pos.x, pos.z, 5)
+            const f = v.forward
+            const angle = Math.atan2(f.x * (visee.y - pos.z) - f.z * (visee.x - pos.x), f.x * (visee.x - pos.x) + f.z * (visee.y - pos.z))
+            b.volantArriere = Math.sign(angle) || 1
+            b.marcheArriere = maintenant + 1.3
+            b.replanifier = true
+            b.depuis = maintenant
+            return
+        }
 
-        joueur.steering = Math.max(-1, Math.min(1, volant))
+        // le point visé, devant sur le chemin ; s'il est caché par un obstacle fixe (un virage serré contre une
+        // culée de pont), on vise plus près, jusqu'à le voir
+        let avance = 4.5 + vitesse * 0.55
+        let visee = this.pointDevant(pos.x, pos.z, avance)
+        while(avance > 2.5 && !this.ligneLibre(pos, visee, [ 0, - 0.5, 0.5, - 1.05, 1.05 ]))
+        {
+            avance -= 1.5
+            visee = this.pointDevant(pos.x, pos.z, avance)
+        }
+
+        // angle vers le point visé (positif = à droite)
+        const f = v.forward
+        const angleVers = (p) => Math.atan2(f.x * (p.y - pos.z) - f.z * (p.x - pos.x), f.x * (p.x - pos.x) + f.z * (p.y - pos.z))
+        const angle = angleVers(visee)
+        let volant = -angle / Math.max(0.2, v.steeringAmplitude)
+
+        // LiDAR : un obstacle droit devant fait ralentir et passer du côté le plus libre ; les objets qu'on
+        // renverse (cônes, barrières légères) ne font que ralentir un peu
+        const lidar = this.lidar.mesure
+        let prudence = 1
+        if(lidar.devant < 6)
+        {
+            const dur = Math.max(0.2, (lidar.devantDur - 1.5) / 4.5)
+            const leger = Math.max(0.65, (lidar.devant - 1.5) / 4.5)
+            prudence = Math.min(1, dur, leger)
+            volant += (lidar.gauche > lidar.droite ? 1 : -1) * (1 - prudence) * 0.9
+        }
+
+        // vitesse : celle qui passe le virage à venir sans dépasser ~4,5 m/s² d'accélération latérale
+        // (courbure estimée sur l'angle du point du chemin à 11 m), et celle qui permet de s'arrêter au lieu
+        // en décélérant doucement (~2,2 m/s²) : la voiture freine avant l'arrivée au lieu de piler dessus
+        const dLoin = 11
+        const angleLoin = Math.abs(angleVers(this.pointDevant(pos.x, pos.z, dLoin)))
+        const courbure = Math.max(Math.abs(Math.sin(angle)) * 2 / avance, Math.sin(Math.min(angleLoin, 1.5)) * 2 / dLoin)
+        const vVirage = Math.sqrt(4.5 / Math.max(courbure, 1e-3))
+        const vArret = Math.sqrt(2 * 2.2 * Math.max(0, resteFin - ARRIVEE + 0.6))
+        const cible = Math.max(1.2, Math.min(VITESSE_MAX, vVirage, vArret) * prudence)
+
+        // le volant suit la consigne sans à-coups : pas de zigzag sur les lignes droites
+        const dt = Math.min(0.05, g.ticker.delta || 0.016)
+        const consigne = Math.max(-1, Math.min(1, volant))
+        this.volantLisse = (this.volantLisse ?? consigne) + (consigne - (this.volantLisse ?? consigne)) * Math.min(1, dt * 9)
+        joueur.steering = this.volantLisse
         if(vitesse < cible)
             joueur.accelerating = vitesse < cible - 1.5 ? 1 : 0.6
-        else if(vitesse > cible + 1.5)
-            joueur.braking = 0.6
+        else if(vitesse > cible + 0.8)
+            joueur.braking = Math.min(1, 0.3 + (vitesse - cible) * 0.25)
+    }
+
+    /** distance (m) de a à la projection de (x, z) sur le segment ab */
+    projection(x, z, a, b)
+    {
+        if(!b)
+            return 0
+        const abx = b.x - a.x
+        const abz = b.y - a.y
+        const l = Math.hypot(abx, abz) || 1
+        return Math.max(0, Math.min(l, ((x - a.x) * abx + (z - a.y) * abz) / l))
     }
 
     distanceSegment(x, z, a, b)
@@ -533,7 +812,7 @@ export class Autopilote
         traits.visible = false
 
         this.game.scene.add(eventail, traits)
-        this.lidar = { N, eventail, traits, opacite, mesure: { devant: Infinity, gauche: Infinity, droite: Infinity }, balayage: 0 }
+        this.lidar = { N, eventail, traits, opacite, mesure: { devant: Infinity, devantDur: Infinity, gauche: Infinity, droite: Infinity }, balayage: 0 }
     }
 
     apresPhysique()
@@ -544,7 +823,7 @@ export class Autopilote
         L.traits.visible = montrer
         if(!montrer)
         {
-            L.mesure.devant = L.mesure.gauche = L.mesure.droite = Infinity
+            L.mesure.devant = L.mesure.devantDur = L.mesure.gauche = L.mesure.droite = Infinity
             return
         }
 
@@ -561,11 +840,12 @@ export class Autopilote
         const cap = Math.atan2(v.forward.z, v.forward.x)
         const ox = v.position.x + v.forward.x * 1.3
         const oz = v.position.z + v.forward.z * 1.3
-        const oy = v.position.y - 0.2
+        // à 0,5 m du sol : le muret des stands (0,7 m) passait sous les rayons
+        const oy = v.position.y - 0.6
         const pos = L.eventail.geometry.attributes.position
         const lignes = L.traits.geometry.attributes.position
-        pos.setXYZ(0, ox, oy - 0.45, oz)
-        let devant = Infinity, gauche = Infinity, droite = Infinity
+        pos.setXYZ(0, ox, oy - 0.05, oz)
+        let devant = Infinity, devantDur = Infinity, gauche = Infinity, droite = Infinity
         for(let i = 0; i < L.N; i++)
         {
             const k = i / (L.N - 1) * 2 - 1
@@ -574,19 +854,26 @@ export class Autopilote
             const dx = Math.cos(a)
             const dz = Math.sin(a)
             const rayon = new RAPIER.Ray({ x: ox, y: oy, z: oz }, { x: dx, y: 0, z: dz })
-            const touche = g.physics.world.castRay(rayon, portee, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, corps)
+            const touche = g.physics.world.castRay(rayon, portee, true, RAPIER.QueryFilterFlags.EXCLUDE_SENSORS, g.physics.categories.object, undefined, corps)
             const d = touche ? touche.timeOfImpact : portee
             // le sol en pente compte comme libre
             const libre = touche && touche.collider.parent()?.isFixed() && touche.collider.shapeType?.() === RAPIER.ShapeType.HeightField ? portee : d
+            // ce qu'on renverse : un corps dynamique léger (cônes, barrières, caisses pèsent 0,1 ou moins)
+            const corpsTouche = touche?.collider.parent()
+            const leger = corpsTouche?.isDynamic() && corpsTouche.mass() < 1
             if(Math.abs(k) < 0.3)
+            {
                 devant = Math.min(devant, libre)
+                if(!leger)
+                    devantDur = Math.min(devantDur, libre)
+            }
             else if(k > 0)
                 droite = Math.min(droite, libre)
             else
                 gauche = Math.min(gauche, libre)
             const px = ox + dx * libre
             const pz = oz + dz * libre
-            pos.setXYZ(i + 1, px, oy - 0.45, pz)
+            pos.setXYZ(i + 1, px, oy - 0.05, pz)
             lignes.setXYZ(i * 2, ox, oy, oz)
             lignes.setXYZ(i * 2 + 1, px, oy, pz)
         }
@@ -594,6 +881,7 @@ export class Autopilote
         lignes.needsUpdate = true
         // l'angle croît vers +z, c'est-à-dire vers la droite de la voiture : k > 0 à droite
         L.mesure.devant = devant
+        L.mesure.devantDur = devantDur
         L.mesure.gauche = gauche
         L.mesure.droite = droite
     }
