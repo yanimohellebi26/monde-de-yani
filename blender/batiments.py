@@ -1031,7 +1031,7 @@ def gym():
     B.window("back", 0, 2.65, 5.0, 1.6, cadre="bleuNuit")
     top = B.roof_flat("bleu", "bleuNuit", parapet=0.35)
     # grande plaque émaillée de club de sport, lettres rouge brique
-    B.sign("GYM", 0.8, H - 0.05, style="plaque", larg=2.6, haut=1.15, filet="emailRouge", encre="emailRouge", y=-hd - 0.05, u=0)
+    B.sign("GYM", 0.8, H - 0.05, style="plaque", larg=2.6, haut=1.15, filet="emailRouge", encre="emailRouge", y=-hd - 0.42, u=0)  # devant les blocs de façade (-hd - 0.35)
     # haltère géante
     bz = top + 1.6
     B.haut.append(cyl("barre", 0.17, 9.5, (0, 0.2, bz), "chrome", axis="X", verts=14))

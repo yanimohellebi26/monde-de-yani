@@ -310,7 +310,7 @@ def kiosque_fleurs():
     for sx in (-0.6, 0.6):
         p.append(box("enseignePatte", (0.05, 0.05, 0.2), (sx, ye + 0.02, 2.78), "vertFonte"))
     # lettres dorées à la feuille, peintes sur le fond vert (sprint 4 : plus de lettres lumineuses)
-    p += EN.mots("enseigneTexte", "FLEURS", "FLOWERS", 0.21, (0, ye - 0.056, 3.02), "laitonMat", depth=0.012)
+    p += EN.mots("enseigneTexte", "FLEURS", "FLOWERS", 0.21, (0, ye - 0.056, 3.02), "enseigneCreme", depth=0.012)  # crème sur vert : le laiton y manquait de contraste
     # lampe sous le toit
     p.append(cyl("suspension", 0.012, 0.3, (0, 0, 2.45), "noir", verts=4))
     p.append(glow("lampe", (0.26, 0.26, 0.22), (0, 0, 2.2), LAMPE))

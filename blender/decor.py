@@ -190,16 +190,16 @@ def portail():
         Z.dur += lanterne(x + s * 0.9, -0.2, 0, 2.2)
         Z.solide((0.8, 0.8, h + 0.3), (x, 0, (h + 0.3) / 2))
     Z.dur.append(box("linteau", (ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55), "bleuNuit", bevel=0.06))
-    # sprint 4 : lettres de laiton découpées, détachées d'un bandeau de pierre claire et rétroéclairées la nuit
-    # (avant : lettres blanches lumineuses). Des deux côtés : la caméra regarde vers le nord, mais on passe
-    # dans les deux sens.
+    # sprint 4 : lettres crème découpées, détachées d'un bandeau émaillé bleu nuit et rétroéclairées la nuit
+    # (avant : lettres blanches lumineuses ; un premier essai en laiton sur pierre manquait de contraste).
+    # Des deux côtés : la caméra regarde vers le nord, mais on passe dans les deux sens.
     for sy_, rz_ in ((-1, 0.0), (1, math.pi)):
-        Z.dur += put(EN.relief("LE MONDE DE YANI", "YANI'S WORLD", 0.48, col="laitonMat", fond="pierre",
+        Z.dur += put(EN.relief("LE MONDE DE YANI", "YANI'S WORLD", 0.48, col="enseigneCreme", fond="emailBleu",
                                larg=ecart * 2 + 1.0, haut=0.66, fonte="slab", depth=0.05, ecart=0.03), (0, sy_ * 0.38, h + 0.55), rz_)
     for s in (-1, 1):
         Z.lum(s * (ecart + 0.9), -0.2, "chaud", 5.0, 1.0)
     # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
-    Z.dur.append(EN.peindre(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]), "laitonMat"))
+    Z.dur.append(EN.peindre(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]), "laitonMat", mat="enseigneLettre"))
     Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
     Z.solide((ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55))
     rz = math.radians(LAYOUT["portal"].get("rot", 0))
