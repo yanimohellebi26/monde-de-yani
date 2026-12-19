@@ -534,16 +534,25 @@ export class PhysicsVehicle
 
             // Ice slip
             const groundObject = this.controller.wheelGroundObject(i)
+            // Yani : drift (sources/yani/Conduite.js) : l'arrière perd de l'adhérence, en long et de côté
+            const derive = i >= 2 ? (this.derive ?? 0) : 0
+            const adherence = this.adherence(i) * (1 - derive * 0.5)
 
             if(groundObject && this.game.world.waterSurface)
             {
                 const onIce = groundObject.parent() === this.game.world.waterSurface.ice.physical.body
-                const adherence = this.adherence(i)
                 const iceFriction = lerp(adherence, 0.04, this.game.world.waterSurface.iceRatio.value)
 
                 this.controller.setWheelFrictionSlip(i, onIce ? iceFriction : adherence)
             }
+            else if(i >= 2)
+                this.controller.setWheelFrictionSlip(i, adherence)
+
+            if(i >= 2 && derive !== this.deriveAppliquee)
+                this.controller.setWheelSideFrictionStiffness(i, this.wheels.settings.sideFrictionStiffness * this.wheels.settings.adherenceArriere * (1 - derive * 0.55))
         }
+
+        this.deriveAppliquee = this.derive ?? 0
 
         // Update controller
         const delta = this.game.quality.level === 1 ? 1/60 : Math.min(1/60, this.game.ticker.deltaAverage)

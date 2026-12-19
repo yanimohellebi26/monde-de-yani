@@ -450,6 +450,30 @@ export class Sons
             this.souffle(t, { filtre: 'bandpass', freq: h * 4, q: 1.4, duree: 0.05, niveau: 0.02 + f * 0.06, attaque: 0.002 })
         },
 
+        // drift : la charge du mini-turbo passe au bleu (1) puis à l'orange (2)
+        chargeTurbo(t, palier = 1)
+        {
+            const f = palier === 2 ? 1320 : 990
+            this.note(t, { type: 'square', freq: f, fin: f * 1.25, duree: 0.07, niveau: 0.05, attaque: 0.002 })
+            this.note(t + 0.06, { type: 'triangle', freq: f * 1.5, duree: 0.09, niveau: 0.05, attaque: 0.002 })
+        },
+
+        // mini-turbo au relâchement du drift : un sifflement qui monte et un souffle
+        turbo(t, palier = 1)
+        {
+            const d = palier === 2 ? 0.7 : 0.5
+            this.note(t, { type: 'sine', freq: 700, fin: palier === 2 ? 2900 : 2100, duree: d, niveau: 0.11, attaque: 0.02 })
+            this.note(t, { type: 'sawtooth', freq: 180, fin: 420, duree: d * 0.8, niveau: 0.035, attaque: 0.01 })
+            this.souffle(t, { filtre: 'highpass', freq: 1800, fin: 5200, q: 0.7, duree: d, niveau: 0.09, attaque: 0.03 })
+        },
+
+        // klaxon à onde de choc : un coup sourd qui s'éloigne (force : objets touchés)
+        onde(t, force = 0.5)
+        {
+            this.note(t, { freq: 140, fin: 38, duree: 0.45, niveau: 0.14 + force * 0.1, attaque: 0.004 })
+            this.souffle(t, { filtre: 'lowpass', freq: 1600, fin: 200, q: 0.8, duree: 0.5, niveau: 0.08 + force * 0.06, attaque: 0.01 })
+        },
+
         // bouton de l'interface : un petit déclic
         clic(t)
         {
@@ -463,6 +487,15 @@ export class Sons
             this.note(t + 0.03, { freq: 120, fin: 55, duree: 0.2, niveau: 0.32 })
             this.souffle(t + 0.03, { filtre: 'lowpass', freq: 500, duree: 0.16, niveau: 0.1 })
         },
+    }
+
+    /** timbre du moteur de chaque voiture (Garage.js) : forme d'onde, fréquence au ralenti, montée avec la vitesse */
+    static moteurs = {
+        '4x4': { type: 'sawtooth', base: 52, montee: 1.5, filtre: 520, niveau: 0.05 },
+        f1: { type: 'sawtooth', base: 96, montee: 2.6, filtre: 1500, niveau: 0.045 },
+        coupe: { type: 'square', base: 70, montee: 1.9, filtre: 800, niveau: 0.04 },
+        // le buggy est électrique : un sifflement plus fin, sans grondement
+        buggy: { type: 'triangle', base: 180, montee: 2.2, filtre: 2400, niveau: 0.04 },
     }
 
     // ------------------------------------------------------------------ sons tenus (klaxon, freinage)
@@ -483,6 +516,40 @@ export class Sons
             this.relacher(this.klaxon, 0.04)
             this.klaxon = null
         }
+
+        // moteur de la voiture conduite : deux oscillateurs filtrés qui suivent la vitesse et les gaz,
+        // un timbre par voiture (Sons.moteurs)
+        const vehicule0 = game.physicalVehicle
+        const profil = Sons.moteurs[game.garage?.active?.id] ?? Sons.moteurs['4x4']
+        if(this.moteur && this.moteur.profil !== profil)
+        {
+            this.relacher(this.moteur, 0.05)
+            this.moteur = null
+        }
+        this.suivre('moteur', enVoiture && vehicule0 ? 1 : 0, () =>
+        {
+            const son = this.tenir([ { type: profil.type, freq: profil.base }, { type: 'sine', freq: profil.base / 2 } ], 'lowpass', profil.filtre, 0)
+            son.profil = profil
+            return son
+        }, (son, f, t) =>
+        {
+            const v = Math.min(1, (vehicule0?.xzSpeed ?? 0) / 10)
+            const gaz = Math.abs(game.player?.accelerating ?? 0)
+            const turbo = game.player?.boosting ? 1 : 0
+            const freq = profil.base * (1 + v * profil.montee + gaz * 0.18 + turbo * 0.25)
+            son.sources[0].frequency.setTargetAtTime(freq, t, 0.09)
+            son.sources[1].frequency.setTargetAtTime(freq / 2, t, 0.09)
+            son.filtre.frequency.setTargetAtTime(profil.filtre * (0.55 + v * 0.8 + gaz * 0.35), t, 0.1)
+            son.gain.gain.setTargetAtTime(f * profil.niveau * (0.45 + v * 0.35 + gaz * 0.25), t, 0.12)
+        })
+
+        // crissement du drift (Conduite.js)
+        this.suivre('crisse', enVoiture ? (game.conduite?.crissement ?? 0) : 0, () => this.tenir(null, 'bandpass', 1700, 0), (son, f, t) =>
+        {
+            son.filtre.Q.value = 6
+            son.gain.gain.setTargetAtTime(f * 0.11, t, f > 0 ? 0.04 : 0.1)
+            son.filtre.frequency.setTargetAtTime(1500 + f * 900, t, 0.06)
+        })
 
         // freinage : du gravier qui crisse, d'autant plus fort qu'on roule vite
         const vehicule = game.physicalVehicle
