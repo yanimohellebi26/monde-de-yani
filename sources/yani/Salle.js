@@ -32,6 +32,8 @@ const SALLES = {
     ecrits: { nom: t({ fr: 'Écrits', en: 'Writing' }), haut: '#4a3e22', bas: '#1a160b', lumiere: '#ffd8a4', intensite: 0.85, ombre: '#4a2d1e', halos: 0.95 },
     anime: { nom: 'Anime & manga', haut: '#4c1f2c', bas: '#1a0a0f', lumiere: '#ffd5be', intensite: 0.9, ombre: '#5a2539', halos: 0.85 },
     arcade: { nom: 'Arcade', haut: '#22124a', bas: '#090518', lumiere: '#8273ff', intensite: 0.55, ombre: '#180b48', halos: 1.2 },
+    // sur l'îlot du phare (blender/archipel.py) : chargé à la demande par Archipel.js
+    labo: { nom: t({ fr: 'Labo IA', en: 'AI lab' }), haut: '#173c58', bas: '#07141f', lumiere: '#e6f2ff', intensite: 1.0, ombre: '#2d4f7a', halos: 0.85 },
 }
 
 export class Salle

@@ -464,7 +464,8 @@ export class Batiments
      */
     surveillerContacts()
     {
-        const batiments = [ ...this.items.values() ].filter((b) => b.interieur && b.pointEntrer)
+        // le labo de l'îlot arrive plus tard (Archipel.js) : il s'ajoute à cette liste par suivreContact()
+        const batiments = this.contacts = [ ...this.items.values() ].filter((b) => b.interieur && b.pointEntrer)
         const rel = new THREE.Vector3()
         let actuel = null
         let arret = 0
@@ -506,6 +507,8 @@ export class Batiments
             let distance = Infinity
             for(const b of batiments)
             {
+                if(b.absent)
+                    continue
                 const i = b.interieur
                 rel.copy(voiture.position).sub(i.centre)
                 const dx = Math.max(0, Math.abs(rel.dot(i.axeX)) - (i.demiL + b.dimensions.mur))
@@ -535,5 +538,15 @@ export class Batiments
             if(actuel)
                 actuel.pointEntrer.group.position.set(voiture.position.x, voiture.position.y + 1.9, voiture.position.z)
         }, 8)
+    }
+
+    /**
+     * Un bâtiment créé après le démarrage (le labo, sur l'îlot chargé à la demande) : foncer dessus propose
+     * aussi d'entrer. Il ne rejoint pas `items` : il ne compte ni dans le guide ni dans le succès des visites.
+     */
+    suivreContact(batiment)
+    {
+        if(batiment.interieur && batiment.pointEntrer && !this.contacts.includes(batiment))
+            this.contacts.push(batiment)
     }
 }
