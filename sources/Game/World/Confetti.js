@@ -25,9 +25,11 @@ export class Confetti
         this.geometry = new THREE.PlaneGeometry(0.1, 0.2)
 
         this.colorsUniform = uniformArray([
-            new THREE.Color('#ffbde7'),
-            new THREE.Color('#eeff95'),
-            new THREE.Color('#84ffb5'),
+            // Yani, sprint 4 : couleurs mates de la palette (rose fané, moutarde, sauge) au lieu de rose, jaune et vert
+            // fluo ; les gerbes du Car-Foot passent par Effets.js (confettis modélisés dans Blender)
+            new THREE.Color('#d9a0a6'),
+            new THREE.Color('#c99a3e'),
+            new THREE.Color('#8aa38a'),
         ])
 
         this.createPool()

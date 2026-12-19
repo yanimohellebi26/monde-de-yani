@@ -13,10 +13,11 @@ import { biomeEn } from './zonesBiomes.js'
  *   pneus au sol, fumée, étincelles bleues puis orange quand la charge monte ; au relâchement, mini-turbo.
  * - Juice : champ de vision un peu plus large au turbo, secousse et micro-pause (25 ms) sur les gros chocs.
  *   Le réglage « Mouvements réduits » (Options, ou la préférence du système) coupe secousse, champ et pause.
- * - Klaxon à onde de choc : un anneau doré de 8 m qui fait sauter les dégommables (Degommables.js).
+ * - Klaxon à onde de choc : un anneau de poussière de 8 m (Effets.js) qui fait sauter les dégommables (Degommables.js).
  *   Un événement `yani:klaxon` (detail : { x, z }) est envoyé sur window pour les autres modules.
- * - Particules selon le sol : sable près du rivage, gerbes d'eau dans les gués, feuilles rousses (campus d'automne)
- *   et pétales (sakura) selon biomeEn() de zonesBiomes.js.
+ * - Particules selon le sol : sable près du rivage, gerbes d'eau dans les gués ; feuilles rousses (campus d'automne)
+ *   et pétales (sakura) selon biomeEn() de zonesBiomes.js, modélisés dans Blender (Effets.js).
+ * - Fumée, braises du mini-turbo et bouffées du turbo : planches rendues dans Blender (Effets.js).
  */
 
 const DERIVE_VITESSE_MIN = 3
@@ -62,7 +63,6 @@ export class Conduite
         this.setOption()
         this.setTraces()
         this.setParticules()
-        this.setAnneaux()
 
         this.game.ticker.events.on('tick', () => this.avantPhysique(), 1)
         this.game.ticker.events.on('tick', () => this.apresPhysique(), 6)
@@ -226,6 +226,17 @@ export class Conduite
         this.turbo.jusqua = performance.now() + (palier === 2 ? 1000 : 650)
         this.turbo.palier = palier
         this.game.sons?.jouer('turbo', palier)
+        // une bouffée et une gerbe de braises à l'arrière (Effets.js)
+        const effets = this.game.effets
+        if(effets)
+        {
+            TMP.copy(vehicule.position).addScaledVector(vehicule.forward, -1.6)
+            TMP.y -= 0.5
+            for(let k = 0; k < 5 + palier * 2; k++)
+                effets.emettre('turbo', TMP, vehicule.forward, 1.2)
+            for(let k = 0; k < 6 + palier * 4; k++)
+                effets.emettre(palier === 2 ? 'orange' : 'bleue', TMP, vehicule.forward, 1.3)
+        }
         this.fov.bonus = Math.max(this.fov.bonus, 1)
     }
 
@@ -287,12 +298,13 @@ export class Conduite
                     trace.dernier = TMP.clone()
 
                 // fumée, et étincelles quand la charge du mini-turbo monte
+                // (sprint 4 : bouffées et traits rendus dans Blender, Effets.js)
                 if(d.force > 0.35)
                 {
-                    if(Math.random() < dt * 26)
-                        this.emettre('fumee', TMP)
-                    if(d.palier > 0 && Math.random() < dt * 40)
-                        this.emettre(d.palier === 2 ? 'orange' : 'bleue', TMP)
+                    if(Math.random() < dt * 14)
+                        g.effets?.emettre('fumee', TMP, vehicule.forward)
+                    if(d.palier > 0 && Math.random() < dt * 34)
+                        g.effets?.emettre(d.palier === 2 ? 'orange' : 'bleue', TMP, vehicule.forward)
                 }
             }
 
@@ -313,13 +325,20 @@ export class Conduite
                     this.emettre('sable', p)
                 // feuilles rousses du campus d'automne, pétales des cerisiers (biome lu 4 fois par seconde)
                 else if(this.feuillage && Math.random() < 0.45)
-                    this.emettre(this.feuillage, p)
+                    g.effets?.feuillage(this.feuillage, p, this.game.physicalVehicle.forward)
             }
+        }
+
+        // turbo : des bouffées tassées sortent de l'arrière tant qu'il pousse
+        if(enVoiture && g.player.boosting && g.player.accelerating > 0 && vehicule.goingForward && Math.random() < dt * 16)
+        {
+            TMP.copy(vehicule.position).addScaledVector(vehicule.forward, -1.5)
+            TMP.y -= 0.45
+            g.effets?.emettre('turbo', TMP, vehicule.forward, 0.7)
         }
 
         this.majTraces()
         this.majParticules(dt)
-        this.majAnneaux(dt)
     }
 
     choc(force)
@@ -388,53 +407,11 @@ export class Conduite
             return
         this.klaxonDepuis = maintenant + 700
         const p = g.physicalVehicle.position
-        this.lancerAnneau(p)
+        // anneau de poussière rendu dans Blender (Effets.js, planche onde.webp)
+        g.effets?.onde(p, ONDE_RAYON, 0.7)
         const touches = g.degommables?.onde(p, ONDE_RAYON, 1) ?? 0
         g.sons?.jouer('onde', Math.min(1, 0.4 + touches * 0.1))
         window.dispatchEvent(new CustomEvent('yani:klaxon', { detail: { x: p.x, z: p.z } }))
-    }
-
-    setAnneaux()
-    {
-        const geometrie = new THREE.RingGeometry(0.9, 1, 64, 1)
-        geometrie.rotateX(-Math.PI / 2)
-        this.anneaux = []
-        for(let i = 0; i < 3; i++)
-        {
-            const opacite = uniform(0)
-            const materiau = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
-            materiau.outputNode = vec4(color('#ffc861').mul(2.2), opacite)
-            materiau.fog = false
-            const mesh = new THREE.Mesh(geometrie, materiau)
-            mesh.visible = false
-            mesh.frustumCulled = false
-            mesh.renderOrder = 2
-            this.game.scene.add(mesh)
-            this.anneaux.push({ mesh, opacite, t: 1 })
-        }
-    }
-
-    lancerAnneau(position)
-    {
-        const anneau = this.anneaux.reduce((a, b) => (a.t > b.t ? a : b))
-        anneau.t = 0
-        anneau.mesh.position.set(position.x, position.y - 0.75, position.z)
-        anneau.mesh.visible = true
-    }
-
-    majAnneaux(dt)
-    {
-        for(const a of this.anneaux)
-        {
-            if(a.t >= 1)
-                continue
-            a.t = Math.min(1, a.t + dt / 0.55)
-            const e = 1 - Math.pow(1 - a.t, 3)
-            a.mesh.scale.setScalar(0.5 + e * (ONDE_RAYON - 0.5))
-            a.opacite.value = (1 - a.t) * 0.9
-            if(a.t >= 1)
-                a.mesh.visible = false
-        }
     }
 
     // ------------------------------------------------------------------ traces de pneus
@@ -518,13 +495,8 @@ export class Conduite
     }
 
     static SORTES = {
-        fumee: { duree: [ 0.7, 1.1 ], taille: [ 0.16, 0.75 ], couleur: [ 0.86, 0.86, 0.88, 0.32 ], vitesse: [ 0.6, 0.9, 0.6 ], gravite: -0.6 },
-        bleue: { duree: [ 0.2, 0.35 ], taille: [ 0.06, 0.02 ], couleur: [ 0.35, 0.75, 2.6, 1 ], vitesse: [ 2.4, 2.2, 2.4 ], gravite: 9 },
-        orange: { duree: [ 0.2, 0.38 ], taille: [ 0.07, 0.02 ], couleur: [ 2.8, 1.2, 0.25, 1 ], vitesse: [ 2.8, 2.6, 2.8 ], gravite: 9 },
         sable: { duree: [ 0.4, 0.6 ], taille: [ 0.09, 0.04 ], couleur: [ 0.82, 0.68, 0.45, 0.9 ], vitesse: [ 1.2, 2.2, 1.2 ], gravite: 9 },
         eau: { duree: [ 0.45, 0.7 ], taille: [ 0.11, 0.05 ], couleur: [ 0.8, 0.93, 1.0, 0.75 ], vitesse: [ 1.4, 3.2, 1.4 ], gravite: 9 },
-        feuille: { duree: [ 0.9, 1.4 ], taille: [ 0.11, 0.08 ], couleur: [ 0.86, 0.42, 0.1, 0.95 ], vitesse: [ 1.8, 2.6, 1.8 ], gravite: 2.4 },
-        petale: { duree: [ 1.0, 1.5 ], taille: [ 0.09, 0.07 ], couleur: [ 1.0, 0.68, 0.8, 0.95 ], vitesse: [ 1.6, 2.4, 1.6 ], gravite: 1.8 },
     }
 
     emettre(sorte, position)

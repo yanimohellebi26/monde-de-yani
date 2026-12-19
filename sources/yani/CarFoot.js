@@ -95,8 +95,9 @@ export class CarFoot
         lampe.outputNode = Fn(() =>
         {
             const eteinte = color('#aeb6c6')
-            const allumee = color('#fff6e0').mul(1.5)
-            const couleur = mix(eteinte, allumee, allumage).add(color('#ffe9a8').mul(this.eclair.mul(2.2))).toVar()
+            // sprint 4 : projecteurs moins éblouissants (1,5 -> 1,05) et éclair du but adouci (2,2 -> 0,6)
+            const allumee = color('#fff1d8').mul(1.05)
+            const couleur = mix(eteinte, allumee, allumage).add(color('#ffe9c4').mul(this.eclair.mul(0.6))).toVar()
             const sortie = vec4(couleur, 1)
             sortie.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, sortie))
             return sortie
@@ -331,8 +332,18 @@ export class CarFoot
 
         // confettis au-dessus de la cage, corne
         const zCage = CF.z + (cage === 'nord' ? - 1 : 1) * (CF.demiZ - 1)
-        game.world.confetti?.pop(new THREE.Vector3(CF.x, 0, zCage), 5, 7)
-        game.world.confetti?.pop(new THREE.Vector3(b.x, 0, CF.z + (cage === 'nord' ? - 1 : 1) * (CF.demiZ - 6)), 4, 6)
+        // sprint 4 : confettis de papier modélisés dans Blender, couleurs mates (Effets.js) ; repli sur ceux du moteur
+        const sol = Math.max(0, (b.y ?? CF.ballon.rayon) - CF.ballon.rayon)
+        if(game.effets)
+        {
+            game.effets.confettis(new THREE.Vector3(CF.x, sol, zCage), 5, 7, 110)
+            game.effets.confettis(new THREE.Vector3(b.x, sol, CF.z + (cage === 'nord' ? - 1 : 1) * (CF.demiZ - 6)), 4, 6, 70)
+        }
+        else
+        {
+            game.world.confetti?.pop(new THREE.Vector3(CF.x, 0, zCage), 5, 7)
+            game.world.confetti?.pop(new THREE.Vector3(b.x, 0, CF.z + (cage === 'nord' ? - 1 : 1) * (CF.demiZ - 6)), 4, 6)
+        }
         game.sons?.jouer('butCarFoot')
         game.achievements?.setProgress('carFoot', Math.min(this.total, BUTS_SUCCES))
 
