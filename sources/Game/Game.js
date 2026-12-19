@@ -19,6 +19,7 @@ import { Salle } from '../yani/Salle.js'
 import { Fluidite } from '../yani/Fluidite.js'
 import { Halos } from '../yani/Halos.js'
 import { Archipel } from '../yani/Archipel.js'
+import { Biomes } from '../yani/Biomes.js'
 import { Garage } from '../yani/Garage.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
@@ -208,6 +209,7 @@ export class Game
                 [ 'cherryTreesReferencesModel',            `cherryTrees/cherryTreesReferences${compressedModelSuffix}.glb${cb}`,                 'gltf' ],
                 [ 'yaniBatiments',                         `yani/batiments-draco.glb${cb}`,                                                          'gltf' ],
                 [ 'yaniDecor',                             `yani/decor-draco.glb${cb}`,                                                              'gltf' ],
+                [ 'yaniBiomes',                            `yani/biomes-draco.glb${cb}`,                                                             'gltf' ],
                 [ 'yaniPerso',                             `yani/perso-draco.glb${cb}`,                                                              'gltf' ],
                 [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],
                 [ 'tornadoPathReferencesModel',            `tornado/tornadoPathReferences${compressedModelSuffix}.glb${cb}`,                     'gltf' ],
@@ -251,6 +253,7 @@ export class Game
         // this.monitoring = new Monitoring()
         this.world.step(1)
         this.archipel = new Archipel()
+        this.biomes = new Biomes()
         this.garage = new Garage()
         this.overlay = new Overlay()
 

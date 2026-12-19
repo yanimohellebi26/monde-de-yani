@@ -15,7 +15,7 @@ for f in static/behindTheScene/stars.png static/intro/sound.png \
          static/musique/sudo.mp3 static/musique/boy.mp3 static/musique/baguira.mp3 static/musique/LICENCE.txt \
          static/licences.txt static/yani/polices/polices.css \
          static/yani/batiments-draco.glb static/yani/decor-draco.glb static/yani/perso-draco.glb static/yani/voiture-draco.glb \
-         static/yani/ilot-no-draco.glb static/yani/ilot-no-silhouette-draco.glb; do
+         static/yani/ilot-no-draco.glb static/yani/ilot-no-silhouette-draco.glb static/yani/biomes-draco.glb; do
     if [ ! -f "$f" ]; then
         echo "deployer : fichier manquant : $f" >&2
         manque=1
