@@ -6,14 +6,15 @@ import layout from '../../blender/layout.json'
 import genere from '../../blender/genere.json'
 
 /**
- * La route musicale devant le disquaire : douze dalles colorées en travers de la route (positions calculées par
+ * La route musicale devant le disquaire : douze dalles rouges en travers de la route (positions calculées par
  * scripts/terrain.py, genere.json → dalles). Une roue ou un pied qui arrive sur une dalle l'enfonce de quelques
  * centimètres, l'allume et joue sa note (Sons.js, recette « dalleMusicale »). Les notes sont dans
  * layout.routeMusicale.notes (demi-tons au-dessus du do central) : rouler droit dessus joue l'air, et plus on va
  * vite, plus il va vite.
  */
 
-const COULEURS = [ '#e8524a', '#f08a3c', '#f2c14e', '#9cc45a', '#4fbf8f', '#45b8d8', '#4f7ee8', '#7d63d8', '#b75bc8', '#e86aa8', '#f0a48a', '#f6efe4' ]
+// une seule couleur pour toutes les dalles : le rouge de la palette (rougePop, case 209) ; la note allume la dalle
+const COULEURS = [ '#d63a30' ]
 const EPAISSEUR = 0.06
 const ENFONCE = 0.045
 
@@ -84,7 +85,9 @@ export class RouteMusicale
     {
         // la dalle s'étend en travers de la route : son z local suit la route
         this.quaternion.setFromAxisAngle(this.haut, Math.atan2(d.tx, d.tz))
-        this.position.set(d.x, 0.05 - d.enfoncement, d.z)
+        // dessus à 10 cm : le goudron de la route (blender/decor.py, routes) est posé entre 3,5 et 5,5 cm au-dessus
+        // du relief, et les dalles à 5 cm disparaissaient dessous
+        this.position.set(d.x, 0.1 - d.enfoncement, d.z)
         this.matrice.compose(this.position, this.quaternion, this.echelle)
         this.mesh.setMatrixAt(i, this.matrice)
         this.lueurs.array[i] = d.lueur
