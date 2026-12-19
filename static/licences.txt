@@ -30,6 +30,14 @@ Polices
 Amatic SC, Bangers, Bebas Neue, Bricolage Grotesque, Caveat, Fraunces, JetBrains Mono, Nunito
 et Press Start 2P : SIL Open Font License 1.1. Special Elite : Apache 2.0.
 Auteurs et textes complets dans /yani/polices/LICENCES.txt.
+Alfa Slab One, de JM Solé (SIL Open Font License 1.1) : les lettres peintes des enseignes
+modélisées dans Blender (blender/polices/, texte complet dans blender/polices/OFL-AlfaSlabOne.txt).
+Seules les formes des lettres, converties en maillage, sont publiées dans les modèles 3D.
+
+Effets visuels
+--------------
+Les textures des effets (halos, fumée, onde du klaxon, étincelles, LiDAR) sont rendues dans Blender
+par blender/effets.py ; les confettis, feuilles et pétales y sont modélisés. Aucun fichier tiers.
 
 
 ================================================================================

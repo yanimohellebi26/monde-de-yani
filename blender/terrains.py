@@ -30,6 +30,7 @@ from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, box, colorize, cyl, glow, image_
                  new_object, put, sphere, texte, texte2, torus)
 
 import palette_terrains  # noqa: E402,F401 — couleurs des cases 160 à 191 (plage « terrains »)
+import enseignes as EN  # noqa: E402 — enseignes modélisées (sprint 4)
 
 CF = LAYOUT.get("carfoot")
 VERRE = "verreStade"            # vitre translucide (sources/yani/CarFoot.js)
@@ -226,17 +227,17 @@ def carfoot(Zone):
 
     # ---------- cages : bleue au nord, rouge au sud
     hb, pb = B["hauteur"], B["profondeur"]
-    for s, teinte in ((1, "cyan"), (-1, "rouge")):
+    for s, teinte in ((1, "bleuFane"), (-1, "peintureRouge")):
         yl, yf = s * DY, s * (DY + pb)
         cage = []
         for sx in (-1, 1):
             cage += [cyl("poteau", 0.12, hb, (sx * DB, yl, hb / 2), "blanc", verts=10),
                      cyl("poteauFond", 0.07, hb, (sx * DB, yf, hb / 2), "blanc", verts=8),
                      cyl("barreCote", 0.07, pb, (sx * DB, (yl + yf) / 2, hb), "blanc", axis="Y", verts=8),
-                     box("led", (0.07, 0.07, hb - 0.1), (sx * (DB - 0.15), yl - s * 0.02, hb / 2), mat=LUMINEUX[teinte])]
+                     box("led", (0.07, 0.07, hb - 0.1), (sx * (DB - 0.15), yl - s * 0.02, hb / 2), teinte)]
         cage += [cyl("transversale", 0.12, 2 * DB + 0.24, (0, yl, hb), "blanc", axis="X", verts=10),
                  cyl("barreFond", 0.07, 2 * DB + 0.14, (0, yf, hb), "blanc", axis="X", verts=8),
-                 box("ledHaut", (2 * DB - 0.3, 0.07, 0.07), (0, yl - s * 0.02, hb - 0.16), mat=LUMINEUX[teinte])]
+                 box("ledHaut", (2 * DB - 0.3, 0.07, 0.07), (0, yl - s * 0.02, hb - 0.16), teinte)]
         # filet : des fils blancs sur le fond, les côtés et le dessus
         fil = 0.035
         nx_ = int(2 * DB / 0.7)
@@ -259,7 +260,7 @@ def carfoot(Zone):
         Z.solide((2 * DB + 0.5, pb, 0.2), (0, (yl + yf) / 2, hb + 0.12))
         for sx in (-1, 1):
             Z.solide((0.22, pb, hb), (sx * (DB + 0.1), (yl + yf) / 2, hb / 2))
-        Z.lum(0, s * (DY - 1.5), teinte, 7.0, 0.7)
+        Z.lum(0, s * (DY - 1.5), "or", 6.0, 0.4)  # les cages ne brillent plus : une lueur chaude discrète
 
     # ---------- gradins à l'ouest, derrière la vitre
     long_ = 2 * (DY - K) - 4
@@ -303,21 +304,20 @@ def carfoot(Zone):
         Z.dur.append(box("poteauTableau", (0.26, 0.26, 4.4), (sx * 2.6, yt, 2.2), "gris", bevel=0.03))
         Z.tubes.append((0.2, 4.4, (sx * 2.6, yt, 2.2)))
     Z.dur += [box("cadre", (6.6, 0.3, 2.7), (0, yt, 5.45), "bleuNuit", bevel=0.06),
-              box("fronton", (3.4, 0.24, 0.62), (0, yt, 7.05), "bleuNuit", bevel=0.05),
-              texte("CARFOOT", "CAR-FOOT", 0.42, (0, yt + 0.14, 7.05), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["or"], depth=0.06)]
+              *put(EN.plaque("CAR-FOOT", "CAR-FOOT", 0.4, larg=3.4, haut=0.66, ep=0.24), (0, yt, 7.05), math.pi)]
     img = image_plane("imageScore__carfoot", 6.2, 2.3, (0, 0, 0))
     put([img], (0, yt + 0.17, 5.45), math.pi)
     Z.images.append(img)
 
     # ---------- panneau au bord du chemin, entre les deux entrées, et point « remettre le ballon »
     xp, yp = DX + 4.6, 0.0
-    pan = [box("panneau", (2.3, 0.1, 1.0), (0, 0, 1.7), "bleuNuit", bevel=0.03),
-           box("filet", (2.3, 0.12, 0.06), (0, 0, 1.17), "jaune"),
-           cyl("poteauP", 0.05, 1.2, (-0.9, 0, 0.6), "metal", verts=6),
+    # plaque émaillée écrite des deux côtés (avant : lettres blanches et dorées lumineuses)
+    pan = [cyl("poteauP", 0.05, 1.2, (-0.9, 0, 0.6), "metal", verts=6),
            cyl("poteauP", 0.05, 1.2, (0.9, 0, 0.6), "metal", verts=6)]
+    pan += put(EN.plaque("", "", 0.36, larg=2.3, haut=1.0, dos=True, ep=0.1), (0, 0, 1.7))
     for sy_, rot_ in ((-1, (math.pi / 2, 0, 0)), (1, (math.pi / 2, 0, math.pi))):
-        pan.append(texte("CARFOOT", "CAR-FOOT", 0.36, (0, sy_ * 0.07, 1.84), rot=rot_, mat=LUMINEUX["blanc"], depth=0.04))
-        pan += texte2("regle", "en voiture", "by car", 0.2, (0, sy_ * 0.07, 1.42), rot=rot_, mat=LUMINEUX["or"], depth=0.04)
+        pan.append(EN.mot("CARFOOT", "CAR-FOOT", 0.34, (0, sy_ * 0.058, 1.84), "emailBleu", rot=rot_, depth=0.008))
+        pan += EN.mots("regle", "en voiture", "by car", 0.19, (0, sy_ * 0.058, 1.45), "emailRouge", rot=rot_, depth=0.008)
     put(pan, (xp, yp, 0), VERS_CAMERA)
     Z.dur += pan
     Z.solide((2.3, 0.2, 2.2), (xp, yp, 1.1), VERS_CAMERA)
@@ -392,9 +392,10 @@ def voie_des_stands(Z, C):
     bat = [box("fond", (L, 0.2, H), (0, -PR / 2 + 0.1, H / 2), "betonStand"),
            box("sol", (L, PR, 0.05), (0, 0, 0.025), "solStand"),
            box("toit", (L + 0.5, PR + 0.5, 0.2), (0, 0, H + 0.1), "betonStandOmbre", bevel=0.03),
-           box("bandeau", (L + 0.5, 0.14, 0.52), (0, PR / 2 + 0.2, H - 0.1), "bleuNuit", bevel=0.02)]
-    bat += texte2("STANDS", "STANDS", "PITS", 0.34, (-L / 2 + 2.0, PR / 2 + 0.29, H - 0.1), mat=LUMINEUX["or"], depth=0.05,
-                  rot=(math.pi / 2, 0, math.pi))
+           box("bandeau", (L + 0.5, 0.14, 0.52), (0, PR / 2 + 0.2, H - 0.1), "emailFond", bevel=0.02)]
+    # bandeau crème peint, lettres et numéros bleu de Prusse (avant : lettres lumineuses sur fond sombre)
+    bat += EN.mots("STANDS", "STANDS", "PITS", 0.32, (-L / 2 + 2.0, PR / 2 + 0.276, H - 0.1), "emailBleu", depth=0.012,
+                   rot=(math.pi / 2, 0, math.pi))
     for k in range(len(g) + 1):
         x = -L / 2 + k * pas
         bat.append(box("refend", (0.2, PR, H), (x, 0, H / 2), "betonStand"))
@@ -407,7 +408,7 @@ def voie_des_stands(Z, C):
         x = -L / 2 + (k + 0.5) * pas
         col = couleurs[k % 3]
         # numéro du garage sur le bandeau, liseré de couleur autour de l'ouverture, rampe de lumière sous le toit
-        bat += [texte("numero", str(k + 1), 0.4, (x, PR / 2 + 0.29, H - 0.1), mat=LUMINEUX["blanc"], depth=0.05, rot=(math.pi / 2, 0, math.pi)),
+        bat += [EN.mot("numero", str(k + 1), 0.38, (x, PR / 2 + 0.276, H - 0.1), "emailBleu", depth=0.012, rot=(math.pi / 2, 0, math.pi)),
                 box("lisere", (pas - 0.2, 0.08, 0.1), (x, PR / 2 + 0.05, H - 0.42), col),
                 glow("rampe", (pas - 1.6, 0.5, 0.06), (x, 0.2, H - 0.04), "emissiveLanterne"),
                 # au fond : établi, servante, pneus de rechange
@@ -471,8 +472,7 @@ def voie_des_stands(Z, C):
     for sx in (-1, 1):
         tab.append(box("poteauTemps", (0.24, 0.24, 2.9), (xt + sx * 1.9, yt, 1.45), "gris", bevel=0.03))
     tab += [box("cadreTemps", (4.6, 0.28, 2.9), (xt, yt, 4.2), "nuit", bevel=0.06),
-            box("frontonTemps", (2.6, 0.22, 0.5), (xt, yt, 5.85), "nuit", bevel=0.04)]
-    tab += texte2("TEMPS", "TEMPS", "TIMES", 0.32, (xt, yt + 0.13, 5.85), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["or"], depth=0.05)
+            *put(EN.plaque("TEMPS", "TIMES", 0.3, larg=2.6, haut=0.56, ep=0.22), (xt, yt, 5.85), math.pi)]
     put(tab, (O[0], O[1], 0), rz)
     Z.dur += tab
     for sx in (-1, 1):
@@ -525,16 +525,14 @@ def zone_drs(Z, C):
         for i_, a in ((zone["debut"], -0.8), (zone["fin"], 0.6)):
             (x, z), (tx, tz) = pts[i_], tang[i_]
             polys.append(_quad_jeu(Z, x, z, tx, tz, a, a + 0.3, -(w / 2 - 0.5), w / 2 - 0.5))
-        Z.plat.append(_plat("chevronsDrs", polys, None, 0.062, mat=LUMINEUX["cyan"]))
+        Z.plat.append(_plat("chevronsDrs", polys, "bleuFane", 0.062))
         # panneau à l'entrée de la zone, des deux côtés de la piste, tourné vers les pilotes qui arrivent
         (x, z), (tx, tz) = pts[zone["debut"]], tang[zone["debut"]]
         nx, nz = -tz, tx
         for s_ in (-1, 1):
             P = Z.loc(x + nx * s_ * (w / 2 + 1.7), z + nz * s_ * (w / 2 + 1.7))
             pan = [cyl("poteauDrs", 0.06, 2.3, (0, 0, 1.15), "metal", verts=6),
-                   box("plaqueDrs", (0.1, 1.5, 0.75), (0, 0, 2.3), "nuit", bevel=0.03),
-                   texte("DRS", "DRS", 0.44, (-0.07, 0, 2.3), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["cyan"], depth=0.05),
-                   texte("DRS2", "DRS", 0.44, (0.07, 0, 2.3), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["cyan"], depth=0.05)]
+                   *put(EN.plaque("DRS", "DRS", 0.42, larg=1.5, haut=0.75, dos=True, ep=0.1), (0, 0, 2.3), math.pi / 2)]
             put(pan, (P[0], P[1], 0), _angle(tx, tz))
             Z.dur += pan
             Z.tubes.append((0.12, 2.3, (P[0], P[1], 1.15)))

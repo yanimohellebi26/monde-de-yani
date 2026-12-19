@@ -7,6 +7,7 @@ import gsap from 'gsap'
 import { Pointer } from './Inputs/Pointer.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { alea } from 'seedrandom'
+import { t } from '../yani/langue.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { Line2 } from 'three/examples/jsm/lines/webgpu/Line2.js'
 
@@ -64,6 +65,7 @@ export class View
         this.setSpeedLines()
         this.setMapControls()
         this.setOrbite()
+        this.setTroisieme()
 
         // Yani : la distance de la caméra dépend du mode d'entrée (souris ou tactile) : la zone
         // couverte par l'herbe, le sol et les ombres se recalcule quand il change
@@ -346,6 +348,13 @@ export class View
     /** Yani : molette, pincement : 0 est la vue la plus lointaine, 1 la plus proche */
     zoomer(pas)
     {
+        // à pied, en troisième personne : la molette rapproche ou recule la caméra derrière le personnage
+        if(this.tps && this.tpsVoulu())
+        {
+            const tps = this.tps
+            tps.distance = clamp(tps.distance * (1 - pas * 4), tps.min, tps.max)
+            return
+        }
         this.zoom.baseRatio = clamp(this.zoom.baseRatio + pas, 0, 1)
         // rapprocher la vue pendant la vue de départ la termine ; l'éloigner la laisse telle quelle
         if(this.depart?.lance && pas > 0)
@@ -355,6 +364,14 @@ export class View
     /** Yani : inclinaison verticale (glisser vers le haut ou le bas), autour de celle de folio-2025 */
     incliner(pas)
     {
+        // troisième personne : on regarde vers le haut ou le bas, bien plus librement qu'en vue du dessus
+        if(this.tps && this.tpsVoulu())
+        {
+            const tps = this.tps
+            tps.phi = clamp(tps.phi + pas * 2.6, tps.phiMin, tps.phiMax)
+            tps.dernierGeste = this.game.ticker.elapsed
+            return
+        }
         const phi = clamp(this.spherical.phi + pas, this.spherical.phiEdges.min, this.spherical.phiEdges.max)
         if(phi !== this.spherical.phi)
         {
@@ -501,7 +518,8 @@ export class View
 
     setCameras()
     {
-        this.camera = new THREE.PerspectiveCamera(this.champ(), this.game.viewport.ratio, 0.1, 200)
+        this.fovIso = this.champ()
+        this.camera = new THREE.PerspectiveCamera(this.fovIso, this.game.viewport.ratio, 0.1, 200)
         this.camera.position.setFromSphericalCoords(this.spherical.radius.current, this.spherical.phi, this.spherical.theta)
 
         this.defaultCamera = this.camera.clone()
@@ -688,6 +706,9 @@ export class View
     resize()
     {
         const fov = this.champ()
+        this.fovIso = fov
+        if(this.tps)
+            this.tps.fovAppliquee = null
 
         for(const camera of [ this.camera, this.defaultCamera, this.freeCamera ])
         {
@@ -770,7 +791,8 @@ export class View
     regarder()
     {
         const game = this.game
-        const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH
+        // en troisième personne, la vue ne tourne qu'à la souris (glisser ou pointeur verrouillé), jamais seule
+        const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH && !this.tpsVoulu()
         const cible = libre ? this.regard.cible : 0
         const valeur = this.regard.valeur + (cible - this.regard.valeur) * (1 - Math.exp(- 3.5 * game.ticker.delta))
         // regarder à droite : l'angle diminue
@@ -841,7 +863,11 @@ export class View
         let cap = null
         let force = 0
         const pieton = game.pieton
-        if(pieton?.actif)
+        // troisième personne : comme dans Minecraft, la caméra ne bouge qu'à la souris, à la manette ou au
+        // doigt ; avancer en diagonale va tout droit (elle tournait avec le personnage, qui finissait en rond)
+        if(pieton?.actif && this.tpsVoulu())
+            return
+        else if(pieton?.actif)
         {
             const v = Math.hypot(pieton.vitesse.x, pieton.vitesse.z)
             if(v > 0.6)
@@ -880,6 +906,306 @@ export class View
             this.spherical.theta += pas
             this.optimalArea.needsUpdate = true
         }
+    }
+
+    /**
+     * Yani : à pied, caméra à la troisième personne, derrière le personnage, à la façon des jeux d'aventure
+     * (Minecraft en vue arrière). Souris (glisser, ou pointeur verrouillé après un clic, Échap pour le
+     * libérer), joystick droit de la manette et glisser à droite de l'écran tactile la font tourner ; la
+     * molette la rapproche. V revient à la vue du dessus d'origine, et le choix est retenu.
+     * Elle partage l'angle horizontal (spherical.theta) avec la vue du dessus : les touches restent
+     * relatives à la caméra et le passage voiture ↔ à pied garde la même orientation.
+     */
+    setTroisieme()
+    {
+        let choix = 'tps'
+        try
+        {
+            if(localStorage.getItem('yaniVuePieton') === 'iso')
+                choix = 'iso'
+        }
+        catch(e) {}
+
+        this.tps = {
+            choix,
+            progres: 0,
+            force: 0,
+            // angle depuis la verticale : 1,2 rad, la caméra est 21° au-dessus de l'horizon
+            phi: 1.2,
+            phiMin: 0.5,
+            phiMax: 1.92,
+            distance: 4.6,
+            min: 2,
+            max: 9,
+            libre: 4.6,
+            pivot: new THREE.Vector3(),
+            pivotPret: false,
+            position: new THREE.Vector3(),
+            quaternion: new THREE.Quaternion(),
+            fov: 55,
+            fovAppliquee: null,
+            // une caméra : lookAt oriente alors -Z vers la cible (un Object3D tournerait le dos)
+            dummy: new THREE.PerspectiveCamera(),
+            vise: new THREE.Vector3(),
+            dernierGeste: -Infinity,
+            verrou: false,
+            libereA: -Infinity,
+            flouBase: null,
+            flouForce: -1,
+        }
+
+        this.game.inputs.addActions([
+            { name: 'vuePieton', categories: [ 'wandering' ], keys: [ 'Keyboard.KeyV', 'Gamepad.l1' ] },
+        ])
+        this.game.inputs.events.on('vuePieton', (action) =>
+        {
+            if(action.active && this.game.pieton?.actif)
+                this.changerVuePieton()
+        })
+
+        // pointeur verrouillé : un clic simple sur le jeu (sans glisser) le verrouille, la souris tourne
+        // alors la caméra sans bouton enfoncé ; Échap le libère (le navigateur s'en charge)
+        const canvas = this.game.canvasElement
+        if(!canvas)
+            return
+        let appui = null
+        canvas.addEventListener('mousedown', (event) =>
+        {
+            appui = event.button === 0 ? { x: event.clientX, y: event.clientY, t: performance.now() } : null
+        })
+        canvas.addEventListener('mouseup', (event) =>
+        {
+            const a = appui
+            appui = null
+            if(!a || this.tps.verrou || !this.tpsVoulu() || !this.game.inputs.filters.has('wandering'))
+                return
+            if(Math.hypot(event.clientX - a.x, event.clientY - a.y) > 6 || performance.now() - a.t > 350)
+                return
+            try
+            {
+                const promesse = canvas.requestPointerLock?.()
+                promesse?.catch?.(() => {})
+            }
+            catch(e) {}
+        })
+        document.addEventListener('pointerlockchange', () =>
+        {
+            const verrou = document.pointerLockElement === canvas
+            if(this.tps.verrou && !verrou)
+                this.tps.libereA = performance.now()
+            this.tps.verrou = verrou
+            if(verrou)
+                this.game.pieton?.montrerIndice?.(t({ fr: 'Souris verrouillée : Échap pour la libérer', en: 'Mouse locked: Esc to release it' }), 2.5)
+        })
+        document.addEventListener('mousemove', (event) =>
+        {
+            if(!this.tps.verrou)
+                return
+            const smallestSide = Math.min(this.game.viewport.width, this.game.viewport.height)
+            this.tourner(- event.movementX / smallestSide * 3.2)
+            this.incliner(- event.movementY / smallestSide * 1.2)
+        })
+    }
+
+    /** à pied et en troisième personne (le choix de la vue), hors caméra libre de mise au point */
+    tpsVoulu()
+    {
+        return this.tps?.choix === 'tps' && this.mode === View.MODE_DEFAULT && !!this.game.pieton?.actif
+    }
+
+    /** V : troisième personne ↔ vue du dessus d'origine, choix retenu */
+    changerVuePieton(choix = this.tps.choix === 'tps' ? 'iso' : 'tps')
+    {
+        this.tps.choix = choix
+        try
+        {
+            localStorage.setItem('yaniVuePieton', choix)
+        }
+        catch(e) {}
+        if(choix === 'iso')
+            this.libererPointeur()
+        // on repart de la caméra derrière le personnage
+        if(choix === 'tps' && this.game.pieton?.actif)
+            this.recalerDerriere()
+        this.game.pieton?.montrerIndice?.(choix === 'tps'
+            ? t({ fr: 'Vue derrière le personnage (V pour la vue du dessus)', en: 'Behind-the-character view (V for the top view)' })
+            : t({ fr: 'Vue du dessus (V pour revenir derrière le personnage)', en: 'Top view (V to go back behind the character)' }), 2.5)
+    }
+
+    libererPointeur()
+    {
+        if(this.tps?.verrou && document.exitPointerLock)
+            document.exitPointerLock()
+    }
+
+    /** la caméra se place dans le dos du personnage (en descendant de voiture, en changeant de vue) */
+    recalerDerriere()
+    {
+        const pieton = this.game.pieton
+        if(!pieton)
+            return
+        this.spherical.theta = pieton.cap + Math.PI
+        this.regard.valeur = 0
+        this.regard.cible = 0
+        this.tps.libre = this.tps.distance
+        this.optimalArea.needsUpdate = true
+    }
+
+    /** filtre des rayons de la caméra : seulement ce qui arrête le personnage, et rien qui se pousse */
+    filtreCamera()
+    {
+        if(!this.tps.filtre)
+        {
+            const pieton = this.game.pieton
+            this.tps.filtre = {
+                groupes: this.game.physics.categories.object,
+                capteurs: this.game.RAPIER.QueryFilterFlags.EXCLUDE_SENSORS,
+                fixe: (collider) =>
+                {
+                    const corps = collider.parent()
+                    return !corps || corps.isFixed() || corps.isKinematic()
+                },
+                exclu: () => pieton.collider,
+                corps: () => pieton.corps,
+            }
+        }
+        return this.tps.filtre
+    }
+
+    troisiemePersonne()
+    {
+        const tps = this.tps
+        const game = this.game
+        const pieton = game.pieton
+        const dt = Math.min(game.ticker.delta, 1 / 20)
+
+        // passage en douceur (0,9 s) entre la vue du dessus et la troisième personne
+        const voulu = this.tpsVoulu()
+        const avant = tps.progres
+        tps.progres = clamp(tps.progres + (voulu ? dt : - dt) / 0.9, 0, 1)
+        tps.force = tps.progres * tps.progres * (3 - 2 * tps.progres)
+        // en descendant de voiture, la caméra garde son angle (elle était derrière la voiture)
+        if(voulu && avant === 0 && tps.progres > 0)
+        {
+            tps.pivotPret = false
+            tps.libre = tps.distance
+        }
+        if(!voulu)
+            this.libererPointeur()
+        // panneau, carte, menu : on rend la souris
+        if(tps.verrou && !game.inputs.filters.has('wandering'))
+            this.libererPointeur()
+
+        this.flouTroisieme()
+
+        if(tps.force <= 0 || !pieton)
+            return
+
+        // pivot à hauteur d'épaule : collé au personnage à l'horizontale, lissé à la verticale (marches, sauts)
+        // à pied le personnage ; en remontant en voiture, la voiture (le temps que la vue du dessus revienne)
+        const p = pieton.actif ? pieton.position : game.player.position
+        const hautVoulu = p.y + (pieton.actif ? 1.45 : 1.2)
+        if(!tps.pivotPret || tps.pivot.distanceToSquared(p) > 100)
+        {
+            tps.pivot.set(p.x, hautVoulu, p.z)
+            tps.pivotPret = true
+        }
+        if(pieton.actif)
+        {
+            tps.pivot.x = p.x
+            tps.pivot.z = p.z
+        }
+        else
+        {
+            const k = 1 - Math.exp(- 8 * dt)
+            tps.pivot.x += (p.x - tps.pivot.x) * k
+            tps.pivot.z += (p.z - tps.pivot.z) * k
+        }
+        tps.pivot.y += (hautVoulu - tps.pivot.y) * (1 - Math.exp(- (pieton.auSol || !pieton.actif ? 14 : 7) * dt))
+        tps.pivot.y = clamp(tps.pivot.y, hautVoulu - 0.6, hautVoulu + 0.6)
+
+        // dans une salle, la caméra se rapproche (les pièces sont petites)
+        const distance = game.salle?.batiment ? Math.min(tps.distance, 3.6) : tps.distance
+        const direction = this.tps.vise.setFromSphericalCoords(1, tps.phi, this.spherical.theta)
+
+        // un mur, un arbre ou le sol entre le personnage et la caméra : elle s'approche (aussitôt), puis
+        // recule en douceur une fois le passage dégagé
+        let libre = distance
+        if(game.physics?.world && game.RAPIER)
+        {
+            const f = this.filtreCamera()
+            const RAPIER = game.RAPIER
+            const rayon = this.tps.rayon ?? (this.tps.rayon = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 1, z: 0 }))
+            rayon.origin.x = tps.pivot.x
+            rayon.origin.y = tps.pivot.y
+            rayon.origin.z = tps.pivot.z
+            rayon.dir.x = direction.x
+            rayon.dir.y = direction.y
+            rayon.dir.z = direction.z
+            const touche = game.physics.world.castRay(rayon, distance + 0.3, true, f.capteurs, f.groupes, f.exclu(), f.corps(), f.fixe)
+            if(touche)
+                libre = Math.max(0.5, touche.timeOfImpact - 0.3)
+        }
+        if(libre < tps.libre)
+            tps.libre = libre
+        else
+            tps.libre += (libre - tps.libre) * (1 - Math.exp(- 3 * dt))
+
+        tps.position.copy(tps.pivot).addScaledVector(direction, tps.libre)
+        // on vise un peu au-dessus de la tête : le personnage est sous le centre, on voit loin devant
+        tps.dummy.position.copy(tps.position)
+        tps.dummy.lookAt(tps.pivot.x, tps.pivot.y + 0.35, tps.pivot.z)
+        tps.quaternion.copy(tps.dummy.quaternion)
+
+        // trop près (dos au mur) : le personnage cacherait tout l'écran
+        if(pieton.actif)
+            pieton.model.visible = tps.libre > 0.75 || tps.force < 0.5
+
+        // champ de vue : plus large sur un écran en hauteur
+        const ratio = game.viewport.width / game.viewport.height
+        tps.fov = ratio >= 1 ? 55 : Math.min(84, 55 + (1 - ratio) * 55)
+
+        // feuillages tournés vers la vraie caméra
+        if(tps.force > 0.5)
+            this.spherical.offset.copy(tps.position).sub(tps.pivot)
+    }
+
+    /** quad2 (le champ au sol testé par les zones) : de 8 m derrière le personnage jusqu'au brouillard */
+    champTroisieme()
+    {
+        const tps = this.tps
+        const avantX = - Math.sin(this.spherical.theta)
+        const avantZ = - Math.cos(this.spherical.theta)
+        const droiteX = - avantZ
+        const droiteZ = avantX
+        const loin = (this.game.fog?.far?.value ?? this.optimalArea.radius) + 6
+        const demiLoin = loin * Math.tan(THREE.MathUtils.degToRad(tps.fov) * 0.5) * this.camera.aspect + 6
+        const pres = 8
+        const x = tps.pivot.x
+        const z = tps.pivot.z
+        const q = this.optimalArea.quad2
+        q[0].offseted.set(x - avantX * pres + droiteX * pres, z - avantZ * pres + droiteZ * pres)
+        q[1].offseted.set(x + avantX * loin + droiteX * demiLoin, z + avantZ * loin + droiteZ * demiLoin)
+        q[2].offseted.set(x + avantX * loin - droiteX * demiLoin, z + avantZ * loin - droiteZ * demiLoin)
+        q[3].offseted.set(x - avantX * pres - droiteX * pres, z - avantZ * pres - droiteZ * pres)
+    }
+
+    /** le flou en haut et en bas de l'image (vue du dessus) gênerait à hauteur d'homme : on l'ouvre */
+    flouTroisieme()
+    {
+        const flou = this.game.rendering?.cheapDOFPass
+        if(!flou?.start || !flou?.end)
+            return
+        const tps = this.tps
+        if(tps.flouForce === tps.force)
+            return
+        if(!tps.flouBase)
+            tps.flouBase = { start: flou.start.value, end: flou.end.value }
+        tps.flouForce = tps.force
+        // dans une salle, Salle.js a déjà ouvert le flou : on ne le referme pas
+        const base = this.game.salle?.batiment ? { start: 0.6, end: 0.7 } : tps.flouBase
+        flou.start.value = lerp(base.start, 0.6, tps.force)
+        flou.end.value = lerp(base.end, 0.7, tps.force)
     }
 
     update()
@@ -1009,6 +1335,10 @@ export class View
         this.roll.speed *= 1 - this.roll.damping * this.game.ticker.deltaScaled
         this.defaultCamera.rotation.z += this.roll.value
 
+        // Yani : à pied, caméra à la troisième personne derrière le personnage (mélangée à la vue du dessus
+        // pendant le passage voiture ↔ à pied)
+        this.troisiemePersonne()
+
         // Cinematic
         if(this.cinematic.progress > 0)
         {
@@ -1023,6 +1353,22 @@ export class View
         {
             this.camera.position.copy(this.defaultCamera.position)
             this.camera.quaternion.copy(this.defaultCamera.quaternion)
+            // la vue de la troisième personne est mélangée à la vue du dessus : defaultCamera garde la pose
+            // du dessus (la zone utile, l'herbe et les ombres se calculent dessus)
+            // une cinématique (jumelles du belvédère) reprend la main sur les deux
+            const force = this.tps.force * (1 - this.cinematic.progress)
+            if(force > 0)
+            {
+                this.camera.position.lerp(this.tps.position, force)
+                this.camera.quaternion.slerp(this.tps.quaternion, force)
+            }
+            const fov = lerp(this.fovIso, this.tps.fov, force)
+            if(this.tps.fovAppliquee !== fov)
+            {
+                this.tps.fovAppliquee = fov
+                this.camera.fov = fov
+                this.camera.updateProjectionMatrix()
+            }
         }
         else if(this.mode === View.MODE_FREE)
         {
@@ -1049,6 +1395,12 @@ export class View
             point.offseted.x = point.base.x + this.focusPoint.position.x
             point.offseted.y = point.base.y + this.focusPoint.position.z
         }
+
+        // Yani : en troisième personne, le champ au sol n'est plus celui de la vue du dessus : un trapèze
+        // du personnage jusqu'au brouillard. Les zones (bâtiments, décor) s'affichent d'après lui, sinon
+        // elles apparaissaient à 25 m devant soi.
+        if(this.tps.force > 0.5)
+            this.champTroisieme()
 
         // Helper
         if(this.optimalArea.quad2Helper && this.optimalArea.quad2Helper.visible)

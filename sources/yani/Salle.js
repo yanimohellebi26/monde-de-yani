@@ -112,6 +112,9 @@ export class Salle
             this.desactiver()
             placement?.()
             this.recadrer()
+            // troisième personne : la caméra repart dans le dos du personnage, qui regarde dehors
+            if(this.game.view.tpsVoulu?.())
+                this.game.view.recalerDerriere()
         })
     }
 
@@ -214,7 +217,8 @@ export class Salle
         // la caméra regarde la pièce depuis le côté de la porte, de biais
         const view = game.view
         this.thetaAvant = view.spherical.theta
-        view.spherical.theta = Math.atan2(- info.axeZ.x, - info.axeZ.z) + Math.PI * 0.22
+        // (en troisième personne, droit dans le dos du personnage qui entre)
+        view.spherical.theta = Math.atan2(- info.axeZ.x, - info.axeZ.z) + (view.tpsVoulu?.() ? 0 : Math.PI * 0.22)
         this.recadrer()
 
         if(batiment.haut)

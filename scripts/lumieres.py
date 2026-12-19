@@ -25,11 +25,13 @@ TEINTES = {
     "chaud": (1.00, 0.62, 0.30),   # flamme des lanternes
     "or": (1.00, 0.80, 0.48),      # fenêtres, lampes de bureau
     "blanc": (0.90, 0.93, 1.00),   # projecteurs
-    "rose": (1.00, 0.32, 0.78),    # néons
-    "cyan": (0.35, 0.90, 1.00),
-    "violet": (0.66, 0.42, 1.00),
-    "rouge": (1.00, 0.30, 0.24),
-    "vert": (0.55, 1.00, 0.45),
+    # sprint 4 (enseignes) : plus de lueur de néon saturée au sol. Les anciennes teintes rose, cyan, violet,
+    # rouge et vert gardent leur nom (les scripts Blender les citent) mais deviennent des teintes passées
+    "rose": (0.96, 0.66, 0.62),    # était (1, 0.32, 0.78)
+    "cyan": (0.70, 0.86, 0.86),    # était (0.35, 0.9, 1)
+    "violet": (0.80, 0.72, 0.86),  # était (0.66, 0.42, 1)
+    "rouge": (0.96, 0.58, 0.46),   # était (1, 0.3, 0.24)
+    "vert": (0.78, 0.90, 0.66),    # était (0.55, 1, 0.45)
     "ecran": (0.70, 0.84, 1.00),
 }
 

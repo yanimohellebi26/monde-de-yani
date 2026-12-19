@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, vec4, uniform } from 'three/tsl'
+import { color, float, texture, uniform, uv, vec4 } from 'three/tsl'
 import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import layout from '../../blender/layout.json'
@@ -786,33 +786,45 @@ export class Autopilote
 
     setLidar()
     {
+        // sprint 4 : l'éventail lit la planche de balayage rendue dans Blender (static/yani/effets/lidar.webp,
+        // blender/effets.py) : u = le rayon, v = la distance. Mélange normal, teinte sarcelle douce, sous le seuil
+        // du bloom ; chaque impact porte une petite lueur (Effets.js, lidarImpacts). Avant : un éventail cyan
+        // additif à 1,4 et des traits à 2.
         const N = 13
-        const positions = new Float32Array((N + 1) * 3)
+        const positions = new Float32Array(N * 2 * 3)
+        const uvs = new Float32Array(N * 2 * 2)
         const indices = []
-        for(let i = 1; i < N; i++)
-            indices.push(0, i, i + 1)
+        for(let i = 0; i < N; i++)
+        {
+            // chaque rayon a son propre point de départ (sommet 2i) et son bout (2i + 1)
+            uvs[i * 4] = i / (N - 1)
+            uvs[i * 4 + 1] = 0
+            uvs[i * 4 + 2] = i / (N - 1)
+            uvs[i * 4 + 3] = 1
+            if(i < N - 1)
+                indices.push(i * 2, i * 2 + 1, i * 2 + 3, i * 2, i * 2 + 3, i * 2 + 2)
+        }
         const geometrie = new THREE.BufferGeometry()
         geometrie.setAttribute('position', new THREE.BufferAttribute(positions, 3))
+        geometrie.setAttribute('uv', new THREE.BufferAttribute(uvs, 2))
         geometrie.setIndex(indices)
-        const opacite = uniform(0.2)
-        const materiau = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })
-        materiau.outputNode = vec4(color('#4fe6ff').mul(1.4), opacite)
+        const opacite = uniform(0.5)
+        const carte = this.game.effets?.textures.lidar
+        const materiau = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+        // les points de mesure de la planche, plus un voile qui s'efface avec la distance (vu de loin et en biais,
+        // la texture filtrée ne garde que la moyenne de ses points)
+        const masque = carte ? texture(carte, uv()).r : float(0.3)
+        const voile = uv().y.oneMinus().mul(0.22)
+        materiau.outputNode = vec4(color('#9ed6d2'), masque.mul(0.8).add(voile).mul(opacite).mul(uv().y.oneMinus().mul(0.5).add(0.5)))
         materiau.fog = false
         const eventail = new THREE.Mesh(geometrie, materiau)
         eventail.frustumCulled = false
         eventail.visible = false
+        eventail.renderOrder = 3
 
-        const lignes = new Float32Array(N * 2 * 3)
-        const geoLignes = new THREE.BufferGeometry()
-        geoLignes.setAttribute('position', new THREE.BufferAttribute(lignes, 3))
-        const matLignes = new THREE.LineBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-        matLignes.outputNode = vec4(color('#7cf2ff').mul(2), opacite.mul(3).min(1))
-        const traits = new THREE.LineSegments(geoLignes, matLignes)
-        traits.frustumCulled = false
-        traits.visible = false
-
-        this.game.scene.add(eventail, traits)
-        this.lidar = { N, eventail, traits, opacite, mesure: { devant: Infinity, devantDur: Infinity, gauche: Infinity, droite: Infinity }, balayage: 0 }
+        this.game.scene.add(eventail)
+        this.lidarImpacts = Array.from({ length: N }, () => Object.assign(new THREE.Vector3(), { taille: 0.4, force: 0 }))
+        this.lidar = { N, eventail, opacite, mesure: { devant: Infinity, devantDur: Infinity, gauche: Infinity, droite: Infinity }, balayage: 0 }
     }
 
     apresPhysique()
@@ -820,7 +832,6 @@ export class Autopilote
         const L = this.lidar
         const montrer = this.actif
         L.eventail.visible = montrer
-        L.traits.visible = montrer
         if(!montrer)
         {
             L.mesure.devant = L.mesure.devantDur = L.mesure.gauche = L.mesure.droite = Infinity
@@ -832,7 +843,7 @@ export class Autopilote
         const buggy = g.garage?.active?.id === 'buggy'
         const portee = buggy ? 16 : 12
         const ouverture = buggy ? 0.85 : 0.7
-        L.opacite.value = buggy ? 0.3 : 0.17
+        L.opacite.value = buggy ? 0.75 : 0.5
         L.balayage += g.ticker.delta * 3
 
         const RAPIER = g.RAPIER
@@ -843,8 +854,7 @@ export class Autopilote
         // à 0,5 m du sol : le muret des stands (0,7 m) passait sous les rayons
         const oy = v.position.y - 0.6
         const pos = L.eventail.geometry.attributes.position
-        const lignes = L.traits.geometry.attributes.position
-        pos.setXYZ(0, ox, oy - 0.05, oz)
+        const uvs = L.eventail.geometry.attributes.uv
         let devant = Infinity, devantDur = Infinity, gauche = Infinity, droite = Infinity
         for(let i = 0; i < L.N; i++)
         {
@@ -873,12 +883,18 @@ export class Autopilote
                 gauche = Math.min(gauche, libre)
             const px = ox + dx * libre
             const pz = oz + dz * libre
-            pos.setXYZ(i + 1, px, oy - 0.05, pz)
-            lignes.setXYZ(i * 2, ox, oy, oz)
-            lignes.setXYZ(i * 2 + 1, px, oy, pz)
+            pos.setXYZ(i * 2, ox, oy - 0.05, oz)
+            pos.setXYZ(i * 2 + 1, px, oy - 0.05, pz)
+            // v du bout = part de la portée parcourue : les points de mesure gardent leur espacement
+            uvs.setY(i * 2 + 1, libre / portee)
+            // la lueur d'impact : nette sur un obstacle proche, rien au bout d'un rayon libre
+            const imp = this.lidarImpacts[i]
+            imp.set(px, oy, pz)
+            imp.force = libre < portee - 0.05 ? 0.4 * (1 - libre / portee) + 0.12 : 0
+            imp.taille = buggy ? 0.55 : 0.45
         }
         pos.needsUpdate = true
-        lignes.needsUpdate = true
+        uvs.needsUpdate = true
         // l'angle croît vers +z, c'est-à-dire vers la droite de la voiture : k > 0 à droite
         L.mesure.devant = devant
         L.mesure.devantDur = devantDur

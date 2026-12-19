@@ -11,13 +11,14 @@ import { Guide } from './Guide.js'
  */
 
 const CLAVIER = [
-    [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler, puis marcher une fois descendu', en: 'Drive, then walk once you get out' } ],
-    [ { fr: [ 'Souris' ], en: [ 'Mouse' ] }, null, { fr: 'Vers un bord de l\'écran : la vue tourne de ce côté', en: 'Toward an edge of the screen: the view turns that way' } ],
+    [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler ; à pied, marcher vers là où regarde la caméra', en: 'Drive; on foot, walk where the camera looks' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner et incliner la caméra. La molette zoome.', en: 'Turn and tilt the camera. The wheel zooms.' } ],
+    [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'à pied', en: 'on foot' }, { fr: 'La souris tourne la vue sans bouton ; Échap la libère', en: 'The mouse turns the view without a button; Esc frees it' } ],
+    [ [ 'V' ], null, { fr: 'À pied : vue derrière le personnage ou vue du dessus', en: 'On foot: behind-the-character or top view' } ],
     [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ [ 'F' ], null, { fr: 'Descendre de la voiture ; à pied, conduire la voiture la plus proche', en: 'Get out of the car; on foot, drive the nearest car' } ],
     [ [ 'G' ], null, { fr: 'Ramener les quatre voitures au paddock', en: 'Bring the four cars back to the paddock' } ],
-    [ { fr: [ 'Maj', 'Espace', 'B' ], en: [ 'Shift', 'Space', 'B' ] }, null, { fr: 'Turbo ou courir, sauter, freiner', en: 'Boost or run, jump, brake' } ],
+    [ { fr: [ 'Maj', 'Espace', 'B' ], en: [ 'Shift', 'Space', 'B' ] }, null, { fr: 'Turbo ou sprint, sauter, freiner', en: 'Boost or sprint, jump, brake' } ],
     [ [ 'P' ], null, { fr: 'Mettre ou enlever les patins (à pied)', en: 'Put on or take off skates (on foot)' } ],
     [ [ 'M', 'R' ], null, { fr: 'La carte ; revenir sur la route la plus proche si tu es coincé', en: 'The map; back to the nearest road if you are stuck' } ],
 ]
@@ -25,6 +26,7 @@ const CLAVIER = [
 const TACTILE = [
     [ { fr: [ 'Pouce gauche' ], en: [ 'Left thumb' ] }, null, { fr: 'Le joystick : rouler, marcher. Tout en haut, la course reste verrouillée.', en: 'The stick: drive, walk. All the way up locks running.' } ],
     [ { fr: [ 'Pouce droit' ], en: [ 'Right thumb' ] }, null, { fr: 'Glisser pour tourner la caméra, pincer pour zoomer', en: 'Slide to turn the camera, pinch to zoom' } ],
+    [ { fr: [ 'Vue' ], en: [ 'View' ] }, null, { fr: 'À pied : vue derrière le personnage ou vue du dessus', en: 'On foot: behind-the-character or top view' } ],
     [ { fr: [ 'Sauter', 'Courir', 'Freiner' ], en: [ 'Jump', 'Run', 'Brake' ] }, null, { fr: 'Les boutons ronds à droite ; « Courir » devient « Turbo » en voiture', en: 'The round buttons on the right; "Run" becomes "Boost" in the car' } ],
     [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture ; « Monter » prend la voiture la plus proche', en: 'Leave the car; "Get in" takes the nearest car' } ],

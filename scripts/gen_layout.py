@@ -166,7 +166,7 @@ L = {
  # hauteur h (0 = sommet rond) ; r = rayon d'est en ouest, rz = rayon du nord au sud s'il diffère ;
  # crete = la butte s'allonge le long de points [x, z, hauteur] (on y monte par là) ; falaise = secteur [de, a]
  # (degrés, 0 = nord, sens horaire) où la butte tombe à pic à « rayon » mètres du centre (rochers à collisions) ;
- # rochers = blocs posés sur le haut de la butte. dunes = ondulations de la crique près de l'eau ; pinede = bosses
+ # rochers = blocs posés sur le rebord, côté falaise ; acces = couloir sans arbre sur le versant doux [angle, largeur]. dunes = ondulations de la crique près de l'eau ; pinede = bosses
  # douces sur l'îlot de la pinède (recul = distance gardée à plat autour du circuit et de la voie des stands).
  "relief": {
    "hauteurMax": 9.0, "penteMax": 2.0, "marge": 1.8, "raccord": 4.0, "rive": 2.0, "pente": 0.45, "penteFalaise": 1.8,
@@ -185,7 +185,7 @@ L = {
      {"id": "etang", "x": 24.6, "z": 44.6, "r": 14, "h": 3.0, "plat": 0},
      # le campus d'automne : une butte rocheuse au nord-est du musée, en falaise côté routes, en pente douce au nord
      {"id": "campus", "x": -17.4, "z": -62.4, "r": 16, "h": 5.0, "plat": 1.5, "falaise": {"rayon": 7, "de": 40, "a": 330},
-      "rochers": 3},
+      "rochers": 3, "acces": {"angle": 15, "largeur": 6}},
      # les cerisiers : une colline ronde entre le cinéma et l'étang, en pente douce
      {"id": "cerisiers", "x": 28.7, "z": 29.8, "r": 16, "h": 3.6, "plat": 0},
      # la grande dune, au sud, du côté de la crique

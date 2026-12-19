@@ -49,3 +49,7 @@ __pycache__/
 # plans et références reçus (gros fichiers, hors dépôt)
 Pack_Complet_Combine_Monde_de_Yani/
 Pack_Complet_Combine_Monde_de_Yani.zip
+
+# rendus intermédiaires de Blender (planches d'aperçu, images des flipbooks) ; le jeu lit static/yani/effets/*.webp
+rendus/
+static/yani/effets/*.png

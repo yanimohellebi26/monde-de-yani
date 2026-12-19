@@ -1114,7 +1114,11 @@
      "de": 40,
      "a": 330
     },
-    "rochers": 3
+    "rochers": 3,
+    "acces": {
+     "angle": 15,
+     "largeur": 6
+    }
    },
    {
     "id": "cerisiers",

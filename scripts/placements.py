@@ -297,11 +297,23 @@ def poser_lampadaire(x, z, herbe=0.0):
 for route in ROUTES:
     if route["type"] != "route":
         continue
-    for i, (x, z, dx, dz) in enumerate(reseau.le_long(route["pts"], 16, 8)):
+    _pts = route["pts"]
+    for i, (x, z, dx, dz) in enumerate(reseau.le_long(_pts, 16, 8)):
         cote = 1 if i % 2 else -1
         # sprint 4 : le fût (0,28 m) à 2,5 m du bord de la chaussée, comme la marge des arbres (il était à 1 m :
-        # on le prenait en coupant un virage)
-        for off, glisse in ((2.8, 0), (2.8, 2.5), (2.8, -2.5), (3.6, 0), (3.6, 4.0), (3.6, -4.0)):
+        # on le prenait en coupant un virage) ; dans un virage serré, 2 m de plus (la voiture y élargit)
+        # virage : sur 5 points de part et d'autre, de cette route ou d'une autre qui la rejoint à moins de 12 m
+        _virage = 0.0
+        for _r2 in ROUTES:
+            _p2 = _r2["pts"]
+            for k_ in range(5, len(_p2) - 5):
+                if (_p2[k_][0] - x) ** 2 + (_p2[k_][1] - z) ** 2 < 12 ** 2:
+                    a1 = math.atan2(_p2[k_][1] - _p2[k_ - 5][1], _p2[k_][0] - _p2[k_ - 5][0])
+                    a2 = math.atan2(_p2[k_ + 5][1] - _p2[k_][1], _p2[k_ + 5][0] - _p2[k_][0])
+                    _virage = max(_virage, abs((a2 - a1 + math.pi) % math.tau - math.pi))
+        _plus = 2.0 if _virage > math.radians(20) else 0.0
+        for off, glisse in ((2.8, 0), (2.8, 2.5), (2.8, -2.5), (3.6, 0), (3.6, 4.0), (3.6, -4.0), (4.4, 6.0), (4.4, -6.0)):
+            off += _plus
             off = route["w"] / 2 + off
             if poser_lampadaire(x - dz * off * cote + dx * glisse, z + dx * off * cote + dz * glisse):
                 break
@@ -657,10 +669,13 @@ for k, n in CIBLES.items():
     # l'île est pleine à ce stade : un arbre ajouté peut se serrer un peu plus contre ses voisins
     scatter(k, manque, min(_r, 2.0), need=0.3 if k != "pine" else -1, margin=2.0, y=_y, scale=_s, eau=1.5, tries=60000, where=_ou,
             large=k != "flowers")
-    if len(out[k]) < n and k in ("pine", "oakAutumn", "platane", "cherry"):
-        # biome plein : en lisière (poids du biome 0,25), et les pins aussi dans la crique (des pins maritimes)
-        _bio = (lambda x, z: biome("pinede", 0.25)(x, z) or biome("crique", 0.5)(x, z)) if k == "pine" else biome(_b, 0.12)
-        scatter(k, n - len(out[k]), min(_r, 1.8), need=0.25, margin=2.0, y=_y, scale=_s, eau=1.5, tries=150000,
+    if len(out[k]) < n and k in ("pine", "oakAutumn", "platane", "cherry", "bushes", "bushesAutumn", "bushesSakura"):
+        # biome plein : en lisière (poids du biome 0,12), et les pins aussi dans la crique (des pins maritimes)
+        if k == "pine":
+            _bio = lambda x, z: biome("pinede", 0.25)(x, z) or biome("crique", 0.5)(x, z)
+        else:
+            _bio = biome(_b, 0.12) if _b else (lambda x, z: True)
+        scatter(k, n - len(out[k]), min(_r, 1.8 if _y == 0 else 1.0), need=0.2, margin=1.5, y=_y, scale=_s, eau=1.5, tries=150000,
                 where=et(_bio, _loin, loin_piste))
     completes[k] = len(out[k]) - avant_
 print("complétés jusqu'aux comptes du sprint 3 :", completes)

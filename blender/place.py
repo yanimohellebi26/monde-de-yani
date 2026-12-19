@@ -28,6 +28,7 @@ import bpy
 from formes import tour, tuyau
 from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, box, colorize, cyl, glow, image_plane, materiau_repli, put, sphere, texte, texte2, torus)
 import palette_placelabo  # noqa: F401 — couleurs des cases 128 à 159
+import enseignes as EN  # enseignes modélisées (sprint 4)
 
 P = LAYOUT["place"]
 PADDOCK = LAYOUT["paddock"]
@@ -308,7 +309,8 @@ def kiosque_fleurs():
     p.append(box("enseigneFond", (1.5, 0.03, 0.3), (0, ye - 0.035, 3.02), "vertFonteClair"))
     for sx in (-0.6, 0.6):
         p.append(box("enseignePatte", (0.05, 0.05, 0.2), (sx, ye + 0.02, 2.78), "vertFonte"))
-    p += texte2("enseigneTexte", "FLEURS", "FLOWERS", 0.22, (0, ye - 0.055, 3.02), mat=LUMINEUX["or"], depth=0.02)
+    # lettres dorées à la feuille, peintes sur le fond vert (sprint 4 : plus de lettres lumineuses)
+    p += EN.mots("enseigneTexte", "FLEURS", "FLOWERS", 0.21, (0, ye - 0.056, 3.02), "enseigneCreme", depth=0.012)  # crème sur vert : le laiton y manquait de contraste
     # lampe sous le toit
     p.append(cyl("suspension", 0.012, 0.3, (0, 0, 2.45), "noir", verts=4))
     p.append(glow("lampe", (0.26, 0.26, 0.22), (0, 0, 2.2), LAMPE))
@@ -460,11 +462,12 @@ def panneau_biome(b):
          cyl("chapiteau", 0.13, 0.08, (0, 0, 3.03), "or", verts=8, r2=0.18),
          box("panneau", (larg, 0.07, haut), (0, -0.07, zc), b["col"], bevel=0.02),
          box("dos", (larg - 0.1, 0.03, haut - 0.1), (0, -0.02, zc), "noir")]
+    # sprint 4 : filets, flèche et lettres peints en crème (avant : filets et flèche lumineux, lettres blanches)
     for zz in (zc - haut / 2 + 0.05, zc + haut / 2 - 0.05):
-        p.append(box("filet", (larg - 0.12, 0.02, 0.035), (0, -0.108, zz), mat=LUMINEUX[b["lueur"]]))
+        p.append(box("filet", (larg - 0.12, 0.02, 0.035), (0, -0.108, zz), "enseigneCreme"))
     cote = -1 if b["sens"] in ("gauche",) else 1          # la flèche du côté où elle pointe
-    p.append(put([fleche_plate(b["sens"], 0.46, LUMINEUX[b["lueur"]])], (cote * (larg / 2 - 0.36), -0.112, zc))[0])
-    p += texte2("biomeTexte", b["fr"], b["en"], 0.25, (-cote * 0.24, -0.112, zc), mat=LUMINEUX["blanc"], depth=0.0)
+    p.append(EN.peindre(put([fleche_plate(b["sens"], 0.46, "enseigneLettre")], (cote * (larg / 2 - 0.36), -0.112, zc))[0], "enseigneCreme"))
+    p += EN.mots("biomeTexte", b["fr"], b["en"], 0.24, (-cote * 0.24, -0.112, zc), "enseigneCreme", depth=0.008)
     arbre = emblemes(b["id"])
     put(arbre, (0, 0, 3.07))
     return p + arbre

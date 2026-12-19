@@ -1116,7 +1116,8 @@ def presentoir_cine():
          box("liseré", (2.86, 0.36, 0.06), (0, 0.02, 2.14), "or")]
     for sx in (-1, 1):
         p.append(box("colonne", (0.14, 0.2, 1.4), (sx * 1.3, 0.03, 1.0), "or", bevel=0.02))
-    p += texte2("affiche", "À L'AFFICHE", "NOW SHOWING", 0.24, (0, -0.16, 1.92), mat=LUMINEUX["or"], depth=0.04)
+    import enseignes as EN  # lettres peintes (sprint 4) ; import local : enseignes importe aussi lib et formes
+    p += EN.mots("affiche", "À L'AFFICHE", "NOW SHOWING", 0.23, (0, -0.146, 1.92), "laitonMat", depth=0.012)
     p += ampoules(-1.3, 1.3, -0.17, 1.7, 12)
     # bobine de film et clap posés sur le fronton
     p.append(torus("bobine", 0.25, 0.05, (-0.85, 0.02, 2.44), "ardoise", rot=(PI / 2, 0, 0), major=18, minor=6))
@@ -1142,7 +1143,8 @@ def presentoir_disques():
             o.rotation_euler.y = sx * 0.08
             p.append(o)
         p.append(box("entretoise", (0.05, 0.6, 0.05), (sx * 0.6, 0, 0.3), "boisFonce"))
-    p += texte2("coups", "COUPS DE CŒUR", "FAVOURITES", 0.11, (0, -0.435, 0.92), mat=LUMINEUX["or"], depth=0.02)
+    import enseignes as EN
+    p += EN.mots("coups", "COUPS DE CŒUR", "FAVOURITES", 0.105, (0, -0.43, 0.92), "laitonMat", fonte="pally", depth=0.008)
     # pochettes de remplissage, debout dans le bac
     for k in range(9):
         y = 0.3 - k * 0.055

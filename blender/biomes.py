@@ -379,8 +379,9 @@ def drivein():
         p.append(box("jambe", (0.14, 0.14, (bas + H) * 1.05), (sx, 1.4, (bas + H) / 2 - 0.1), "portique",
                      rot=(math.radians(-17), 0, 0)))
     # bandeau lumineux au-dessus de l'écran
-    p += texte2("enseigne", "DRIVE-IN", "DRIVE-IN", 0.62, (0, -0.06, bas + H + 0.62), mat=LUMINEUX["rouge"], depth=0.1)
-    p.append(box("bandeau", (4.2, 0.12, 0.85), (0, 0.04, bas + H + 0.62), "portique"))
+    # sprint 4 (enseignes) : lettres rouges découpées sur un bandeau crème, rétroéclairées (avant : rouge lumineux)
+    import enseignes as EN
+    p += put(EN.relief("DRIVE-IN", "DRIVE-IN", 0.62, col="peintureRouge", fond="emailFond", larg=4.2, haut=0.85, fonte="slab"), (0, 0.04, bas + H + 0.62))
     for k in range(14):
         p.append(sphere("ampoule", 0.06, (-2.0 + k * 4.0 / 13, -0.04, bas + H + 0.16), mat="emissiveLanterne", subdiv=1))
     put(p, (ex, ey, eh), rz)
@@ -971,29 +972,39 @@ COULEUR_BIOME = {"centre": "pierreDoree", "pinede": "cypres", "sakura": "petale"
 
 
 def panneaux():
-    """panneaux d'entrée de biome (genere.json, panneauxBiomes) : deux poteaux, une planche de bois, le nom peint
-    en crème mate de chaque côté (celui du biome où l'on entre), une bande de la couleur du biome"""
+    """panneaux d'entrée de biome (genere.json, panneauxBiomes), dans le style des enseignes du sprint 4
+    (blender/enseignes.py) : une planche de bois peinte sur deux poteaux, le nom peint en crème de chaque côté
+    (celui du biome où l'on entre), une bande mate de la couleur du biome sous le nom"""
+    import enseignes as EN
     noms = {b["id"]: b["nom"] for b in BIOMES_LISTE}
     racines = []
+    taille = 0.19
     for k, (x, z, y, tx, tz, avant, apres) in enumerate(GEN.get("panneauxBiomes", [])):
         Z = Zone(f"panneauBiome{k}", x, z, y, None)
         rz = math.atan2(-tx, -tz)
-        parts = []
-        for sx in (-0.95, 0.95):
-            parts.append(box("poteau", (0.13, 0.13, 2.05), (sx, 0, 0.92), "boisFonce", bevel=0.015))
-        parts.append(box("planche", (2.36, 0.07, 0.64), (0, 0, 1.52), "boisPanneau", bevel=0.02))
-        parts.append(box("chapeau", (2.52, 0.16, 0.06), (0, 0, 1.88), "boisFonce", bevel=0.01))
-        # face -y : on la lit en arrivant du biome d'avant, elle annonce le biome d'après ; face +y : l'inverse
+        na, nb = noms.get(apres, {"fr": apres, "en": apres}), noms.get(avant, {"fr": avant, "en": avant})
+        larg = max(EN.largeur(na["fr"], na["en"], taille), EN.largeur(nb["fr"], nb["en"], taille)) + 0.45
+        haut, ep, zc = 0.5, 0.07, 1.55
+        # face -y : on la lit en arrivant du biome d'avant, elle annonce le biome d'après
+        planche = EN.planche(na["fr"], na["en"], taille, larg=larg, haut=haut, ep=ep, dos=True)
+        # dos=True a écrit le même nom derrière : on garde la planche et ses clous, on remplace le texte du dos
+        dos = [o for o in planche if o.location.y > 0.02 and o.name.startswith("lettres")]
+        for o in dos:
+            planche.remove(o)
+            bpy.data.objects.remove(o)
+        planche += EN.mots("lettres", nb["fr"], nb["en"], taille, (0, ep / 2 + 0.002 + 0.006, 0), "enseigneCreme",
+                           depth=0.012, rot=(math.pi / 2, 0, math.pi))
         for cote, bio in ((-1, apres), (1, avant)):
-            nom = noms.get(bio, {"fr": bio, "en": bio})
-            parts.append(box("bande", (2.12, 0.012, 0.07), (0, cote * 0.041, 1.29), COULEUR_BIOME.get(bio, "bois")))
-            rot = (math.pi / 2, 0, 0) if cote < 0 else (math.pi / 2, 0, math.pi)
-            parts += texte2("nomBiome", nom["fr"], nom["en"], 0.21, (0, cote * 0.042, 1.57), rot=rot,
-                            col="peinturePanneau", depth=0.0)
+            planche.append(box("bande", (larg - 0.3, 0.008, 0.045), (0, cote * (ep / 2 + 0.004), -haut / 2 + 0.07),
+                               COULEUR_BIOME.get(bio, "bois")))
+        parts = put(planche, (0, 0, zc), 0.0)
+        for sx in (-1, 1):
+            parts.append(box("poteau", (0.12, 0.12, zc + haut / 2 + 0.12), (sx * (larg / 2 - 0.18), ep / 2 + 0.07, (zc + haut / 2 + 0.12) / 2 - 0.1),
+                             "boisPanneau", bevel=0.015))
+        parts.append(box("chapeau", (larg + 0.2, 0.2, 0.05), (0, 0, zc + haut / 2 + 0.09), "boisPanneau", bevel=0.01))
         put(parts, (0, 0, 0), rz)
         Z.dur += parts
-        cx_, cy_ = tourne(0, 0, rz)
-        Z.solide((2.1, 0.22, 2.0), (cx_, cy_, 1.0), rz)
+        Z.solide((larg - 0.1, 0.3, 2.0), (0, 0, 1.0), rz)
         racines.append(Z.build(8))
     return racines
 

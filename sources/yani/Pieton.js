@@ -20,29 +20,33 @@ import { RAYON } from './Garage.js'
 // Vitesses en unités de simulation : le moteur tourne à 2× (ticker.scale), la vitesse réelle à
 // l'écran est donc le double. Voiture sans turbo : environ 8 à 9, d'où des patins plafonnés en dessous.
 const REGLAGES = {
-    marche: 2.9,
-    course: 6.0,
-    patins: 6.4,
+    marche: 2.6,
+    course: 4.6,
+    patins: 6.0,
     patinsPoussee: 8.2,
-    freinPatins: 9,
+    freinPatins: 10,
     nage: 2.6,
-    accelSol: 15,
-    freinSol: 20,
-    accelAir: 10,
-    accelPatins: 7,
-    frottementPatins: 1.6,
-    viragePatins: 3.2,
-    gravite: 26,
-    graviteChute: 1.65,
+    // départ et arrêt nets : la vitesse de marche est atteinte en un dixième de seconde réelle, et l'arrêt
+    // est encore plus court, sans glisse
+    accelSol: 26,
+    freinSol: 40,
+    accelAir: 12,
+    accelPatins: 6,
+    frottementPatins: 1.4,
+    viragePatins: 5,
+    // saut franc : 1,3 m, un peu moins d'une demi-seconde en l'air ; la chute est plus rapide que la montée
+    gravite: 10,
+    graviteChute: 1.5,
     graviteRelache: 2.3,
-    hauteurSaut: 1.15,
-    hauteurSautPatins: 0.95,
-    coyote: 0.12,
-    memoireSaut: 0.14,
+    hauteurSaut: 1.3,
+    hauteurSautPatins: 1.05,
+    coyote: 0.2,
+    memoireSaut: 0.24,
     vitesseMaxChute: 30,
 }
 
 const ECHELLE = 1.2 // la figurine Blender fait 1,38 m ; un peu plus grande à l'écran
+const JAMBE = 0.53 // de la hanche à la cheville, à l'écran (mesuré en jeu)
 const TMP = new THREE.Vector3()
 const TMP2 = new THREE.Vector3()
 // textes relus à chaque image : un seul objet chacun
@@ -62,6 +66,18 @@ function angleVers(actuel, cible, vitesse, dt)
     let delta = cible - actuel
     delta = Math.atan2(Math.sin(delta), Math.cos(delta))
     return actuel + delta * (1 - Math.exp(- vitesse * dt))
+}
+
+/** vers l'angle cible, lissé, et pas plus vite que `max` radians par seconde */
+function tourner(actuel, cible, vitesse, max, dt)
+{
+    let delta = cible - actuel
+    delta = Math.atan2(Math.sin(delta), Math.cos(delta))
+    let pas = delta * (1 - Math.exp(- vitesse * dt))
+    const plafond = max * dt
+    if(pas > plafond) pas = plafond
+    else if(pas < - plafond) pas = - plafond
+    return actuel + pas
 }
 
 export class Pieton
@@ -267,11 +283,10 @@ export class Pieton
             y = s.y
         }
 
-        const camera = this.game.view.camera
-        camera.getWorldDirection(TMP)
-        TMP.y = 0
-        TMP.normalize()
-        const avant = TMP
+        // l'avant est l'angle horizontal de la caméra (le même en troisième personne et vue du dessus) :
+        // plus robuste que la direction de l'objet caméra, mélangée pendant les transitions
+        const theta = this.game.view.spherical.theta
+        const avant = TMP.set(- Math.sin(theta), 0, - Math.cos(theta))
         const droite = TMP2.set(- avant.z, 0, avant.x)
         // vecteur partagé, relu dans la même image seulement
         const d = ENTREE.set(0, 0, 0).addScaledVector(avant, y).addScaledVector(droite, x)
@@ -402,9 +417,12 @@ export class Pieton
         // à pied, la caméra se rapproche un peu (moins sur téléphone, où l'écran est étroit)
         this.zoomVoiture = this.game.view.zoom.baseRatio
         this.game.view.zoom.baseRatio = Math.max(this.zoomVoiture, this.tactile() ? 0.3 : 0.45)
+        const derriere = this.game.view.tps?.choix === 'tps'
         this.montrerIndice(this.tactile()
-            ? t({ fr: '« Monter » pour reprendre la voiture', en: '"Get in" takes you back to the car' })
-            : t({ fr: 'F pour remonter dans la voiture, P pour les patins', en: 'F to get back in the car, P for skates' }), 3)
+            ? (derriere ? t({ fr: 'Glisse à droite pour tourner la vue, « Monter » pour reprendre la voiture', en: 'Slide on the right to turn the view, "Get in" to drive again' })
+                : t({ fr: '« Monter » pour reprendre la voiture', en: '"Get in" takes you back to the car' }))
+            : (derriere ? t({ fr: 'La souris tourne la vue (clic : souris verrouillée). F remonte en voiture.', en: 'The mouse turns the view (click to lock it). F gets back in the car.' })
+                : t({ fr: 'F pour remonter dans la voiture, P pour les patins', en: 'F to get back in the car, P for skates' })), 3.5)
         this.game.achievements.setProgress('pieton', 1)
     }
 
@@ -610,13 +628,17 @@ export class Pieton
         const vouluH = Math.hypot(voulu.x, voulu.z)
         this.bloque = vouluH > 0.002 && Math.hypot(m.x, m.z) < vouluH * 0.4
 
-        // on garde la vitesse réellement obtenue (un mur arrête, un plafond coupe le saut)
+        // on garde la vitesse réellement obtenue : contre un mur, Rapier fait glisser le long de la paroi et
+        // on garde ce glissement (la part qui entre dans le mur est perdue, pas celle qui le longe) ; un
+        // plafond coupe le saut. Avant, chaque axe était coupé à part : contre un mur en biais, on collait.
         if(dt > 0)
         {
-            if(Math.abs(m.x) < Math.abs(voulu.x) * 0.98)
+            const obtenuH = Math.hypot(m.x, m.z)
+            if(obtenuH < vouluH * 0.98)
+            {
                 this.vitesse.x = m.x / dt
-            if(Math.abs(m.z) < Math.abs(voulu.z) * 0.98)
                 this.vitesse.z = m.z / dt
+            }
             if(this.vitesse.y > 0 && m.y < voulu.y * 0.5)
                 this.vitesse.y = 0
         }
@@ -663,9 +685,10 @@ export class Pieton
         const p = this.p
         const vh = Math.hypot(this.vitesse.x, this.vitesse.z)
 
-        // orientation : on regarde là où on va
+        // orientation : on regarde là où on va, en tournant vite mais sans à-coup (vitesse angulaire
+        // plafonnée : un demi-tour prend un quart de seconde, un pas de côté moins)
         if(vh > 0.4)
-            this.cap = angleVers(this.cap, Math.atan2(this.vitesse.x, this.vitesse.z), this.patins ? 6 : 10, dt)
+            this.cap = tourner(this.cap, Math.atan2(this.vitesse.x, this.vitesse.z), this.patins ? 9 : 16, this.patins ? 8 : 13, dt)
         const acceleration = dt > 0 ? (vh - this.vhPrecedente) / dt : 0
         this.vhPrecedente = vh
         this.elan = amortir(this.elan, THREE.MathUtils.clamp(acceleration * 0.03, -0.3, 0.3), 6, dt)
@@ -758,46 +781,77 @@ export class Pieton
         }
         else
         {
-            // marche / course / repos
-            // Le rythme suit la distance parcourue : un cycle (deux pas) = la longueur que les jambes
-            // couvrent vraiment, donc les pieds ne glissent pas. La course se mélange à la marche.
-            const course = THREE.MathUtils.smoothstep(vh, REGLAGES.marche + 0.3, REGLAGES.course - 0.8)
-            const cycle = THREE.MathUtils.lerp(1.3, 2.3, course)
-            this.phase += vh * dt / cycle * Math.PI * 2
-            const a = this.phase
-            const amp = Math.min(1, vh / 1.2)
-            const repos = Math.max(0, 1 - vh / 0.5)
-            const avantG = Math.sin(a)          // 1 : jambe gauche devant (pose), -1 : derrière (poussée)
-            const passeG = Math.max(0, Math.cos(a))   // jambe gauche qui passe en l'air
-            const passeD = Math.max(0, - Math.cos(a))
-            const hanche = THREE.MathUtils.lerp(0.5, 0.85, course) * amp
-            const bras = THREE.MathUtils.lerp(0.6, 0.95, course) * amp
-            const genou = THREE.MathUtils.lerp(0.95, 1.7, course) * amp
+            // marche / course / repos, sans glisse des pieds.
+            // Chaque jambe a un appui (pied posé, qui recule sous le corps exactement à la vitesse du
+            // corps) puis un retour en l'air. Le pied posé avance en ligne droite au sol (angle de hanche en
+            // arc sinus) et le bassin suit l'arc de la jambe d'appui (pendule inversé) : le pied ne flotte
+            // pas et ne s'enfonce pas. La longueur d'un cycle (deux pas) découle de la jambe (0,53 m), de
+            // l'amplitude et de la part d'appui : en marchant l'appui dure 60 % du cycle, en courant 30 %
+            // (les deux pieds quittent le sol). Avant, le pied posé suivait le corps à 85 % de sa vitesse.
+            const vr = vh * this.game.ticker.scale
+            const allure = THREE.MathUtils.smoothstep(vr, 1.2, 4.2)
+            const sprint = THREE.MathUtils.smoothstep(vr, 5.8, 8.6)
+            const amp = Math.min(1, vr / 0.8)
+            const appui = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.6, 0.4, allure), 0.3, sprint)
+            const A = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.42, 0.6, allure), 0.8, sprint) * amp
+            const cycle = Math.max(0.25, 2 * JAMBE * Math.sin(A) / appui)
+            this.pas = ((this.pas ?? 0) + vr * dt / cycle) % 1
+            const genouVol = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 1.25, allure), 1.8, sprint) * amp
+            const jambe = (u) =>
+            {
+                if(u < appui)
+                {
+                    const w = u / appui
+                    // pied au sol qui recule en ligne droite : sin θ linéaire
+                    const angle = Math.asin(Math.sin(A) * (1 - 2 * w))
+                    return { angle, genou: 0.06 + allure * 0.12 * amp, cheville: (0.15 - 0.55 * w) * amp, sol: true }
+                }
+                const w = (u - appui) / (1 - appui)
+                const angle = - A + 2 * A * (0.5 - 0.5 * Math.cos(Math.PI * w))
+                return { angle, genou: 0.06 + Math.sin(Math.PI * w) * genouVol, cheville: (- 0.4 + 0.55 * w) * amp, sol: false, w }
+            }
+            const g = jambe(this.pas)
+            const d = jambe((this.pas + 0.5) % 1)
+            const avantG = A > 0 ? g.angle / Math.max(A, 1e-3) : 0
 
-            c.hancheGX = - avantG * hanche
-            c.hancheDX = avantG * hanche
-            c.genouGX = Math.pow(passeG, 1.2) * genou + 0.06 + course * 0.15 * amp
-            c.genouDX = Math.pow(passeD, 1.2) * genou + 0.06 + course * 0.15 * amp
-            // talon qui attaque devant, pointe qui pousse derrière
-            c.chevilleGX = (Math.max(0, avantG) * 0.18 - Math.max(0, - avantG) * 0.45) * amp
-            c.chevilleDX = (Math.max(0, - avantG) * 0.18 - Math.max(0, avantG) * 0.45) * amp
-            // bras opposés aux jambes, avec un léger retard ; en course, coudes à angle droit
-            const ab = Math.sin(a - 0.25)
-            c.epauleGX = ab * bras
-            c.epauleDX = - ab * bras
-            c.epauleGZ = 0.12 + course * 0.1
-            c.epauleDZ = - 0.12 - course * 0.1
-            c.coudeGX = - (0.25 + Math.max(0, ab) * 0.45 * (1 - course) + course * 1.25) * Math.max(amp, 0.4)
-            c.coudeDX = - (0.25 + Math.max(0, - ab) * 0.45 * (1 - course) + course * 1.25) * Math.max(amp, 0.4)
-            // deux rebonds par cycle : bas quand le pied se pose, haut quand l'autre jambe passe
-            c.bassinY = Math.cos(a * 2) * THREE.MathUtils.lerp(0.022, 0.045, course) * amp - course * 0.035
-            c.bassinZ += - avantG * 0.05 * amp
-            c.bassinRY = - avantG * 0.12 * amp
-            c.torseY = avantG * 0.16 * amp
-            c.torseX = THREE.MathUtils.lerp(0.05, 0.3, course) * amp + this.elan
+            c.hancheGX = - g.angle
+            c.hancheDX = - d.angle
+            c.genouGX = g.genou
+            c.genouDX = d.genou
+            c.chevilleGX = g.cheville
+            c.chevilleDX = d.cheville
+
+            // bassin : sur l'arc de la jambe d'appui (repère du modèle), petit bond pendant la phase en l'air
+            const L = JAMBE / ECHELLE
+            const hauteur = (j) => - L * (1 - Math.cos(j.angle)) - (j.genou - 0.06) * 0.05
+            let bassin
+            if(g.sol || d.sol)
+                bassin = Math.max(g.sol ? hauteur(g) : - Infinity, d.sol ? hauteur(d) : - Infinity)
+            else
+            {
+                // les deux pieds en l'air (course) : petit bond entre deux appuis
+                const k = THREE.MathUtils.clamp(((this.pas % 0.5) - appui) / Math.max(0.5 - appui, 1e-3), 0, 1)
+                bassin = - L * (1 - Math.cos(A)) + Math.sin(Math.PI * k) * 0.035 * allure
+            }
+            c.bassinY = bassin * amp
+
+            // bras opposés aux jambes ; en course, coudes à angle droit
+            const bras = THREE.MathUtils.lerp(0.9, 1.15, allure)
+            c.epauleGX = g.angle * bras
+            c.epauleDX = d.angle * bras
+            c.epauleGZ = 0.12 + allure * 0.08
+            c.epauleDZ = - 0.12 - allure * 0.08
+            c.coudeGX = - (0.25 + Math.max(0, - g.angle) * 0.6 * (1 - allure) + allure * 1.0 + sprint * 0.3) * Math.max(amp, 0.4)
+            c.coudeDX = - (0.25 + Math.max(0, - d.angle) * 0.6 * (1 - allure) + allure * 1.0 + sprint * 0.3) * Math.max(amp, 0.4)
+            c.bassinZ += - avantG * 0.04 * amp
+            c.bassinRY = - avantG * 0.1 * amp
+            c.torseY = avantG * 0.14 * amp
+            c.torseX = (THREE.MathUtils.lerp(0.04, 0.2, allure) + sprint * 0.12) * amp + this.elan
             c.teteX = - c.torseX * 0.6
-            c.teteY = - avantG * 0.08 * amp
-            c.sacX = Math.cos(a * 2) * 0.06 * amp
+            c.teteY = - avantG * 0.06 * amp
+            c.sacX = Math.sin(this.pas * Math.PI * 4) * 0.05 * amp
+            const repos = Math.max(0, 1 - vr / 0.8)
+            this.locomotion = amp
 
             // au repos : respiration, poids qui passe d'une jambe à l'autre, coup d'œil de temps en temps
             const poids = Math.sin(t * 0.6)
@@ -813,8 +867,10 @@ export class Pieton
             c.teteY += Math.sin(t * 0.37) * 0.3 * repos
         }
 
-        // on lisse vers la pose cible
-        const k = 18
+        // on lisse vers la pose cible ; en marchant, à peine (un lissage lent rabotait l'amplitude des pas
+        // et faisait glisser les pieds)
+        const k = this.nage || this.patins || !this.auSol ? 18 : 18 + 100 * (this.locomotion ?? 0)
+        this.locomotion = 0
         const r = (nom, axe, valeur) =>
         {
             p[nom].rotation[axe] = amortir(p[nom].rotation[axe], valeur, k, dt)

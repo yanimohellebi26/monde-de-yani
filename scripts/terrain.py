@@ -354,6 +354,16 @@ if REL:
         if bu["plat"]:
             T = T * smooth(rr_, bu["plat"] + 1.0, bu["r"])
         T = np.maximum(T, forme)
+    # accès : sur une butte sans rampe, un couloir sans arbre ni rocher le long du versant doux (angle, largeur)
+    for bu in REL["buttes"]:
+        ac = bu.get("acces")
+        if ac:
+            a_ = math.radians(ac["angle"])
+            ux_, uz_ = math.sin(a_), -math.cos(a_)
+            fin = 1.0
+            while fin < 60 and not ile.echantillon(a_plat, bu["x"] + ux_ * fin, bu["z"] + uz_ * fin):
+                fin += 0.25
+            rampes.append([bu["x"], bu["z"], round(bu["x"] + ux_ * (fin + 2), 2), round(bu["z"] + uz_ * (fin + 2), 2), ac["largeur"]])
     DU = REL.get("dunes")
     if DU:
         poids_du = C["biomes"]["poids"][DU["biome"]] if C.get("biomes") else np.ones(X.shape)
@@ -469,9 +479,15 @@ if REL:
         while n_ > 0 and essais < 400:
             essais += 1
             a_ = float(rnd_r.uniform(0, math.tau))
-            d_ = float(rnd_r.uniform(bu["plat"] + 1.5, bu["r"] * 0.8))
+            fa_ = bu.get("falaise")
+            # sur le rebord, côté falaise : jamais sur le versant doux par où l'on monte
+            if fa_ and "de" in fa_ and (math.degrees(a_) - fa_["de"]) % 360 > (fa_["a"] - fa_["de"]) % 360 - 15:
+                continue
+            if fa_ and "de" in fa_ and (math.degrees(a_) - fa_["de"]) % 360 < 15:
+                continue
+            d_ = float(rnd_r.uniform(fa_["rayon"] - 3.0, fa_["rayon"] - 1.0)) if fa_ else float(rnd_r.uniform(bu["plat"] + 1.5, bu["r"] * 0.8))
             x, z = bu["x"] + math.sin(a_) * d_, bu["z"] - math.cos(a_) * d_ * bu.get("rz", bu["r"]) / bu["r"]
-            if ile.echantillon(a_plat, x, z) or ile.echantillon(pente_reelle, x, z) > 0.7 or ile.echantillon(zone_falaise, x, z):
+            if ile.echantillon(a_plat, x, z) or ile.echantillon(pente_reelle, x, z) > 0.7:
                 continue
             if any((x - o[1]) ** 2 + (z - o[2]) ** 2 < 4.5 ** 2 for o in rochers_relief):
                 continue

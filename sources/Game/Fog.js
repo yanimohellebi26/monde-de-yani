@@ -3,6 +3,9 @@ import { Game } from './Game.js'
 
 export class Fog
 {
+    static TPS_DEBUT = 6
+    static TPS_FIN = 1.1
+
     constructor()
     {
         this.game = Game.getInstance()
@@ -46,5 +49,18 @@ export class Fog
         this.colorB.value.copy(this.game.dayCycles.properties.fogColorB.value)
         this.near.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogNearRatio.value * amplitude
         this.far.value = this.game.view.optimalArea.nearDistance + this.game.dayCycles.properties.fogFarRatio.value * amplitude
+
+        // Yani : à hauteur d'homme (troisième personne), on voit jusqu'à l'horizon ; le brouillard se referme
+        // avant le bord de la zone où l'herbe, le sol, l'eau et les objets sont dessinés
+        const tps = this.game.view.tps
+        if(tps?.force > 0)
+        {
+            const debut = Fog.TPS_DEBUT
+            const fin = this.game.view.optimalArea.radius * Fog.TPS_FIN
+            const near = debut + this.game.dayCycles.properties.fogNearRatio.value * (fin - debut)
+            const far = debut + this.game.dayCycles.properties.fogFarRatio.value * (fin - debut)
+            this.near.value += (near - this.near.value) * tps.force
+            this.far.value += (far - this.far.value) * tps.force
+        }
     }
 }

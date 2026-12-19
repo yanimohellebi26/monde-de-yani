@@ -27,6 +27,7 @@ from lib import (LUMINEUX, ROOT, VERS_CAMERA, box, collider, colorize, cyl, ecri
                  texte2, torus, tris, tube, write_palette)
 import place as esplanade  # noqa: E402 — « place » est déjà la fonction de pose de lib.py
 import terrains  # noqa: E402 — Car-Foot et circuit v2 (sprint 3)
+import enseignes as EN  # noqa: E402 — enseignes modélisées (sprint 4)
 
 import json  # noqa: E402
 
@@ -189,17 +190,16 @@ def portail():
         Z.dur += lanterne(x + s * 0.9, -0.2, 0, 2.2)
         Z.solide((0.8, 0.8, h + 0.3), (x, 0, (h + 0.3) / 2))
     Z.dur.append(box("linteau", (ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55), "bleuNuit", bevel=0.06))
-    # bandeau sombre et lettres lumineuses : lisibles de jour comme de nuit
-    Z.dur.append(box("bandeau", (ecart * 2 + 1.0, 0.1, 0.62), (0, -0.37, h + 0.55), "nuit", bevel=0.03))
-    # texte des deux côtés (la caméra regarde vers le nord, mais on passe dans les deux sens) : lettres
-    # épaisses d'une seule couleur lumineuse, en relief franc de 6 cm devant le bandeau
-    Z.dur += texte2("nom", "LE MONDE DE YANI", "YANI'S WORLD", 0.5, (0, -0.47, h + 0.55), mat=LUMINEUX["blanc"], depth=0.1)
-    Z.dur.append(box("bandeauNord", (ecart * 2 + 1.0, 0.1, 0.62), (0, 0.37, h + 0.55), "nuit", bevel=0.03))
-    Z.dur += texte2("nomNord", "LE MONDE DE YANI", "YANI'S WORLD", 0.5, (0, 0.47, h + 0.55), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["blanc"], depth=0.1)
+    # sprint 4 : lettres crème découpées, détachées d'un bandeau émaillé bleu nuit et rétroéclairées la nuit
+    # (avant : lettres blanches lumineuses ; un premier essai en laiton sur pierre manquait de contraste).
+    # Des deux côtés : la caméra regarde vers le nord, mais on passe dans les deux sens.
+    for sy_, rz_ in ((-1, 0.0), (1, math.pi)):
+        Z.dur += put(EN.relief("LE MONDE DE YANI", "YANI'S WORLD", 0.48, col="enseigneCreme", fond="emailBleu",
+                               larg=ecart * 2 + 1.0, haut=0.66, fonte="slab", depth=0.05, ecart=0.03), (0, sy_ * 0.38, h + 0.55), rz_)
     for s in (-1, 1):
         Z.lum(s * (ecart + 0.9), -0.2, "chaud", 5.0, 1.0)
     # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
-    Z.dur.append(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]))
+    Z.dur.append(EN.peindre(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]), "laitonMat", mat="enseigneLettre"))
     Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
     Z.solide((ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55))
     rz = math.radians(LAYOUT["portal"].get("rot", 0))
@@ -258,16 +258,15 @@ def sport():
                   box("pied", (0.5, 0.5, 0.2), (xa, y, 0.1), "gris")]
         Z.solide((0.32, 0.32, ha), (xa, y, ha / 2))
     Z.dur.append(box("traverse", (0.32, R1 - R0 + 1.3, 0.75), (xa, t["r"], ha + 0.2), "bleuNuit", bevel=0.04))
-    Z.dur += texte2("ARRIVEE", "ARRIVÉE", "FINISH", 0.46, (xa + 0.18, t["r"], ha + 0.2), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["or"], depth=0.06)
-    Z.dur += texte2("ARRIVEE2", "ARRIVÉE", "FINISH", 0.46, (xa - 0.18, t["r"], ha + 0.2), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["or"], depth=0.06)
+    # plaque émaillée des deux côtés de la traverse (avant : lettres dorées lumineuses)
+    Z.dur += put(EN.plaque("ARRIVÉE", "FINISH", 0.42, larg=R1 - R0 + 0.9, haut=0.66, dos=True, ep=0.36), (xa, t["r"], ha + 0.2), math.pi / 2)
     # tableau d'affichage derrière la tribune est, tourné vers le sud (vers la caméra)
     sx, sy = 6.7, R1 + 3.9
     for dx in (-1.5, 1.5):
         Z.dur.append(box("mat", (0.22, 0.22, 3.2), (sx + dx, sy + 0.1, 1.6), "gris"))
         Z.solide((0.26, 0.26, 3.2), (sx + dx, sy + 0.1, 1.6))
     Z.dur.append(box("cadre", (3.4, 0.25, 1.55), (sx, sy + 0.1, 3.6), "bleuNuit", bevel=0.05))
-    Z.dur += texte2("CHRONO", "CHRONO", "TIMER", 0.3, (sx, sy - 0.02, 4.6), mat=LUMINEUX["or"], depth=0.06)
-    Z.dur.append(box("fronton", (1.9, 0.2, 0.45), (sx, sy + 0.1, 4.6), "bleuNuit", bevel=0.04))
+    Z.dur += put(EN.plaque("CHRONO", "TIMER", 0.28, larg=1.9, haut=0.5, ep=0.2), (sx, sy + 0.1, 4.6))
     Z.images.append(put_image("imageChrono__sport", 3.1, 1.25, (sx, sy - 0.04, 3.6), 0.0))
     # tribunes au nord, de part et d'autre du chemin d'accès
     for s in (-1, 1):
@@ -386,13 +385,13 @@ def sport():
     # panneau de la piscine (point natation)
     # tourné vers la caméra par défaut, écrit des deux côtés ; son repère est devant, jamais caché derrière
     px_, py_ = -hw - 2.3, hd + 1.6
-    pan = [box("panneau", (1.7, 0.1, 1.05), (0, 0, 1.55), "bleuNuit", bevel=0.03),
-           box("filetP", (1.7, 0.12, 0.06), (0, 0, 1.0), "ciel"),
-           cyl("poteauP", 0.05, 1.1, (-0.65, 0, 0.55), "metal", verts=6),
+    # plaque émaillée de piscine municipale, écrite des deux côtés (avant : lettres blanches et cyan lumineuses)
+    pan = [cyl("poteauP", 0.05, 1.1, (-0.65, 0, 0.55), "metal", verts=6),
            cyl("poteauP", 0.05, 1.1, (0.65, 0, 0.55), "metal", verts=6)]
+    pan += put(EN.plaque("PISCINE", "POOL", 0.32, larg=1.7, haut=1.05, dos=True, ep=0.1), (0, 0, 1.55))
     for sy_, rot_ in ((-1, (math.pi / 2, 0, 0)), (1, (math.pi / 2, 0, math.pi))):
-        pan += texte2("PISCINE", "PISCINE", "POOL", 0.34, (0, sy_ * 0.07, 1.68), rot=rot_, mat=LUMINEUX["blanc"], depth=0.04)
-        pan.append(texte("bassin", f"{int(pw)} m", 0.22, (0, sy_ * 0.07, 1.27), rot=rot_, mat=LUMINEUX["cyan"], depth=0.04))
+        pan.append(EN.mot("bassin", f"{int(pw)} m", 0.2, (0, sy_ * 0.058, 1.27), "emailBleu", rot=rot_, depth=0.008))
+
     put(pan, (px_, py_, 0), VERS_CAMERA)
     Z.dur += pan
     Z.solide((1.7, 0.2, 2.1), (px_, py_, 1.05), VERS_CAMERA)
@@ -645,15 +644,14 @@ def circuit():
     port += [box("poutre", (0.6, 2 * ecart + 0.6, 0.9), (0, 0, hp), "bleuNuit", bevel=0.05),
              box("bandeau", (0.08, 2 * ecart - 0.4, 0.6), (-0.33, 0, hp), "jaune", bevel=0.02),
              box("bandeauDos", (0.08, 2 * ecart - 0.4, 0.6), (0.33, 0, hp), "jaune", bevel=0.02),
-             box("plaque", (0.1, 3.4, 0.62), (-0.35, 0, hp), "nuit", bevel=0.02),
-             box("plaqueDos", (0.1, 3.4, 0.62), (0.35, 0, hp), "nuit", bevel=0.02),
-             texte("CIRCUIT", "CIRCUIT", 0.46, (-0.42, 0, hp), rot=(math.pi / 2, 0, -math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
-             texte("CIRCUIT2", "CIRCUIT", 0.46, (0.42, 0, hp), rot=(math.pi / 2, 0, math.pi / 2), mat=LUMINEUX["or"], depth=0.06),
+             # plaques émaillées des deux côtés de la poutre (avant : lettres dorées lumineuses)
+             *put(EN.plaque("CIRCUIT", "CIRCUIT", 0.42, larg=3.4, haut=0.66, ep=0.05), (-0.37, 0, hp), -math.pi / 2),
+             *put(EN.plaque("CIRCUIT", "CIRCUIT", 0.42, larg=3.4, haut=0.66, ep=0.05), (0.37, 0, hp), math.pi / 2),
              box("panneauFeux", (0.2, 3.2, 0.7), (-0.2, 0, hp - 0.85), "noir", bevel=0.04)]
     # les cinq feux sont des objets séparés (terrains.feux_de_depart) : Circuit.js les allume un par un
     put(port, P, rz)
     Z.dur += port
-    Z.lum(P[0], P[1], "rouge", 8.0, 0.7)
+    Z.lum(P[0], P[1], "chaud", 6.0, 0.6)
     for s_ in (-1, 1):
         lx, ly = -math.sin(rz) * s_ * ecart, math.cos(rz) * s_ * ecart
         Z.solide((0.5, 0.5, hp), (P[0] + lx, P[1] + ly, hp / 2), rz)
@@ -821,12 +819,13 @@ def bowling():
         Z.dur.append(box("pilier", (0.35, 0.35, hf), Z.loc(x + s_ * (w / 2 + 0.75), zq - 0.6, hf / 2), "bleuNuit", bevel=0.03))
         Z.solide((0.35, 0.35, hf), Z.loc(x + s_ * (w / 2 + 0.75), zq - 0.6, hf / 2))
     Z.dur.append(box("fronton", (w + 2.0, 0.5, 1.1), Z.loc(x, zq - 0.6, hf + 0.3), "bleuNuit", bevel=0.05))
-    Z.dur.append(box("liseré", (w + 1.7, 0.06, 0.82), Z.loc(x, zq - 0.87, hf + 0.3), "nuit", bevel=0.02))
-    # le texte regarde vers le lanceur (vers −z du jeu, donc +y de Blender)
-    Z.dur.append(texte("BOWLING", "BOWLING", 0.5, Z.loc(x, zq - 0.93, hf + 0.3), rot=(math.pi / 2, 0, math.pi), mat=LUMINEUX["rose"], depth=0.06))
-    Z.lum(*Z.loc(x, zq - 1.5)[:2], "violet", 7.0, 0.8)
+    # lettres crème découpées sur un bandeau rouge, rétroéclairées, et six ampoules chaudes (avant : lettres
+    # roses lumineuses et ampoules violettes). Le texte regarde vers le lanceur (vers −z du jeu, +y de Blender).
+    Z.dur += put(EN.relief("BOWLING", "BOWLING", 0.5, col="enseigneCreme", fond="peintureRouge", larg=w + 1.7, haut=0.82, fonte="slab", depth=0.05),
+                 Z.loc(x, zq - 0.87, hf + 0.3), math.pi)
+    Z.lum(*Z.loc(x, zq - 1.5)[:2], "chaud", 6.0, 0.7)
     for k in range(6):
-        Z.dur.append(glow("ampoule", (0.14, 0.14, 0.14), Z.loc(x + (k - 2.5) * 0.75, zq - 0.9, hf + 0.85), "emissivePurpleRadialGradient"))
+        Z.dur.append(sphere("ampoule", 0.07, Z.loc(x + (k - 2.5) * 0.75, zq - 0.9, hf + 0.85), mat="emissiveLanterne", subdiv=1))
     # retour de boules et deux boules de décor
     rx, rz_ = x + w / 2 + 1.6, z0 + 1.0
     Z.dur.append(box("retour", (0.9, 2.4, 0.7), Z.loc(rx, rz_, 0.35), "violet", bevel=0.06))
@@ -848,7 +847,7 @@ def bowling():
     for s_ in (-1, 1):
         fx_ = ex_ + s_ * 0.083
         Z.dur.append(box("dalle", (0.01, 1.44, 0.74), Z.loc(fx_, ez_, 2.3), "nuit"))
-        Z.dur.append(box("bandeauScore", (0.012, 1.3, 0.07), Z.loc(fx_ + s_ * 0.002, ez_, 2.6), mat=LUMINEUX["rose"]))
+        Z.dur.append(box("bandeauScore", (0.012, 1.3, 0.07), Z.loc(fx_ + s_ * 0.002, ez_, 2.6), "peintureMoutarde"))
         for rang in range(4):
             for i in range(rang + 1):
                 Z.dur.append(cyl("point", 0.045, 0.012, Z.loc(fx_ + s_ * 0.002, ez_ + s_ * (i - rang / 2) * 0.17, 2.1 + rang * 0.12), mat=LUMINEUX["blanc"], axis="X", verts=8))
@@ -1259,11 +1258,11 @@ def observatoire():
 
     # ---- écriteau tourné vers la caméra, à gauche de l'entrée
     ecr = [cyl("poteau", 0.06, 1.9, (sx * 1.2, 0, 0.95), "boisFonce", verts=6) for sx in (-1, 1)]
-    ecr += [box("planche", (3.0, 0.1, 0.62), (0, 0, 1.55), "nuit", bevel=0.03),
-            box("lisere", (3.1, 0.06, 0.72), (0, 0.03, 1.55), "or")]
-    ecr += texte2("enseigne", "OBSERVATOIRE", "OBSERVATORY", 0.32, (0, -0.07, 1.55), mat=LUMINEUX["blanc"], depth=0.05)
-    ecr.append(sphere("astre", 0.16, (-1.2, 0, 2.02), mat=LUMINEUX["or"], subdiv=1))
-    ecr.append(sphere("astre", 0.1, (1.2, 0, 1.98), mat=LUMINEUX["cyan"], subdiv=1))
+    # planche de bois peinte bleu nuit, lettres crème, deux astres de laiton (avant : lettres et astres lumineux)
+    ecr += put(EN.planche("OBSERVATOIRE", "OBSERVATORY", 0.28, larg=3.0, haut=0.62, bois="emailBleu", cadre="laitonMat"), (0, 0, 1.55))
+    ecr.append(sphere("astre", 0.16, (-1.2, 0, 2.02), "laitonMat", subdiv=1))
+    ecr.append(sphere("astre", 0.1, (1.2, 0, 1.98), "enseigneCreme", subdiv=1))
+    ecr += put(EN.col_de_cygne([0.0], 1.88, y=0.06), (0, 0, 0))
     ex, ey = -3.9, yp + 0.3
     put(ecr, (ex, ey, 0), VERS_CAMERA)
     deco += ecr
@@ -1415,11 +1414,12 @@ def bivouac():
 
 
 def fleche(nom, txt, col, z, sens=1, larg=2.3):
-    """planche de direction pointue d'un côté, écrite des deux côtés (lettres lumineuses)"""
+    """planche de direction pointue d'un côté, écrite des deux côtés (sprint 4 : lettres crème peintes)"""
+    col = {"violet": "peintureBleu", "rouge": "peintureRouge"}.get(col, col)
     p = [box(nom, (larg, 0.09, 0.5), (0, 0, z), col, bevel=0.02),
          box("pointe", (0.355, 0.09, 0.355), (sens * larg / 2, 0, z), col, rot=(0, math.pi / 4, 0))]
     for sy, rot in ((-1, (math.pi / 2, 0, 0)), (1, (math.pi / 2, 0, math.pi))):
-        p.append(texte(nom + "T", txt, 0.3, (0, sy * 0.06, z), rot=rot, mat=LUMINEUX["blanc"], depth=0.04))
+        p.append(EN.mot(nom + "T", txt, 0.28, (0, sy * 0.051, z), "enseigneCreme", rot=rot, depth=0.012))
     return p
 
 
