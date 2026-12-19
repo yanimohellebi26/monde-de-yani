@@ -440,6 +440,16 @@ export class Sons
             this.souffle(t, { filtre: 'lowpass', freq: 900, fin: 250, q: 0.7, duree: 0.16, niveau: 0.05 + force * 0.08 })
         },
 
+        // un objet dégommable heurté (Degommables.js) : bois sourd pour les lourds, plastique clair pour les légers
+        toc(t, force = 0.5, genre = 'leger')
+        {
+            const f = Math.max(0.05, Math.min(1, force))
+            const base = genre === 'lourd' ? 170 : 420
+            const h = base * (0.9 + Math.random() * 0.25)
+            this.note(t, { type: 'triangle', freq: h, fin: h * 0.55, duree: 0.08 + f * 0.05, niveau: 0.04 + f * 0.12, attaque: 0.002 })
+            this.souffle(t, { filtre: 'bandpass', freq: h * 4, q: 1.4, duree: 0.05, niveau: 0.02 + f * 0.06, attaque: 0.002 })
+        },
+
         // bouton de l'interface : un petit déclic
         clic(t)
         {
