@@ -58,7 +58,10 @@ export class Sons
         this.ctx = null
         this.coupe = false              // coupure demandée (touche L, bouton, Options)
         this.cache = false              // onglet caché ou fenêtre sans le focus
-        const volume = parseFloat(lireStockage('yaniVolume', '1'))
+        let volume = parseFloat(lireStockage('yaniVolume', '1'))
+        // ancien curseur des réglages, en pour cent
+        if(volume > 1)
+            volume /= 100
         this.volume = Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : 1
 
         this.musique = { el: null, enCours: false }

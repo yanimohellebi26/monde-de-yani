@@ -23,20 +23,6 @@ export class Options
         const element = this.element.querySelector('.js-audio-toggle')
 
         element.addEventListener('click', this.game.audio.mute.toggle)
-
-        // Yani : volume général, à côté du bouton (gardé dans le navigateur)
-        const sons = this.game.sons
-        const curseur = document.createElement('input')
-        curseur.type = 'range'
-        curseur.min = '0'
-        curseur.max = '100'
-        curseur.step = '5'
-        curseur.value = String(Math.round(sons.volume * 100))
-        curseur.className = 'yani-volume'
-        curseur.setAttribute('aria-label', t({ fr: 'Volume', en: 'Volume' }))
-        curseur.style.cssText = 'width: 110px; margin-left: 12px; vertical-align: middle; accent-color: #f2c14e; cursor: pointer;'
-        curseur.addEventListener('input', () => sons.reglerVolume(Number(curseur.value) / 100))
-        element.after(curseur)
     }
 
     // Yani : volume général (musique et sons), gardé d'une visite à l'autre
@@ -45,31 +31,21 @@ export class Options
         const element = this.element.querySelector('.js-volume')
         if(!element)
             return
-        let volume = 100
-        try
-        {
-            const garde = Number(localStorage.getItem('yaniVolume'))
-            if(localStorage.getItem('yaniVolume') !== null && garde >= 0 && garde <= 100)
-                volume = garde
-        }
-        catch(e) {}
-        const appliquer = () =>
+        // un seul réglage, gardé par game.sons (de 0 à 1) : il règle les bruitages et la musique (Howler)
+        const sons = this.game.sons
+        const appliquer = (volume) =>
         {
             Howler.volume(volume / 100)
             element.value = volume
             element.setAttribute('aria-valuetext', `${volume} %`)
             element.style.setProperty('--niveau', `${volume}%`)
         }
-        appliquer()
+        appliquer(Math.round((sons?.volume ?? 1) * 100))
         element.addEventListener('input', () =>
         {
-            volume = Number(element.value)
-            appliquer()
-            try
-            {
-                localStorage.setItem('yaniVolume', String(volume))
-            }
-            catch(e) {}
+            const volume = Number(element.value)
+            appliquer(volume)
+            sons?.reglerVolume(volume / 100)
         })
         // les flèches règlent le volume, elles ne pilotent pas la voiture
         element.addEventListener('keydown', (event) => event.stopPropagation())
