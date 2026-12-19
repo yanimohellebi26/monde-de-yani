@@ -747,8 +747,11 @@ for _b in (REL or {}).get("buttes", []):
                 continue
             a0 = math.atan2(dz, dx) if d > 0.3 else 0.0
             pose = None
+            # en diagonale de préférence : les montées tout droit par les quatre côtés restent dégagées
+            # (replanté plein est, le cerisier se trouvait sur la montée est, prise au turbo)
             for r in (7.5, 8.5, 9.5, 10.5, 11.5):
-                for da in (0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2):
+                for da in sorted((0, 0.25, -0.25, 0.5, -0.5, 0.8, -0.8, 1.2, -1.2),
+                                 key=lambda da: (min(abs(math.sin(2 * (a0 + da))) < 0.7, 1), abs(da))):
                     x, z = _b["x"] + math.cos(a0 + da) * r, _b["z"] + math.sin(a0 + da) * r
                     if (hors_route(x, z) and loin_eau(x, z, 2) and not near_building(x, z, 1.5) and terrain_praticable(x, z, 1.0)
                             and not dans_spot(x, z, 1.0) and _loin_des_autres(x, z, 2.6, o)
