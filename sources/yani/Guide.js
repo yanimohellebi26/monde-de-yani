@@ -6,7 +6,7 @@ import './guide.css'
 /**
  * Premiers pas : au premier lancement, trois étapes validées par le geste lui-même
  * (rouler, entrer dans un bâtiment, pêcher un projet), puis un rappel discret de ce qui reste
- * à voir (« 3 bâtiments sur 9 visités »). La fiche complète reste derrière le bouton « ? ».
+ * à voir (« 3 bâtiments sur 10 visités »). La fiche complète reste derrière le bouton « ? ».
  *
  * Ne décrit que des commandes qui existent : clavier (Player.js, Pieton.js) et, sur écran tactile,
  * les boutons « Descendre » et « Interagir ».
@@ -168,7 +168,11 @@ export class Guide
         const items = this.game.world?.batiments?.items
         if(!items)
             return []
-        return [ ...items.values() ].filter((b) => b.interieur).map((b) => b.id)
+        const ids = [ ...items.values() ].filter((b) => b.interieur).map((b) => b.id)
+        // le labo IA de l'îlot du phare compte aussi (10 bâtiments), même avant d'être chargé
+        if(!ids.includes('labo'))
+            ids.push('labo')
+        return ids
     }
 
     afficher()
