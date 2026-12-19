@@ -128,12 +128,38 @@ export class Guide
         this.element.classList.add('visible')
         this.afficher()
         this.game.ticker.events.on('tick', () => this.update(), 15)
+        // encarts des jeux (piste, circuit, Car-Foot, bowling : .yani-chrono, en haut à gauche) : empilés
+        // les uns sous les autres, et le guide passe dessous au lieu d'être recouvert
+        let prochain = 0
+        this.game.ticker.events.on('tick', () =>
+        {
+            if(this.game.ticker.elapsed < prochain)
+                return
+            prochain = this.game.ticker.elapsed + 0.2
+            this.empilerEncarts()
+        }, 15)
         // passage au tactile (premier toucher) ou au clavier : le texte de l'étape suit
         this.game.inputs.events.on('modeChange', () =>
         {
             if(!this.pause && this.etape < ETAPES.length)
                 this.carte.querySelector('.texte').textContent = t(ETAPES[this.etape].texte())
         })
+    }
+
+    empilerEncarts()
+    {
+        const encarts = document.querySelectorAll('.yani-chrono.visible')
+        let haut = 0
+        for(const encart of encarts)
+        {
+            const top = `${18 + haut}px`
+            if(encart.style.top !== top)
+                encart.style.top = top
+            haut += encart.offsetHeight + 10
+        }
+        const decalage = `${haut}px`
+        if(this.element.style.getPropertyValue('--decalage-encarts') !== decalage)
+            this.element.style.setProperty('--decalage-encarts', decalage)
     }
 
     /** bâtiments qui ont une pièce (hors fontaine, arche, piste, circuit, bowling, étang) */
