@@ -609,7 +609,7 @@ export class Pieton
             let g = R.gravite
             if(this.vitesse.y < 0)
                 g *= R.graviteChute
-            else if(!this.game.inputs.actions.get('suspensions').active)
+            else if(!this.game.inputs.actions.get('suspensions').active && !this.sautAuto)
                 g *= R.graviteRelache
             this.vitesse.y = Math.max(- R.vitesseMaxChute, this.vitesse.y - g * dt)
             if(this.auSol && this.vitesse.y < 0)
@@ -627,6 +627,24 @@ export class Pieton
         this.auSol = this.controleur.computedGrounded()
         const vouluH = Math.hypot(voulu.x, voulu.z)
         this.bloque = vouluH > 0.002 && Math.hypot(m.x, m.z) < vouluH * 0.4
+
+        // coincé en descendant une falaise de relief, entre deux rochers (campus, côté sud) : on ne pouvait
+        // plus ni descendre ni remonter sans penser à sauter. Après une demi-seconde à pousser sans avancer,
+        // si le sol est nettement plus bas un peu plus loin, le personnage saute tout seul
+        if(this.auSol && pousse && this.bloque && !this.nage && !this.patins)
+            this.coince = (this.coince ?? 0) + dt
+        else
+            this.coince = 0
+        if(this.coince > 0.5)
+        {
+            this.coince = 0
+            if(this.videDevant(entree))
+            {
+                // saut entier, comme touche tenue
+                this.sautTampon = 0.15
+                this.sautAuto = true
+            }
+        }
 
         // on garde la vitesse réellement obtenue : contre un mur, Rapier fait glisser le long de la paroi et
         // on garde ce glissement (la part qui entre dans le mur est perdue, pas celle qui le longe) ; un
@@ -649,6 +667,7 @@ export class Pieton
             const impact = Math.min(1, Math.max(0, - this.vitesseChute / 14))
             this.ecrasementVitesse -= 2 + impact * 9
             this.sautEnCours = false
+            this.sautAuto = false
         }
         if(this.auSol)
             this.sautEnCours = this.vitesse.y > 0.5 && this.sautEnCours
@@ -797,6 +816,9 @@ export class Pieton
             const cycle = Math.max(0.25, 2 * JAMBE * Math.sin(A) / appui)
             this.pas = ((this.pas ?? 0) + vr * dt / cycle) % 1
             const genouVol = THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.75, 1.25, allure), 1.8, sprint) * amp
+            const genouAppui = 0.06 + allure * 0.12 * amp
+            // vitesse angulaire de la hanche pendant l'appui, aux deux bouts (par unité de cycle)
+            const vitesseAppui = - 2 * Math.tan(A) / appui
             const jambe = (u) =>
             {
                 if(u < appui)
@@ -804,11 +826,18 @@ export class Pieton
                     const w = u / appui
                     // pied au sol qui recule en ligne droite : sin θ linéaire
                     const angle = Math.asin(Math.sin(A) * (1 - 2 * w))
-                    return { angle, genou: 0.06 + allure * 0.12 * amp, cheville: (0.15 - 0.55 * w) * amp, sol: true }
+                    return { angle, genou: genouAppui, cheville: (0.15 - 0.55 * w) * amp, sol: true }
                 }
+                // retour en l'air : courbe d'Hermite de - A à + A dont la vitesse angulaire, au départ comme à
+                // la pose, est celle de l'appui. Le pied quitte le sol et s'y pose déjà à la vitesse du sol
+                // (avant, il arrivait au ralenti puis le genou se dépliait d'un coup : en course, le pied
+                // filait à deux fois la vitesse du corps au ras du sol, juste avant l'appui)
                 const w = (u - appui) / (1 - appui)
-                const angle = - A + 2 * A * (0.5 - 0.5 * Math.cos(Math.PI * w))
-                return { angle, genou: 0.06 + Math.sin(Math.PI * w) * genouVol, cheville: (- 0.4 + 0.55 * w) * amp, sol: false, w }
+                const w2 = w * w, w3 = w2 * w
+                const pente = vitesseAppui * (1 - appui)
+                const angle = (2 * w3 - 3 * w2 + 1) * (- A) + (w3 - 2 * w2 + w) * pente + (- 2 * w3 + 3 * w2) * A + (w3 - w2) * pente
+                const pli = Math.sin(Math.PI * w)
+                return { angle, genou: genouAppui + pli * pli * genouVol, cheville: (- 0.4 + 0.55 * w) * amp, sol: false, w }
             }
             const g = jambe(this.pas)
             const d = jambe((this.pas + 0.5) % 1)
@@ -1027,5 +1056,21 @@ export class Pieton
     {
         this.indice.classList.remove('visible')
         this.indicePassagereJusqua = 0
+    }
+
+    /** le sol 2,4 m devant (dans la direction voulue) est-il plus bas d'un mètre au moins, ou absent ?
+     *  (2,4 m : au-delà du rocher qui bloque, au pied de la pente) */
+    videDevant(entree)
+    {
+        const R = this.game.RAPIER
+        const n = Math.hypot(entree.x, entree.z)
+        if(!R || n < 0.01)
+            return false
+        const x = this.position.x + entree.x / n * 2.4
+        const z = this.position.z + entree.z / n * 2.4
+        const fixe = (collider) => !!collider.parent()?.isFixed()
+        const hit = this.game.physics.world.castRay(new R.Ray({ x, y: this.position.y + 3, z }, { x: 0, y: - 1, z: 0 }), 40, true,
+            R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, this.collider, undefined, fixe)
+        return !hit || 3 - hit.timeOfImpact < - 1
     }
 }
