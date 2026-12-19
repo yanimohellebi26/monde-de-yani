@@ -19,6 +19,8 @@ const CLAVIER = [
     [ [ 'F' ], null, { fr: 'Descendre de la voiture ; à pied, conduire la voiture la plus proche', en: 'Get out of the car; on foot, drive the nearest car' } ],
     [ [ 'G' ], null, { fr: 'Ramener les quatre voitures au paddock', en: 'Bring the four cars back to the paddock' } ],
     [ { fr: [ 'Maj', 'Espace', 'B' ], en: [ 'Shift', 'Space', 'B' ] }, null, { fr: 'Turbo ou sprint, sauter, freiner', en: 'Boost or sprint, jump, brake' } ],
+    [ [ 'C' ], { fr: 'en tournant', en: 'while turning' }, { fr: 'Drift ; relâche pour un petit turbo', en: 'Drift; let go for a small boost' } ],
+    [ [ 'H' ], null, { fr: 'Klaxon : il bouscule les objets autour', en: 'Horn: it knocks nearby objects around' } ],
     [ [ 'P' ], null, { fr: 'Mettre ou enlever les patins (à pied)', en: 'Put on or take off skates (on foot)' } ],
     [ [ 'M', 'R' ], null, { fr: 'La carte ; revenir sur la route la plus proche si tu es coincé', en: 'The map; back to the nearest road if you are stuck' } ],
 ]
@@ -28,6 +30,7 @@ const TACTILE = [
     [ { fr: [ 'Pouce droit' ], en: [ 'Right thumb' ] }, null, { fr: 'Glisser pour tourner la caméra, pincer pour zoomer', en: 'Slide to turn the camera, pinch to zoom' } ],
     [ { fr: [ 'Vue' ], en: [ 'View' ] }, null, { fr: 'À pied : vue derrière le personnage ou vue du dessus', en: 'On foot: behind-the-character or top view' } ],
     [ { fr: [ 'Sauter', 'Courir', 'Freiner' ], en: [ 'Jump', 'Run', 'Brake' ] }, null, { fr: 'Les boutons ronds à droite ; « Courir » devient « Turbo » en voiture', en: 'The round buttons on the right; "Run" becomes "Boost" in the car' } ],
+    [ { fr: [ 'Drift', 'Klaxon' ], en: [ 'Drift', 'Horn' ] }, null, { fr: 'En voiture : Drift en tournant (petit turbo au relâché), Klaxon pour bousculer les objets', en: 'In the car: Drift while turning (small boost when you let go), Horn to knock objects around' } ],
     [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ { fr: [ 'Descendre' ], en: [ 'Get out' ] }, null, { fr: 'Quitter la voiture ; « Monter » prend la voiture la plus proche', en: 'Leave the car; "Get in" takes the nearest car' } ],
 ]
@@ -41,6 +44,7 @@ export class Aide
         this.vue = localStorage.getItem('yaniAideVue') === '1'
 
         this.setBouton()
+        this.setBoutonCV()
         this.setCarte()
 
         // première visite : plus de fiche qui s'ouvre d'office, le guide (Guide.js) montre les gestes
@@ -56,11 +60,35 @@ export class Aide
         this.bouton.innerHTML = '<span class="interieur"><span class="point">?</span></span>'
         this.bouton.addEventListener('click', (event) =>
         {
+            // ouvert au clavier (detail 0) : le focus reviendra au bouton à la fermeture (bug 20 de l'audit)
+            this.retour = event.detail === 0 ? this.bouton : null
             lacherSiPointeur(event)
             this.ouvrir()
         })
         boutonHud(this.bouton)
         document.querySelector('.game')?.appendChild(this.bouton) ?? document.body.appendChild(this.bouton)
+    }
+
+    /**
+     * « CV » : la fiche CV en un clic, depuis n'importe où (sous le bouton « ? », dans la colonne de droite).
+     * Il marche aussi pendant l'écran d'intro : un recruteur pressé n'a pas à jouer.
+     */
+    setBoutonCV()
+    {
+        this.boutonCV = document.createElement('button')
+        this.boutonCV.className = 'yani-aide-bouton yani-cv-bouton'
+        this.boutonCV.setAttribute('aria-label', t({ fr: 'Mon CV', en: 'My CV' }))
+        this.boutonCV.title = t({ fr: 'Mon CV', en: 'My CV' })
+        this.boutonCV.innerHTML = '<span class="interieur"><span class="point">CV</span></span>'
+        this.boutonCV.addEventListener('click', (event) =>
+        {
+            lacherSiPointeur(event)
+            if(this.ouverte)
+                this.fermer()
+            window.dispatchEvent(new CustomEvent('yani:contenu', { detail: { piece: 'cv', cle: 'cv' } }))
+        })
+        boutonHud(this.boutonCV)
+        document.querySelector('.game')?.appendChild(this.boutonCV) ?? document.body.appendChild(this.boutonCV)
     }
 
     setCarte()
@@ -107,8 +135,8 @@ export class Aide
             <div class="carte">
                 <h2 id="yani-aide-titre">${t({ fr: 'Bienvenue sur mon île', en: 'Welcome to my island' })}</h2>
                 <p class="chapeau">${t({
-                    fr: 'Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu\'à l\'un d\'eux et entre. Mon CV est sur le grand panneau de la place centrale, et mes projets sont dans l\'étang, juste après l\'arche : on les pêche au bout du ponton. Il y a aussi un circuit chronométré au nord-est et un bowling au milieu de la boucle.',
-                    en: 'Nine buildings, one per hobby: books, films, music, drawings, sport, anime… Drive up to one and walk in. My CV is on the big billboard on the central square, and my projects are in the pond just past the arch: you fish them from the end of the pier. There is also a timed circuit to the north-east and a bowling lane inside the loop.',
+                    fr: 'Neuf bâtiments, un par passion : livres, films, musique, dessins, sport, anime… Roule jusqu\'à l\'un d\'eux et entre. Mon CV est sur le grand panneau de la place centrale (le bouton « CV » en haut à droite l\'ouvre aussi), et mes projets sont dans l\'étang, juste après l\'arche : on les pêche au bout du ponton. Il y a aussi un circuit chronométré au nord-est et un bowling au milieu de la boucle.',
+                    en: 'Nine buildings, one per hobby: books, films, music, drawings, sport, anime… Drive up to one and walk in. My CV is on the big billboard on the central square (the "CV" button at the top right opens it too), and my projects are in the pond just past the arch: you fish them from the end of the pier. There is also a timed circuit to the north-east and a bowling lane inside the loop.',
                 })}</p>
                 <ul class="gestes">${lignes}</ul>
                 <div class="pied">
@@ -144,7 +172,8 @@ export class Aide
         const avant = this.filtresAvant?.filter((f) => f !== 'aide') ?? []
         for(const filtre of (avant.length ? avant : [ 'wandering' ]))
             this.game.inputs.filters.add(filtre)
-        rendreFocus()
+        rendreFocus(this.retour)
+        this.retour = null
 
         if(!this.vue)
         {

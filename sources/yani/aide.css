@@ -50,6 +50,11 @@ html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur { transform: transla
 html:not(.is-mode-touch) .yani-aide-bouton:hover .interieur::after { opacity: 0.8; }
 .yani-aide-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: -4px; }
 
+/* « CV » : sous le « ? », même tuile, lettres en or ; il reste actif pendant l'écran d'intro */
+.yani-cv-bouton .point { font-size: 16px; letter-spacing: 0.02em; color: #ffd36b; opacity: 1; }
+html.input-filter-intro .yani-cv-bouton { pointer-events: auto; }
+html.input-filter-intro .yani-cv-bouton .interieur { transform: none; }
+
 /* carte */
 .yani-aide {
     position: fixed;
@@ -214,3 +219,16 @@ html .yani-aide-bouton { right: env(safe-area-inset-right, 0px); }
 html .menu-trigger { top: calc(20px + env(safe-area-inset-top, 0px)); }
 html .map-trigger { top: calc(70px + env(safe-area-inset-top, 0px)); }
 html .yani-aide-bouton { top: calc(120px + env(safe-area-inset-top, 0px)); }
+html .yani-cv-bouton { top: calc(170px + env(safe-area-inset-top, 0px)); }
+
+/* « Mouvements réduits » du menu (Accessibilite.js) : comme la préférence du système, pour toute l'interface */
+html.yani-mouvements-reduits *,
+html.yani-mouvements-reduits *::before,
+html.yani-mouvements-reduits *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+}
