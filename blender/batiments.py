@@ -638,17 +638,17 @@ def cine():
     B = Bat("cine", 5.0)
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
-    B.shell("creme", "bleuNuit", socle="saumon", porte="rouge", plinthe="saumon", mur_haut="creme")
+    B.shell("creme", "moquette", socle="saumon", porte="rouge", plinthe="saumon", mur_haut="creme")
     for z in (H - 0.5, H - 0.9):
         B.haut.extend(ceinture("bandeau", w + 0.12, d + 0.12, 0.14, (0, 0, z), "saumon"))
     for sx in (-1, 1):
         B.split("pilastre", (0.5, 0.4, H - F), (sx * (hw - 0.2), -hd - 0.05, (F + H) / 2), "saumon")
         B.split("pilastre", (0.4, 0.4, H - F), (sx * 1.6, -hd - 0.05, (F + H) / 2), "brique")
     for u in (-4.1, 4.1):
-        B.window("front", u, 3.0, 0.9, 2.0, cadre="saumon", verre="emissivePurpleRadialGradient", croisillon=False)
+        B.window("front", u, 3.0, 0.9, 2.0, cadre="saumon", teinte="rose")
     for f in ("left", "right"):
         for u in (-3, 0, 3):
-            B.window(f, u, 3.2, 0.7, 0.7, cadre="saumon", verre="emissivePurpleRadialGradient", croisillon=False, appui=False)
+            B.window(f, u, 3.2, 0.7, 0.7, cadre="saumon", appui=False, teinte="rose")
     top = B.roof_flat("saumon", "brique", parapet=0.35)
     # tour enseigne art déco
     tz = top + 0.2
@@ -710,16 +710,47 @@ def cine():
         B.bas.append(glow("rampe", (0.5, 0.08, 0.05), (-3.6 + k * 1.2, sy - 0.74, F + 0.03), "emissiveOrangeRadialGradient"))
     # trois rangées ; les deux du fond montent de 15 cm chacune : on les gravit en marchant, sans sauter
     lg = w - 2 * T - 0.1
-    for (y0, y1, h) in ((-0.9, 0.5, 0.15), (-2.3, -0.9, 0.30), (-2.9, -2.3, 0.15)):
-        B.bas.append(box("gradin", (lg, y1 - y0, h), (0, (y0 + y1) / 2, F + h / 2), "bleuNuit"))
+    paliers = ((-0.9, 0.5, 0.15), (-2.3, -0.9, 0.30), (-2.9, -2.3, 0.15))
+    for (y0, y1, h) in paliers:
+        B.bas.append(box("gradin", (lg, y1 - y0, h), (0, (y0 + y1) / 2, F + h / 2), "moquette"))
         B.solid((lg, y1 - y0, h), (0, (y0 + y1) / 2, F + h / 2))
+
+    def niveau(y):
+        """hauteur du sol de la salle en y : le plancher, ou le dessus d'un gradin"""
+        for (y0, y1, h) in paliers:
+            if y0 <= y < y1:
+                return F + h
+        return F + SOL
+
+    # moquette de cinéma : un semis régulier de losanges, un sur deux piqué d'or, qui suit les gradins
+    B.revetement.append(M.rect(-hw + T, -hd + T, hw - T, hd - T, F + SOL, "moquette"))
+    for i in range(-8, 9):
+        for j in range(0, 12):
+            x, y = i * 0.78 + (0.39 if j % 2 else 0), -4.7 + j * 0.74
+            if abs(x) < 1.0 or abs(x) > lg / 2 - 0.3 or y > sy - 0.95:
+                continue
+            z = niveau(y) + 0.012
+            if niveau(y - 0.2) != niveau(y + 0.2):
+                continue
+            B.revetement.append(M.losange(x, y, 0.2, 0.2, z, "moquette2"))
+            if (i + j) % 2 == 0:
+                B.revetement.append(M.losange(x, y, 0.06, 0.06, z + 0.006, "laiton"))
+    # tapis rouge de l'allée : il monte les gradins, bordé de deux filets dorés (avant, une seule plaque au sol,
+    # enterrée sous les gradins)
+    for (y0, y1) in ((-5.1, -2.9), (-2.9, -2.3), (-2.3, -0.9), (-0.9, 0.5), (0.5, 2.9)):
+        z = niveau((y0 + y1) / 2) + 0.014
+        B.revetement.append(M.rect(-0.7, y0, 0.7, y1, z, "velours"))
+        for sx in (-1, 1):
+            B.revetement.append(M.rect(sx * 0.7 - 0.03, y0, sx * 0.7 + 0.03, y1, z + 0.004, "laiton"))
     for y_, h in ((0.5, 0.15), (-0.9, 0.30), (-2.3, 0.30), (-2.9, 0.15)):
         # nez de marche lumineux : on voit où poser le pied dans le noir
         B.bas.append(glow("nez", (lg - 0.4, 0.06, 0.03), (0, y_ + (0.04 if y_ > -1 else -0.04) * (-1), F + h + 0.016), "emissiveOrangeRadialGradient"))
-    B.bas.append(box("alleeTapis", (1.5, 5.4, 0.02), (0, -0.2, F + 0.011), "rouge"))
     for i, (y, lift) in enumerate(((1.2, 0.0), (-0.2, 0.15), (-1.6, 0.30))):
         for sx in (-1, 1):
             B.add(M.rangee_sieges(4), (sx * 2.75, y, F + lift), PI)
+        # numéro du rang, lumineux, à plat au bord de l'allée (il se lit depuis la caméra)
+        B.bas.append(box("plaqueRang", (0.5, 0.46, 0.02), (-1.08, y - 0.05, F + max(lift, SOL) + 0.012), "nuit", bevel=0.008))
+        B.bas.append(texte("rang", str(i + 1), 0.36, (-1.08, y - 0.17, F + max(lift, SOL) + 0.024), rot=(0, 0, 0), mat=LUMINEUX["or"], depth=0.012))
     # appliques sur le mur gauche et de part et d'autre de l'écran
     for u in (-3.6, -0.6, 2.4):
         applique(B, "gauche", u, F + 1.2, couleur="chaud", rayon=3.0, force=0.8)
@@ -954,7 +985,13 @@ def gym():
     B = Bat("gym", 4.4)
     w, d, H = B.w, B.d, B.H
     hw, hd = w / 2, d / 2
-    B.shell("bleuPierre", "ardoise", socle="pierre", porte="metal", plinthe="ardoise")
+    B.shell("bleuPierre", "gommeJoint", socle="pierre", porte="metal", plinthe="ardoise")
+    # dalles de caoutchouc d'un mètre, deux gris, mouchetées de grains clairs
+    B.sol_dalles(("gomme", "gomme2"), 1.0, 0.02)
+    for k in range(170):
+        x, y = RS.uniform(-hw + T + 0.1, hw - T - 0.1), RS.uniform(-hd + T + 0.1, hd - T - 0.1)
+        g = RS.uniform(0.025, 0.05)
+        B.revetement.append(M.losange(x, y, g, g, F + SOL + 0.008, "gommeGrain", RS.uniform(0, 1.5)))
     # blocs corail sur la droite
     for k, (x, wd) in enumerate(((hw - 0.9, 1.9), (hw - 2.6, 1.3))):
         B.split("bloc", (wd, 0.5, H - F + 0.6 - k * 0.5), (x, -hd - 0.1, F + (H - F + 0.6 - k * 0.5) / 2), "saumon")
@@ -987,13 +1024,20 @@ def gym():
     # tableau des records, adossé au mur gauche : il regarde la salle, son image aussi
     B.add(M.tableau_noir(1.6, 1.1, "nuit"), (-hw + T + 0.5, -1.7), GAUCHE)
     B.image("Records", 1.45, 0.95, (-hw + T + 0.5, -1.7, F + 0.75 + 0.55), GAUCHE, lift=0.05)
-    for k in range(4):
-        B.bas.append(box("tapisSol", (1.0, 2.0, 0.04), (0.4 + k * 1.05, -1.0, F + 0.02), "vertFonce" if k % 2 else "bleuNuit"))
+    # tapis de sol épais (ils ont un liseré et des bords ronds), deux autres roulés contre le mur
+    for k, c in enumerate(("bleuNuit", "vertFonce", "violet")):
+        B.add(M.tapis_yoga(c), (0.6 + k * 0.95, -1.0, F + SOL), 0.04 * (k - 1))
+    for k, c in enumerate(("turquoise", "orange")):
+        B.add(M.tapis_roule(c), (4.6, -1.6 + k * 0.24, F + SOL), 0.06 * k)
     for k in range(3):
         B.dynamic("kettlebell", M.kettlebell(["noir", "rouge", "jaune"][k]), (0.26, 0.26, 0.32), (0.8 + k * 0.5, -2.6), 0, mass=1.2)
     for k in range(2):
-        B.dynamic("medecine", [sphere("ballon", 0.2, (0, 0, 0.2), "orange" if k else "vert", subdiv=2)], (0.4, 0.4, 0.4), (3.6 + k * 0.6, -0.4), 0, mass=0.6, shape="ball")
-        B.dynamic("haltere", M.haltere(0.09, "noir"), (0.42, 0.18, 0.18), (2.2 + k * 0.5, 1.4, F + 0.09), 0.4, mass=0.8)
+        B.dynamic("medecine", [sphere("ballon", 0.2, (0, 0, 0.2), "orange" if k else "vert", subdiv=3),
+                               cyl("bande", 0.201, 0.05, (0, 0, 0.2), "noir", verts=20, caps=False)], (0.4, 0.4, 0.4), (3.6 + k * 0.6, -0.4), 0, mass=0.6, shape="ball")
+        hal = M.haltere(0.11, "noir", 0.24)
+        for o in hal:
+            o.location.z += 0.11     # posé sur ses têtes : avant, le maillage était centré et s'enfonçait à moitié
+        B.dynamic("haltere", hal, (0.5, 0.22, 0.22), (2.2 + k * 0.6, 1.4), 0.4, mass=0.8)
     # banc bas et fontaine à eau le long du mur droit (vus de dos : des meubles bas)
     B.bas += [box("bancVestiaire", (0.45, 2.0, 0.08), (hw - T - 0.4, 1.0, F + 0.45), "boisClair", bevel=0.02),
               box("piedBanc", (0.4, 0.08, 0.42), (hw - T - 0.4, 0.2, F + 0.21), "ardoise"),
