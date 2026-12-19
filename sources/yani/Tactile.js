@@ -11,8 +11,9 @@ import './tactile.css'
  *   la déverrouille.
  *   À pied, il dirige le personnage par rapport à la caméra. En voiture, gauche et droite tournent,
  *   le haut accélère, le bas freine puis recule.
- * - Moitié droite : glisser un doigt fait tourner la caméra, pincer à deux doigts zoome.
- * - Boutons à droite : sauter, courir (turbo en voiture, pousser en patins), freiner, patins, et les
+ * - Moitié droite : glisser un doigt fait tourner la caméra (à pied, derrière le personnage : à
+ *   gauche, à droite, en haut, en bas), pincer à deux doigts zoome.
+ * - Boutons à droite : sauter, courir (turbo en voiture, pousser en patins), freiner, patins, vue, et les
  *   boutons de contexte du moteur (Interagir, Descendre ou Monter, Débloquer).
  *
  * Les boutons passent par les actions du clavier (suspensions, boost, brake, patins) : le saut à
@@ -189,6 +190,8 @@ export class Tactile
             course: definir('course', 'Tactile.course', { fr: 'Courir', en: 'Run' }),
             frein: definir('frein', 'Tactile.frein', { fr: 'Freiner', en: 'Brake' }),
             patins: definir('patins', 'Tactile.patins', { fr: 'Patins', en: 'Skates' }, false),
+            // à pied : caméra derrière le personnage ou vue du dessus (V au clavier)
+            vue: definir('vue', 'Tactile.vue', { fr: 'Vue', en: 'View' }, false),
             // en voiture (sources/yani/Conduite.js)
             derive: definir('derive', 'Tactile.derive', { fr: 'Drift', en: 'Drift' }),
             klaxon: definir('klaxon', 'Tactile.klaxon', { fr: 'Klaxon', en: 'Horn' }),
@@ -441,7 +444,7 @@ export class Tactile
     /** les actions du clavier existent une fois Player et Pieton créés : on y ajoute nos boutons */
     brancher()
     {
-        const liens = [ [ 'suspensions', 'Tactile.saut' ], [ 'boost', 'Tactile.course' ], [ 'brake', 'Tactile.frein' ], [ 'patins', 'Tactile.patins' ], [ 'drift', 'Tactile.derive' ], [ 'honk', 'Tactile.klaxon' ] ]
+        const liens = [ [ 'suspensions', 'Tactile.saut' ], [ 'boost', 'Tactile.course' ], [ 'brake', 'Tactile.frein' ], [ 'patins', 'Tactile.patins' ], [ 'vuePieton', 'Tactile.vue' ], [ 'drift', 'Tactile.derive' ], [ 'honk', 'Tactile.klaxon' ] ]
         let tout = true
         for(const [ nom, cle ] of liens)
         {
@@ -484,6 +487,7 @@ export class Tactile
         this.montrer(b.course, !pieton.nage)
         this.montrer(b.frein, !aPied || pieton.patins)
         this.montrer(b.patins, aPied && !pieton.nage)
+        this.montrer(b.vue, aPied)
         this.montrer(b.derive, !aPied)
         this.montrer(b.klaxon, !aPied)
         b.derive.element.classList.toggle('allume', !!game.conduite?.derive.actif)

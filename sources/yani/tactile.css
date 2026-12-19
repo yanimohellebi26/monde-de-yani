@@ -128,6 +128,8 @@ html.is-mode-touch .touch-buttons .overlay { display: none !important; }
 /* en voiture : Drift prend la place des patins, Klaxon à gauche du turbo */
 .yani-tactile .derive { right: 11px; bottom: 94px; width: 58px; height: 58px; }
 .yani-tactile .klaxon { right: 168px; bottom: 6px; width: 54px; height: 54px; font-size: 12px; }
+/* à pied : Vue (derrière le personnage ou du dessus) à la place du klaxon */
+.yani-tactile .vue { right: 168px; bottom: 6px; width: 50px; height: 50px; font-size: 12px; }
 
 /* boutons de contexte du moteur : Interagir, Descendre / Monter, Débloquer */
 .yani-tactile .contexte {

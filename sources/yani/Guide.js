@@ -50,8 +50,8 @@ const ETAPES = [
     {
         titre: { fr: 'Entre dans un bâtiment', en: 'Go into a building' },
         texte: () => tactile()
-            ? { fr: 'Arrête-toi devant une porte et touche « Interagir ». « Descendre » te fait sortir de la voiture.', en: 'Stop by a door and tap "Interact". "Get out" lets you leave the car.' }
-            : { fr: 'Arrête-toi devant une porte et appuie sur E. F te fait descendre de la voiture.', en: 'Stop by a door and press E. F gets you out of the car.' },
+            ? { fr: '« Descendre », puis marche jusqu\'à une porte (glisse à droite pour tourner la vue) et touche « Interagir ».', en: '"Get out", walk to a door (slide on the right to turn the view) and tap "Interact".' }
+            : { fr: 'F pour descendre, puis marche jusqu\'à une porte (la souris tourne la vue) et appuie sur E.', en: 'F to get out, then walk to a door (the mouse turns the view) and press E.' },
     },
     {
         titre: { fr: 'Pêche un projet', en: 'Catch a project' },
