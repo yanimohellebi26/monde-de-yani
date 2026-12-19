@@ -142,12 +142,15 @@ export class Conduite
             d.parShift = !touche
             d.charge = 0
             d.palier = 0
+            d.vitesseEntree = vitesse
         }
         // tenir tant que la touche reste enfoncée et qu'on roule
         if(d.actif && (!enVoiture || vitesse < DERIVE_VITESSE_MIN * 0.6 || !(touche || shift)))
             this.finirDerive(enVoiture)
 
         d.force += ((d.actif ? 1 : 0) - d.force) * Math.min(1, dt * (d.actif ? 9 : 5))
+        if(!d.actif && d.force < 0.01)
+            d.force = 0
         vehicule.derive = d.force
 
         if(d.actif)
@@ -155,12 +158,26 @@ export class Conduite
             // l'arrière glisse : on aide la rotation, le volant dose l'angle (contre-braquer le réduit)
             const corps = vehicule.chassis.physical.body
             const w = corps.angvel()
-            // au-delà de 40° de glisse, l'aide s'efface puis retient : on dérape sans partir en toupie
-            const glisse = this.glisse(vehicule)
-            const retenue = glisse > 40 ? Math.max(-0.6, 1 - (glisse - 40) / 12) : 1
-            const cible = joueur.steering * (0.75 + Math.min(1, vitesse / 9) * 0.45) * retenue
-            const k = Math.min(1, dt * 3) * d.force
+            // le nez vise la trajectoire décalée de 20 à 35° vers l'intérieur du virage : on dérape franchement
+            // sans partir en toupie (contre-braquer réduit l'angle)
+            const lv0 = corps.linvel()
+            const capVitesse = Math.atan2(-lv0.z, lv0.x)
+            const capNez = Math.atan2(-vehicule.forward.z, vehicule.forward.x)
+            const voulu = capVitesse + joueur.steering * THREE.MathUtils.degToRad(20 + 15 * Math.abs(joueur.steering))
+            const ecart = Math.atan2(Math.sin(voulu - capNez), Math.cos(voulu - capNez))
+            const cible = Math.max(-2.2, Math.min(2.2, ecart * 3.2))
+            const k = Math.min(1, dt * 8) * d.force
             corps.setAngvel({ x: w.x, y: w.y + (cible - w.y) * k, z: w.z }, true)
+
+            // la glisse freine beaucoup : on garde l'élan (80 % de la vitesse d'entrée), comme dans un jeu de course
+            const lv = corps.linvel()
+            const h = Math.hypot(lv.x, lv.z)
+            const minimum = d.vitesseEntree * 0.8 * (joueur.accelerating > 0 ? 1 : 0.6)
+            if(h > 0.5 && h < minimum)
+            {
+                const f = 1 + (minimum / h - 1) * Math.min(1, dt * 6) * d.force
+                corps.setLinvel({ x: lv.x * f, y: lv.y, z: lv.z * f }, true)
+            }
 
             // un drift lancé à la touche Shift n'est pas un turbo : il sert de geste de drift
             if(d.parShift)
@@ -183,7 +200,7 @@ export class Conduite
         if(performance.now() < this.turbo.jusqua && enVoiture)
             joueur.boosting = 1
 
-        this.crissement = enVoiture && auSol ? Math.min(1, d.force * Math.min(1, vitesse / 6) * (0.4 + Math.min(1, this.glisse(vehicule) / 30) * 0.6)) : 0
+        this.crissement = enVoiture && auSol && d.force > 0.02 ? Math.min(1, d.force * Math.min(1, vitesse / 6) * (0.4 + Math.min(1, this.glisse(vehicule) / 30) * 0.6)) : 0
     }
 
     finirDerive(enVoiture)
@@ -300,7 +317,7 @@ export class Conduite
         const maintenant = performance.now()
         this.secousse.force = Math.max(this.secousse.force, force)
         this.secousse.jusqua = maintenant + 220 + force * 180
-        if(force > 0.45 && maintenant > (this.pause.depuis ?? 0))
+        if(force > 0.35 && maintenant > (this.pause.depuis ?? 0))
         {
             this.pause.jusqua = maintenant + 25
             this.pause.depuis = maintenant + 600

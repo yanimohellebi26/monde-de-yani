@@ -49,6 +49,14 @@ export class Autopilote
         this.setCarte()
 
         this.game.ticker.events.on('tick', () => this.apresPhysique(), 6)
+
+        // une touche de conduite, même brève, rend la main
+        for(const nom of [ 'forward', 'backward', 'left', 'right', 'brake', 'boost', 'drift' ])
+            this.game.inputs.events.on(nom, (action) =>
+            {
+                if(action.active && this.actif)
+                    this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }))
+            })
     }
 
     // ------------------------------------------------------------------ graphe des routes
