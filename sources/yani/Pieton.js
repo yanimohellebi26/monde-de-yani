@@ -870,12 +870,27 @@ export class Pieton
         // on lisse vers la pose cible ; en marchant, à peine (un lissage lent rabotait l'amplitude des pas
         // et faisait glisser les pieds)
         const k = this.nage || this.patins || !this.auSol ? 18 : 18 + 100 * (this.locomotion ?? 0)
+        // En course, l'appui ne dure que 5 images : même un lissage court laissait le pied posé suivre le
+        // corps (pied d'appui à 0,5 à 1,2 fois la vitesse du corps, sprint 4). Au sol et en mouvement, les
+        // jambes et le bassin prennent la pose calculée telle quelle ; le lissage ne sert plus qu'aux
+        // passages (atterrissage, arrêt, patins), par un fondu de 0,1 s vers la pose directe.
+        const directVoulu = !this.nage && !this.patins && this.auSol && (this.locomotion ?? 0) > 0.05 ? 1 : 0
+        this.direct = amortir(this.direct ?? 0, directVoulu, 30, dt)
+        const direct = this.direct > 0.995 ? 1 : this.direct
         this.locomotion = 0
         const r = (nom, axe, valeur) =>
         {
             p[nom].rotation[axe] = amortir(p[nom].rotation[axe], valeur, k, dt)
         }
-        p.bassin.position.y = amortir(p.bassin.position.y, this.repos.bassin.y + c.bassinY, k, dt)
+        // jambes et bassin : lissés, puis rapprochés de la pose exacte selon `direct`
+        const j = (nom, axe, valeur) =>
+        {
+            const lisse = amortir(p[nom].rotation[axe], valeur, k, dt)
+            p[nom].rotation[axe] = lisse + (valeur - lisse) * direct
+        }
+        const bassinCible = this.repos.bassin.y + c.bassinY
+        const bassinLisse = amortir(p.bassin.position.y, bassinCible, k, dt)
+        p.bassin.position.y = bassinLisse + (bassinCible - bassinLisse) * direct
         r('bassin', 'x', c.bassinX)
         r('bassin', 'y', c.bassinRY)
         r('bassin', 'z', c.bassinZ)
@@ -890,10 +905,10 @@ export class Pieton
                 r(`epaule${cote}`, 'x', c[`epaule${cote}X`])
             r(`epaule${cote}`, 'z', c[`epaule${cote}Z`])
             r(`coude${cote}`, 'x', c[`coude${cote}X`])
-            r(`hanche${cote}`, 'x', c[`hanche${cote}X`])
+            j(`hanche${cote}`, 'x', c[`hanche${cote}X`])
             r(`hanche${cote}`, 'z', c[`hanche${cote}Z`])
-            r(`genou${cote}`, 'x', c[`genou${cote}X`])
-            r(`cheville${cote}`, 'x', c[`cheville${cote}X`])
+            j(`genou${cote}`, 'x', c[`genou${cote}X`])
+            j(`cheville${cote}`, 'x', c[`cheville${cote}X`])
         }
     }
 
@@ -962,15 +977,21 @@ export class Pieton
                 const proche = !!voisine && voisine.distance < RAYON
                 // « F Conduire — Monoplace F1 » : le nom suit la voiture la plus proche
                 const texte = proche ? (voisine.fiche ? t(TXT_CONDUIRE) + this.game.garage.nom(voisine.fiche) : t({ fr: 'F pour monter dans la voiture', en: 'F to get in the car' })) : null
-                if(proche && this.indiceVoiture !== texte && !this.tactile())
+                // une indication passagère (patins, pêche…) passe devant ; l'indice F revient ensuite
+                // (bug 22 de l'audit : il disparaissait pour de bon après une autre indication)
+                const passagere = performance.now() < this.indicePassagereJusqua
+                const affiche = this.indice.classList.contains('visible') && this.indice.textContent === texte
+                const intro = this.game.inputs.filters.has('intro')
+                if(proche && !passagere && !affiche && !intro && !this.tactile())
                 {
-                    this.indiceVoiture = texte
                     this.montrerIndice(texte, 0)
+                    this.indiceVoiture = texte
                 }
-                else if(!proche && this.indiceVoiture)
+                else if((!proche || intro) && this.indiceVoiture)
                 {
+                    if(this.indice.textContent === this.indiceVoiture)
+                        this.cacherIndice()
                     this.indiceVoiture = false
-                    this.cacherIndice()
                 }
             }
         }, 8)
@@ -997,6 +1018,7 @@ export class Pieton
         this.indice.textContent = texte
         this.indice.classList.add('visible')
         clearTimeout(this.minuteur)
+        this.indicePassagereJusqua = duree > 0 ? performance.now() + duree * 1000 : 0
         if(duree > 0)
             this.minuteur = setTimeout(() => this.cacherIndice(), duree * 1000)
     }
@@ -1004,5 +1026,6 @@ export class Pieton
     cacherIndice()
     {
         this.indice.classList.remove('visible')
+        this.indicePassagereJusqua = 0
     }
 }

@@ -3,6 +3,7 @@ import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
 import { t } from '../yani/langue.js'
 import { boutonHud, lacherSiPointeur } from '../yani/focus.js'
+import { Arrivees } from '../yani/Arrivees.js'
 import layout from '../../blender/layout.json'
 
 export class Map
@@ -108,7 +109,10 @@ export class Map
                 // Yani : au volant du Buggy IA, le pilote automatique y conduit par la route ; sinon on y est
                 // téléporté, voiture posée sur le sol et tournée vers le lieu (sources/yani/Autopilote.js)
                 const suivre = () => { this.game.view.focusPoint.isTracking = true }
-                if(!this.game.autopilote?.versLieu(item.respawnName, nom) && !this.game.autopilote?.teleporter(item.respawnName, suivre))
+                // (sprint 5) la téléportation pose la voiture devant la porte ou le point du lieu, à portée d'E
+                // (sources/yani/Arrivees.js) ; l'ancienne pose reste en secours
+                this.arrivees ??= new Arrivees()
+                if(!this.game.autopilote?.versLieu(item.respawnName, nom) && !this.arrivees.teleporter(item.respawnName, suivre) && !this.game.autopilote?.teleporter(item.respawnName, suivre))
                     this.game.player.respawn(item.respawnName, suivre)
                 this.game.modals.close()
             })

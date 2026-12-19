@@ -111,6 +111,7 @@ export class Salle
         {
             this.desactiver()
             placement?.()
+            this.presDeLaVoiture()
             this.recadrer()
             // troisième personne : la caméra repart dans le dos du personnage, qui regarde dehors
             if(this.game.view.tpsVoulu?.())
@@ -119,6 +120,27 @@ export class Salle
     }
 
     /** pendant le noir, la caméra saute directement sur le personnage au lieu de glisser */
+    /**
+     * En sortant, la voiture garée devant la porte (entrée en voiture : Batiment.garer, à 5 m) était à
+     * 4,1 m du personnage, hors de portée de F (3,5 m), sans indice (bug 3 de l'audit). Si elle est tout
+     * près, on ressort à côté d'elle, du côté libre : « F Conduire » s'affiche aussitôt.
+     */
+    presDeLaVoiture()
+    {
+        const g = this.game
+        const pieton = g.pieton
+        const voiture = g.physicalVehicle
+        if(!pieton?.actif || !voiture)
+            return
+        const v = voiture.position
+        const d = Math.hypot(v.x - pieton.position.x, v.z - pieton.position.z)
+        if(d <= 2.6 || d > 7.5)
+            return
+        const place = pieton.placeLibre(v, voiture.forward)
+        if(place)
+            pieton.placer(place.position)
+    }
+
     recadrer()
     {
         const view = this.game.view
@@ -138,6 +160,11 @@ export class Salle
         const d = batiment.dimensions
         const scene = game.scene
         scene.updateMatrixWorld(true)
+
+        // le labo de l'îlot n'est pas dans Batiments.items (chargé à la demande) : il compte ici dans
+        // « Le tour du propriétaire », le dixième bâtiment (les neuf autres comptent en passant leur porte)
+        if(batiment.id === 'labo')
+            game.achievements?.setProgress('areas', 'labo')
 
         // on retire les patins en entrant (audit, chapitre 13, § 1.4)
         const pieton = game.pieton
