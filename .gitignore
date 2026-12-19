@@ -45,3 +45,7 @@ static/yani/*.glb
 # copie construite envoyée à Vercel (scripts/deployer.sh)
 deploiement/
 __pycache__/
+
+# plans et références reçus (gros fichiers, hors dépôt)
+Pack_Complet_Combine_Monde_de_Yani/
+Pack_Complet_Combine_Monde_de_Yani.zip
