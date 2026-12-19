@@ -456,12 +456,15 @@ export class Player
             // Find respawn
             let respawn = respawnName ? this.game.respawns.getByName(respawnName) : this.game.respawns.getClosest(this.position)
 
+            // Yani : une place libre près du point (pas sur une voiture garée du paddock)
+            const position = this.game.map?.arrivees?.degager(respawn.position, respawn.rotation) ?? respawn.position
+
             // Update physical vehicle
             this.game.physicalVehicle.moveTo(
-                respawn.position,
+                position,
                 respawn.rotation
             )
-            this.game.pieton?.teleporter(respawn.position, respawn.rotation)
+            this.game.pieton?.teleporter(position, respawn.rotation)
             
             this.state = Player.STATE_DEFAULT
             this.game.overlay.hide()

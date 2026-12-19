@@ -94,12 +94,12 @@ export class Arrivees
     }
 
     /** la voiture tient-elle là (boîte de 4,3 × 1,6 × 2,2 m, de 0,35 à 1,95 m au-dessus du sol), sans toucher le décor fixe ? */
-    libre(x, y, z, rotation)
+    libre(x, y, z, rotation, filtre = null)
     {
         const g = this.game
         const RAPIER = g.RAPIER
         const corps = g.physicalVehicle.chassis?.physical?.body
-        const fixe = (collider) => !!collider.parent()?.isFixed()
+        const fixe = filtre ?? ((collider) => !!collider.parent()?.isFixed())
         // la voiture avance selon (cos r, 0, −sin r) : sa longueur est l'axe x local après une rotation r autour de y
         const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotation)
         const boite = new RAPIER.Cuboid(2.15, 0.8, 1.1)
@@ -117,6 +117,30 @@ export class Arrivees
                 return false
         }
         return true
+    }
+
+    /**
+     * près de `position` (point de réapparition, voiture à 1 m au-dessus du sol), une place où la voiture ne touche
+     * ni le décor ni un autre corps (voiture garée, objet à renverser) : R au départ posait la voiture sur le 4×4
+     * garé à la place 1. Rend `position` telle quelle si rien n'est libre dans un rayon de 9 m.
+     */
+    degager(position, rotation)
+    {
+        const tous = (collider) => !!collider.parent()
+        const eau = this.game.water?.surfaceElevation ?? -0.3
+        for(const r of [ 0, 2.5, 4, 5.5, 7, 9 ])
+            for(let k = 0; k < (r === 0 ? 1 : 12); k++)
+            {
+                const a = k / 12 * Math.PI * 2
+                const x = position.x + Math.cos(a) * r
+                const z = position.z + Math.sin(a) * r
+                const y = this.sol(x, z)
+                if(y === null || y < eau || !this.plat(x, y, z, rotation))
+                    continue
+                if(this.libre(x, y, z, rotation, tous))
+                    return r === 0 ? position : new THREE.Vector3(x, y + 1.0, z)
+            }
+        return position
     }
 
     /** pose de la voiture pour ce lieu : { position, rotation, cible } ou null */
