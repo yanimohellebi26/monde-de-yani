@@ -437,7 +437,7 @@ export class Batiments
         const lanterne = materials.list.get('emissiveLanterne')
         if(!lanterne)
             return
-        const lampes = /^(portail|pont|peche|projet-|observatoire)/
+        const lampes = /^(portail|pont|peche|projet-|observatoire|sport)/
         for(const [ id, batiment ] of this.items)
         {
             if(!lampes.test(id))

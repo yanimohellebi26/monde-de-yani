@@ -3,6 +3,7 @@ import { positionLocal, varying, uv, max, positionWorld, float, Fn, uniform, col
 import { Game } from './Game.js'
 import { MeshDefaultMaterial } from './Materials/MeshDefaultMaterial.js'
 import { creerMateriauxYani } from '../yani/Materiaux.js'
+import { creerLumieresJourNuit } from '../yani/Vitres.js'
 
 export class Materials
 {
@@ -36,6 +37,8 @@ export class Materials
 
         // Yani : enseignes lumineuses, écrans, eau de la piscine
         creerMateriauxYani(this)
+        // vitres et lampes qui suivent le jour et la nuit (après, pour remplacer les vitres de Materiaux.js)
+        creerLumieresJourNuit(this)
     }
 
     createPalette()

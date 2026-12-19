@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, float, Fn, luminance, mix, positionWorld, sin, time, uniform, uv, vec4 } from 'three/tsl'
+import { color, float, Fn, luminance, mix, positionWorld, sin, time, uniform, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
 
 /**
@@ -58,22 +58,4 @@ export function creerMateriauxYani(materials)
     })
     eau.depthWrite = false
     materials.save('eauPiscine', eau)
-
-    // lanternes et lampes du dehors (lanternes, verre des lampadaires, lampes de l'arche, des ponts, du
-    // ponton, des kiosques…) : le même dégradé orange que emissiveOrangeRadialGradient la nuit, un verre
-    // ambré éteint le jour. game.halos.allumage suit l'intervalle « eclairage » du cycle (Halos.js).
-    const allumage = game.halos?.allumage ?? uniform(1)
-    const chaud = mix(color('#ff8641'), color('#ff3e00'), uv().sub(0.5).length().mul(2))
-    const allume = chaud.div(luminance(chaud)).mul(1.7)
-    const eteint = color('#c8ad83')
-    const lanterne = new THREE.MeshBasicNodeMaterial({ transparent: true })
-    lanterne.outputNode = Fn(() =>
-    {
-        const sortie = vec4(mix(eteint, allume, allumage), 1)
-        sortie.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, sortie))
-        return sortie
-    })()
-    lanterne.fog = false
-    lanterne.userData.prevent = true
-    materials.save('emissiveLanterne', lanterne)
 }

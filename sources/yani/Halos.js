@@ -30,7 +30,7 @@ export class Halos
         this.force = uniform(0)          // 0 le jour, FORCE_NUIT la nuit, la force de la salle dedans
         this.moitie = uniform(0)         // 0 : extérieur ; 0.5 : salles
         this.hauteur = uniform(9)        // au-dessus, la lumière s'éteint (les toits restent dans la nuit)
-        this.allumage = uniform(0)       // lampes du dehors : 0 éteintes (jour), 1 allumées (Materiaux.js, emissiveLanterne)
+        this.allumage = uniform(0)       // lampes du dehors : 0 éteintes (jour), 1 allumées (Vitres.js : emissiveLanterne, emissiveVitre*)
         this.nuit = false
         this.salle = null
 
