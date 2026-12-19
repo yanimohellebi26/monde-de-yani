@@ -337,6 +337,19 @@ export class Effets
             mesh.frustumCulled = false
             mesh.renderOrder = 2
             this.game.scene.add(mesh)
+            // Yani : la poussière crème se perdait sur le sol ocre de la place. Un liseré de terre sombre, mat,
+            // un peu plus large, la détache du sol sans rien d'émissif (même planche, teinte brun foncé)
+            const materiauOmbre = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+            materiauOmbre.polygonOffset = true
+            materiauOmbre.polygonOffsetFactor = -2
+            materiauOmbre.polygonOffsetUnits = -2
+            materiauOmbre.outputNode = vec4(color('#4a3020').mul(lumiere), tx.a.mul(opacite).mul(0.9).min(0.55))
+            materiauOmbre.fog = false
+            const ombre = new THREE.Mesh(geometrie, materiauOmbre)
+            ombre.scale.setScalar(1.09)
+            ombre.frustumCulled = false
+            ombre.renderOrder = 1
+            mesh.add(ombre)
             this.ondes.push({ mesh, image, opacite, t: 1, rayon: 8 })
         }
     }
