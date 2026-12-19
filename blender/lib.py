@@ -42,6 +42,23 @@ PALETTE = [
 ]
 IDX = {n: i for i, (n, _) in enumerate(PALETTE)}
 
+# Couleurs des salles (sols, tissus, verre) : rangées dans les cases 80 à 111 de la palette, pour que les
+# couleurs ajoutées à la suite de PALETTE (cases 60 à 79 libres) ne les décalent pas, et sans toucher la fin de
+# la palette (cases 117 à 127 : couleurs du personnage, dans une autre branche). Ajouter à la fin de la liste.
+PALETTE_SALLES = [
+    ("parquetMiel", "#cf9a62"), ("parquetMiel2", "#c48d57"), ("parquetMiel3", "#d9a870"), ("parquetJoint", "#9b6b41"),
+    ("parquetBrun", "#a66f45"), ("parquetBrun2", "#99653d"), ("parquetBrun3", "#b27a4e"), ("parquetBrunJoint", "#6f472c"),
+    ("tatami", "#bcbb7c"), ("tatami2", "#b1b271"), ("tatamiBord", "#33503f"), ("tatamiJoint", "#8d8f58"),
+    ("marbre", "#ece6da"), ("marbre2", "#e1d9ca"), ("marbreVeine", "#c9bfae"), ("marbreJoint", "#b8ad9a"),
+    ("gomme", "#333949"), ("gomme2", "#2c3140"), ("gommeJoint", "#20242f"), ("gommeGrain", "#59607a"),
+    ("moquette", "#262d5c"), ("moquette2", "#2d3568"), ("moquetteNuit", "#191a2e"), ("moquetteNuit2", "#20213a"),
+    ("terreCuite", "#c9744f"), ("terreCuiteFonce", "#a85a3b"), ("laiton", "#c79a45"), ("washi", "#f6e7c4"),
+    ("indigo", "#27386e"), ("mousse", "#7c9a5e"), ("velours", "#a8262f"), ("veloursFonce", "#7d1b25"),
+]
+CASE_SALLES = 80
+assert len(PALETTE) <= CASE_SALLES and CASE_SALLES + len(PALETTE_SALLES) <= 112
+IDX.update({n: CASE_SALLES + i for i, (n, _) in enumerate(PALETTE_SALLES)})
+
 
 def hex_rgb(h):
     return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
@@ -61,12 +78,15 @@ for _i, (_n, _) in enumerate(PALETTE_PERSO):
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
     w, h = 128, 4
+    # case -> couleur ; les cases libres restent magenta (une couleur oubliée se voit tout de suite)
+    cases = {i: c for i, (_, c) in enumerate(PALETTE)}
+    cases.update({CASE_SALLES + i: c for i, (_, c) in enumerate(PALETTE_SALLES)})
+    cases.update({127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)})
     rows = []
     for _ in range(h):
         row = bytearray([0])
-        fin = {127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)}
         for i in range(w):
-            row += bytes(hex_rgb(PALETTE[i][1]) if i < len(PALETTE) else hex_rgb(fin[i]) if i in fin else (255, 0, 255))
+            row += bytes(hex_rgb(cases[i]) if i in cases else (255, 0, 255))
         rows.append(bytes(row))
     raw = b"".join(rows)
 
@@ -531,6 +551,30 @@ VERS_CAMERA = math.pi * 0.82
 LUMINEUX = {"blanc": "emissiveEnseigneBlanc", "or": "emissiveEnseigneOr", "rose": "emissiveEnseigneRose",
             "cyan": "emissiveEnseigneCyan", "rouge": "emissiveEnseigneRouge", "vert": "emissiveEnseigneVert",
             "ecran": "emissiveEcran", "eau": "eauPiscine"}
+
+# Matériaux reliés au cycle jour/nuit par le jeu (sources/yani/Vitres.js). Le GLB porte une couleur de base :
+# si le jeu ne connaît pas le nom, il en fait un matériau éclairé de cette couleur (Materials.getFromName),
+# c'est le repli.
+#   emissiveVitre, emissiveVitreRose, emissiveVitreBleue : vitres allumées la nuit (crème, rose, bleutée) ;
+#   les mêmes noms suivis de B : vitres qui restent éteintes ; emissiveLanterne : lampe du dehors.
+VITRES = {"or": "emissiveVitre", "rose": "emissiveVitreRose", "cyan": "emissiveVitreBleue", "ecran": "emissiveVitreBleue"}
+REPLI = {"emissiveLanterne": "#e8d3a8"}
+for _nom in VITRES.values():
+    REPLI[_nom] = REPLI[_nom + "B"] = "#86a9cc"
+
+
+def materiau_repli(name):
+    """matériau nommé du jeu, avec sa couleur de repli dans le GLB"""
+    m = material(name)
+    if not m.get("repli"):
+        r, g, b = (((c / 255) ** 2.2) for c in hex_rgb(REPLI[name]))
+        m.use_nodes = True
+        bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+        if bsdf:
+            bsdf.inputs["Base Color"].default_value = (r, g, b, 1)
+        m.diffuse_color = (r, g, b, 1)
+        m["repli"] = 1
+    return m
 
 LUMIERES = []
 
