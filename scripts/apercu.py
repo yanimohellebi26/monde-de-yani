@@ -40,7 +40,7 @@ def main():
     d = ImageDraw.Draw(img)
 
     # quadrillage
-    for v in range(-90, 91, 10):
+    for v in range(-int(SIZE / 2) // 10 * 10, int(SIZE / 2) // 10 * 10 + 1, 10):
         c = (255, 255, 255) if v % 50 == 0 else (200, 200, 200)
         x0, _ = vers(v, 0)
         d.line([(x0, 0), (x0, N)], fill=c + (60,), width=1)

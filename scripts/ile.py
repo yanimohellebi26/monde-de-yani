@@ -93,6 +93,14 @@ def canaux():
     return [(reseau.lisser(c["pts"], False, 0.8), c["w"]) for c in L.get("canaux", [])]
 
 
+def ilots():
+    """îlots de l'archipel (layout.json, clé archipel) : contour lissé, largeur du chenal, et en option
+    plage (largeur de sable côté mer) et herbe (part d'herbe imposée, 0 à 1)"""
+    A = L.get("archipel", {})
+    return [{**i, "contour": reseau.lisser(i["contour"], True, 0.8), "chenal": i.get("chenal", A.get("chenal", 10.0))}
+            for i in A.get("ilots", [])]
+
+
 def calculer(px=512):
     X, Z = grille(px)
     m_par_px = SIZE / px
@@ -106,6 +114,26 @@ def calculer(px=512):
         terre &= np.hypot(X - x, Z - z) > r
     for x, z, r in I.get("caps", []):
         terre |= np.hypot(X - x, Z - z) < r
+    # ---------- archipel : chaque îlot est un contour fermé. Autour de lui, un chenal de largeur fixe est
+    # creusé dans l'île principale (bras d'eau), puis l'îlot est posé. Un îlot en pleine mer ne creuse rien.
+    masques, largeurs = [], []
+    ILOTS = ilots()
+    for il in ILOTS:
+        masque = dessiner_polygones(px, [il["contour"]]) > 0.5
+        masques.append(masque)
+        largeurs.append(il["chenal"])
+        terre &= ndimage.distance_transform_edt(~masque) * m_par_px > il["chenal"]
+    principale = terre.copy()
+    numeros = np.zeros(terre.shape, np.int8)      # 0 = île principale ou mer, k = k-ième îlot
+    chenaux = np.zeros(terre.shape, bool)         # l'eau prise entre un îlot et l'île principale
+    if masques:
+        loin_principale = ndimage.distance_transform_edt(~principale) * m_par_px
+        for k, (masque, chenal) in enumerate(zip(masques, largeurs)):
+            terre |= masque
+            numeros[masque] = k + 1
+            loin_ilot = ndimage.distance_transform_edt(~masque) * m_par_px
+            chenaux |= (loin_ilot < chenal + 3) & (loin_principale < chenal + 3)
+        chenaux &= ~terre
     cote = terre.copy()
     eau_int = np.maximum(dessiner_polygones(px, lagunes()), dessiner_traits(px, canaux())) > 0.5
     terre &= ~eau_int
@@ -126,15 +154,26 @@ def calculer(px=512):
     plage_int = I.get("plageLagune", 3.5)
     # largeur de plage selon l'eau la plus proche (mer ou lagune)
     _, (ri, ci) = ndimage.distance_transform_edt(terre, return_indices=True)
-    pres_mer = mer[ri, ci] | (loin_mer[ri, ci] < 2)
-    lp = np.where(pres_mer, plage, plage_int)
+    pres_mer = (mer[ri, ci] | (loin_mer[ri, ci] < 2)) & ~chenaux[ri, ci]
+    lp = np.where(pres_mer, plage, plage_int)      # le long d'un bras d'eau : une berge étroite, comme une lagune
+    for k, il in enumerate(ILOTS):
+        if "plage" in il:
+            lp = np.where((numeros == k + 1) & pres_mer, il["plage"], lp)
 
     B = np.zeros_like(R)
     sur_plage = terre & (d > -lp)
     B = np.where(sur_plage, smooth(d, -lp, 0) * 0.2, B)
     prof_mer = 0.2 + 0.8 * smooth(d, 0, 22)
     prof_int = 0.2 + 0.72 * smooth(d, 0, 6.5)
-    B = np.where(~terre, np.where(mer, prof_mer, np.maximum(prof_int, prof_mer * (1 - smooth(loin_mer, 0, 10)))), B)
+    # un bras d'eau est étroit : avec le profil de la mer il resterait à 15 cm d'eau et on le passerait à gué.
+    # Il descend à 0,8 m au milieu (turquoise, pas bleu nuit), fondu vers le profil de la mer à ses deux bouts.
+    # abri : part de l'eau voisine qui appartient à un bras (1 au milieu d'un bras, 0 au large) ; le fond remonte
+    # donc en douceur sur une vingtaine de mètres à chaque embouchure, sans marche
+    sigma = 9.0 / m_par_px
+    abri = ndimage.gaussian_filter(chenaux.astype(float), sigma) / (ndimage.gaussian_filter((~cote).astype(float), sigma) + 1e-6)
+    abri = smooth(abri, 0.15, 0.85)
+    prof_bras = np.maximum(prof_mer, 0.2 + 0.34 * smooth(d, 0, 4.5) * abri)
+    B = np.where(~terre, np.where(mer, prof_bras, np.maximum(prof_int, prof_mer * (1 - smooth(loin_mer, 0, 10)))), B)
     # sous les routes et le circuit, la plage est aplanie : on roule à plat jusqu'aux ponts
     tout = reseau.routes()
     sol_route = masque_routes(px, tout, reseau.circuit(), marge=2.0)
@@ -149,12 +188,15 @@ def calculer(px=512):
     champ = b1 * 0.8 + b2 * 0.35
     seuil = H.get("seuil", -0.1)
     taches = smooth(champ, seuil, seuil + 0.35)
+    for k, il in enumerate(ILOTS):
+        if "herbe" in il:
+            taches = np.where(numeros == k + 1, np.maximum(taches, il["herbe"]), taches)
     # moins d'herbe près de l'eau : la plage reste du sable
     taches *= 1 - smooth(d, -lp - 3.5, -lp + 0.5)
     taches *= terre
 
     return {"X": X, "Z": Z, "terre": terre, "mer": mer, "d": d, "B": B, "herbe": taches, "m": m_par_px,
-            "plage": lp, "routes": tout, "ponts": ponts(terre, tout)}
+            "plage": lp, "routes": tout, "ponts": ponts(terre, tout), "chenaux": chenaux, "ilots": numeros}
 
 
 def echantillon(champ, x, z):

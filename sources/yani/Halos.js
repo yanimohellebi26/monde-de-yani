@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { texture, uniform, vec2 } from 'three/tsl'
 import gsap from 'gsap'
 import { Game } from '../Game/Game.js'
+import layout from '../../blender/layout.json'
 
 /**
  * Halos de lumière au sol et sur les murs : le moteur n'a qu'une lumière directionnelle, donc ni
@@ -11,7 +12,7 @@ import { Game } from '../Game/Game.js'
  * La carte a deux moitiés : à gauche l'extérieur (lampadaires, lanternes, fenêtres, enseignes), allumé
  * la nuit ; à droite l'intérieur des salles (lampes, néons, écrans), allumé quand on est dans une salle.
  */
-const TAILLE_MONDE = 192
+const TAILLE_MONDE = layout.worldSize
 const FORCE_NUIT = 1.25 // dehors, la nuit : assez pour réchauffer le sol sous les lampes sans délaver le bleu
 
 export class Halos

@@ -619,7 +619,7 @@ def routes():
         # le goudron, ses deux lignes de rive et ses tirets : sept bandes dans le même plan
         Z.plat += bandes(Z, "goudron", pts, norms, [-w / 2, -e1, -e0, -0.09, 0.09, e0, e1, w / 2],
                          ["asphalte", bord, "asphalte", tiret, "asphalte", bord, "asphalte"], h, ferme)
-    return Z.build(140)
+    return Z.build(200)
 
 
 # ------------------------------------------------------------------ circuit
@@ -786,6 +786,9 @@ def ponts():
                 parts.append(box("culee", (1.6, 1.0, 1.5), (cx_, cy_, 0.2), "pierre", bevel=0.05))
                 parts.append(box("couronne", (1.8, 1.2, 0.14), (cx_, cy_, 1.0), "pierreFonce", bevel=0.03))
                 parts += lanterne(cx_, cy_, 1.07, 0.75)
+                # coiffe dorée (plan directeur : lanternes dorées sur les ponts de l'archipel)
+                parts.append(box("coiffe", (0.52, 0.52, 0.05), (cx_, cy_, 1.07 + 0.75 + 0.4), "or", bevel=0.015))
+                parts.append(cyl("pointe", 0.09, 0.2, (cx_, cy_, 1.07 + 0.75 + 0.52), "or", verts=6, r2=0.0))
                 lumieres.append((cx_, cy_))
                 culees.append((cx_, cy_))
         # seuil de pierre en travers à chaque bout : le goudron vient mourir contre lui, sous les planches
@@ -838,7 +841,7 @@ def rochers():
             tt = t * rnd.uniform(0.35, 0.55)
             Z.dur.append(rocher("caillou", tt, Z.loc(x + math.cos(a) * d, z + math.sin(a) * d, y + tt * 0.2),
                                 rnd.choice(["roche", "rocheClaire", "rocheFoncee"]), rnd))
-    return Z.build(140)
+    return Z.build(200)
 
 
 

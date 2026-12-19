@@ -34,7 +34,7 @@ TEINTES = {
 }
 
 cs = (np.arange(N) + 0.5) / N * MONDE - MONDE / 2
-X, Z = np.meshgrid(cs, cs)      # ligne 0 = z = −96, comme le terrain
+X, Z = np.meshgrid(cs, cs)      # ligne 0 = z = −MONDE/2, comme le terrain
 
 
 def peindre(sources):
@@ -59,7 +59,7 @@ for x, _, z, *_ in P["poleLights"]:
     dehors.append({"x": x, "z": z, "c": "chaud", "r": 7.5, "f": 1.0})
 for x, _, z, *_ in P["lanterns"]:
     dehors.append({"x": x, "z": z, "c": "chaud", "r": 4.5, "f": 0.85})
-for nom in ("decor", "batiments"):
+for nom in ("decor", "batiments", "archipel"):
     chemin = os.path.join(ROOT, "blender", f"lumieres-{nom}.json")
     if os.path.exists(chemin):
         for s in json.load(open(chemin)):

@@ -31,7 +31,7 @@ const ETIQUETTES = {
     peche: { fr: 'Pêcher', en: 'Go fishing' },
 }
 
-class Batiment extends Area
+export class Batiment extends Area
 {
     constructor(model, id, options = {})
     {

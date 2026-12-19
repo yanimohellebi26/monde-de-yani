@@ -75,6 +75,17 @@ for _i, (_n, _) in enumerate(PALETTE_PERSO):
     IDX[_n] = 127 - _i
 
 
+# Couleurs de l'archipel (blender/archipel.py : phare, labo IA, îlot) : cases 70 à 79.
+PALETTE_ARCHIPEL = [
+    ("phareBleu", "#2f5fc0"), ("phareRouge", "#c8463a"), ("betonLabo", "#eceff2"), ("betonLaboOmbre", "#cdd5de"),
+    ("chene", "#c8935a"), ("cheneFonce", "#a87644"), ("bleuLabo", "#3d6fd0"), ("serveur", "#2b3550"),
+    ("rocheIlot", "#7d8496"), ("lavandeIlot", "#9a86e0"),
+]
+CASE_ARCHIPEL = 70
+assert len(PALETTE) <= CASE_ARCHIPEL and CASE_ARCHIPEL + len(PALETTE_ARCHIPEL) <= 80
+IDX.update({n: CASE_ARCHIPEL + i for i, (n, _) in enumerate(PALETTE_ARCHIPEL)})
+
+
 def write_palette(path):
     """PNG 128×4 écrit à la main (pas de dépendance)"""
     w, h = 128, 4
@@ -82,6 +93,7 @@ def write_palette(path):
     cases = {i: c for i, (_, c) in enumerate(PALETTE)}
     cases.update({CASE_SALLES + i: c for i, (_, c) in enumerate(PALETTE_SALLES)})
     cases.update({127 - i: c for i, (_, c) in enumerate(PALETTE_PERSO)})
+    cases.update({CASE_ARCHIPEL + i: c for i, (_, c) in enumerate(PALETTE_ARCHIPEL)})
     rows = []
     for _ in range(h):
         row = bytearray([0])
