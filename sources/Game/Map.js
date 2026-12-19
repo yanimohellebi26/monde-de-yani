@@ -35,6 +35,7 @@ export class Map
         
         this.setLocations()
         this.setConsigne()
+        this.setLegende()
         this.setPlayer()
         this.setTexture()
 
@@ -131,6 +132,15 @@ export class Map
         ecrire()
         this.game.inputs.events.on('modeChange', ecrire)
         this.element.append(consigne)
+    }
+
+    /** Yani : la légende des étoiles dorées de la carte (scripts/carte.py en pose une sur chaque spot) */
+    setLegende()
+    {
+        const legende = document.createElement('p')
+        legende.className = 'legende'
+        legende.innerHTML = /* html */`<span class="etoile" aria-hidden="true">★</span> ${t({ fr: 'Coin tranquille à découvrir', en: 'Quiet spot to discover' })}`
+        this.element.append(legende)
     }
 
     ajouterBowling()
