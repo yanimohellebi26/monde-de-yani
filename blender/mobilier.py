@@ -241,9 +241,21 @@ def canape(w=1.9, col="bleuNuit", coussin="bleu"):
     return p, [((w, 0.9, 0.9), (0, 0, 0.45))]
 
 
-def tapis(w, d, col="rouge", bord="or"):
-    return [box("tapis", (w, d, 0.02), (0, 0, 0.01), bord),
-            box("tapis", (w - 0.2, d - 0.2, 0.025), (0, 0, 0.0125), col)], []
+def tapis(w, d, col="rouge", bord="or", motif=None):
+    """tapis posé sur le revêtement de sol (2 cm) : bordure, champ, et un motif central si demandé
+    (losange et filet d'une troisième couleur)"""
+    p = [box("tapis", (w, d, 0.032), (0, 0, 0.016), bord),
+         box("tapis", (w - 0.24, d - 0.24, 0.04), (0, 0, 0.02), col)]
+    if motif:
+        z = 0.046
+        q = [losange(0, 0, w * 0.22, d * 0.26, z, motif)]
+        e = 0.05
+        for (x0, y0, x1, y1) in ((-w / 2 + 0.3, -d / 2 + 0.3, w / 2 - 0.3, -d / 2 + 0.3 + e), (-w / 2 + 0.3, d / 2 - 0.3 - e, w / 2 - 0.3, d / 2 - 0.3),
+                                 (-w / 2 + 0.3, -d / 2 + 0.3, -w / 2 + 0.3 + e, d / 2 - 0.3), (w / 2 - 0.3 - e, -d / 2 + 0.3, w / 2 - 0.3, d / 2 - 0.3)):
+            q.append(rect(x0, y0, x1, y1, z, motif))
+        q.append(losange(0, 0, w * 0.1, d * 0.12, z + 0.005, bord))
+        p.append(nappe("motifTapis", q))
+    return p, []
 
 
 def plante(h=1.1, pot="brique", feuille="vert", r=0.42, genre=None):
@@ -532,7 +544,7 @@ def chevalet():
     return p, [((0.9, 0.6, 1.9), (0, 0.1, 0.95))]
 
 
-def potelets(n=3, ecart=1.3):
+def potelets(n=3, ecart=1.3, fleche=0.2):
     p = []
     for i in range(n):
         x = (i - (n - 1) / 2) * ecart
@@ -541,7 +553,7 @@ def potelets(n=3, ecart=1.3):
         p.append(sphere("tete", 0.05, (x, 0, 0.95), "or", subdiv=1))
         p.append(cyl("bague", 0.04, 0.03, (x, 0, 0.87), "or", verts=8))
         if i < n - 1:
-            p.append(corde((x + 0.03, 0, 0.87), (x + ecart - 0.03, 0, 0.87), 0.2, 0.024))
+            p.append(corde((x + 0.03, 0, 0.87), (x + ecart - 0.03, 0, 0.87), fleche, 0.024))
     return p, []
 
 
@@ -717,7 +729,12 @@ def cheminee():
     p = [box("corps", (1.8, 0.6, 1.3), (0, 0, 0.65), "pierreFonce", bevel=0.04),
          box("foyer", (1.0, 0.4, 0.75), (0, -0.15, 0.45), "nuit"),
          box("manteau", (2.0, 0.7, 0.12), (0, -0.05, 1.32), "boisFonce", bevel=0.03),
-         glow("feu", (0.6, 0.2, 0.35), (0, -0.2, 0.3), "emissiveOrangeRadialGradient"),
+         # le feu : un lit de braises et trois flammes de hauteurs inégales (avant : un pavé lumineux)
+         glow("braises", (0.62, 0.22, 0.06), (0, -0.2, 0.2), "emissiveOrangeRadialGradient"),
+         cyl("flamme", 0.11, 0.42, (-0.02, -0.2, 0.43), mat="emissiveOrangeRadialGradient", verts=6, r2=0.0),
+         cyl("flamme", 0.08, 0.3, (-0.2, -0.18, 0.37), mat="emissiveOrangeRadialGradient", verts=5, r2=0.0),
+         cyl("flamme", 0.085, 0.34, (0.18, -0.22, 0.39), mat="emissiveOrangeRadialGradient", verts=5, r2=0.0),
+         cyl("flammeCoeur", 0.05, 0.2, (-0.02, -0.23, 0.33), mat=LUMINEUX["or"], verts=5, r2=0.0),
          cyl("buche", 0.06, 0.6, (0, -0.2, 0.14), "ecorce", axis="X", verts=8),
          cyl("buche", 0.05, 0.5, (0.05, -0.12, 0.2), "ecorce", axis="X", verts=8, rot=(0, 0, 0.3))]
     for k in range(3):
@@ -837,19 +854,93 @@ def gachapon(col="rouge"):
     return p, [((0.5, 0.45, 1.27), (0, 0, 0.64))]
 
 
-def lanterne_papier(col="emissiveOrangeRadialGradient", r=0.28):
-    return [sphere("lanterne", r, (0, 0, 0), mat=col, subdiv=2, scale=(1, 1, 1.25)),
-            cyl("bague", r * 0.5, 0.06, (0, 0, r * 1.22), "noir", verts=10),
-            cyl("bague", r * 0.5, 0.06, (0, 0, -r * 1.22), "noir", verts=10)]
+def lanterne_papier(col="emissiveOrangeRadialGradient", r=0.28, cordon=0.0):
+    """lanterne de papier (chōchin) : le globe de papier, ses cercles de bambou, deux coiffes de bois, un pompon ;
+    cordon = longueur du cordon qui la suspend (0 : lanterne posée)"""
+    p = [sphere("lanterne", r, (0, 0, 0), mat=col, subdiv=2, scale=(1, 1, 1.25)),
+         cyl("coiffe", r * 0.5, 0.07, (0, 0, r * 1.22), "noir", verts=10),
+         cyl("coiffe", r * 0.5, 0.07, (0, 0, -r * 1.22), "noir", verts=10)]
+    for k in (-2, -1, 0, 1, 2):
+        z = k * r * 0.4
+        rr = r * math.sqrt(max(0.05, 1 - (z / (r * 1.25)) ** 2)) + 0.004
+        p.append(cyl("cercle", rr, 0.014, (0, 0, z), "boisFonce", verts=12, caps=False))
+    if cordon:
+        p.append(cyl("cordon", 0.014, cordon, (0, 0, r * 1.25 + cordon / 2), "noir", verts=5, caps=False))
+        p.append(cyl("crochet", 0.03, 0.03, (0, 0, r * 1.25 + cordon), "noir", verts=6))
+        p.append(cyl("pompon", 0.03, 0.14, (0, 0, -r * 1.25 - 0.1), "rouge", verts=6, r2=0.012))
+    return p
 
 
-def toro():
-    """lanterne de pierre"""
-    return [box("base", (0.5, 0.5, 0.15), (0, 0, 0.075), "pierreFonce", bevel=0.03),
-            cyl("fut", 0.1, 0.6, (0, 0, 0.45), "pierre", verts=8),
-            box("foyer", (0.4, 0.4, 0.32), (0, 0, 0.9), "pierre", bevel=0.03),
-            glow("lumiere", (0.26, 0.42, 0.2), (0, 0, 0.9), "emissiveOrangeRadialGradient"),
-            frustum_toit()], [((0.5, 0.5, 1.3), (0, 0, 0.65))]
+def toro(lumiere="emissiveOrangeRadialGradient"):
+    """lanterne de pierre (tōrō) : socle à six pans, fût, plateau, chambre de lumière à quatre montants, toit
+    évasé aux coins relevés, joyau au sommet, un peu de mousse au pied et sur le toit"""
+    from lib import frustum
+    p = [cyl("socle", 0.3, 0.12, (0, 0, 0.06), "pierreFonce", verts=6, r2=0.26),
+         cyl("fut", 0.1, 0.52, (0, 0, 0.38), "pierre", verts=6, r2=0.085),
+         cyl("plateau", 0.16, 0.08, (0, 0, 0.68), "pierreFonce", verts=6, r2=0.26),
+         box("chambreBas", (0.4, 0.4, 0.04), (0, 0, 0.74), "pierre"),
+         glow("lumiere", (0.24, 0.24, 0.22), (0, 0, 0.87), lumiere),
+         box("chambreHaut", (0.4, 0.4, 0.04), (0, 0, 1.0), "pierre"),
+         frustum("toit", 0.78, 0.78, 0.2, 0.2, 0.2, (0, 0, 1.02), "pierreFonce"),
+         box("larmier", (0.8, 0.8, 0.03), (0, 0, 1.02), "pierre"),
+         cyl("col", 0.06, 0.06, (0, 0, 1.25), "pierre", verts=6),
+         sphere("joyau", 0.075, (0, 0, 1.33), "pierreFonce", subdiv=1, scale=(1, 1, 1.25)),
+         sphere("mousse", 0.14, (0.16, -0.14, 0.05), "mousse", subdiv=1, scale=(1.2, 1, 0.45), smooth=False),
+         sphere("mousse", 0.12, (-0.2, 0.1, 0.04), "mousse", subdiv=1, scale=(1.1, 1, 0.4), smooth=False),
+         sphere("mousse", 0.1, (-0.18, -0.2, 1.1), "mousse", subdiv=1, scale=(1.3, 1, 0.35), smooth=False)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(box("montant", (0.06, 0.06, 0.24), (sx * 0.16, sy * 0.16, 0.87), "pierre"))
+            o = box("coin", (0.16, 0.07, 0.05), (sx * 0.36, sy * 0.36, 1.07), "pierreFonce")
+            o.rotation_euler = (0, -sx * 0.5, sx * sy * PI / 4)
+            p.append(o)
+    return p, [((0.6, 0.6, 1.4), (0, 0, 0.7))]
+
+
+def noren(larg=1.7, haut=0.72, pans=3, col="indigo"):
+    """noren : une tringle de bambou sur deux consoles, des pans de tissu plissés (trois plis par pan, en accordéon),
+    un emblème blanc sur le pan du milieu (un cercle et trois vagues). Face -y, la tringle en z = 0"""
+    p = [cyl("tringle", 0.03, larg + 0.5, (0, -0.06, 0), "boisClair", axis="X", verts=8)]
+    for sx in (-1, 1):
+        p.append(cyl("noeud", 0.036, 0.03, (sx * (larg / 2 + 0.1), -0.06, 0), "bois", axis="X", verts=8))
+        p.append(cyl("noeud", 0.036, 0.03, (sx * larg * 0.2, -0.06, 0), "bois", axis="X", verts=8))
+        p.append(box("console", (0.06, 0.12, 0.1), (sx * (larg / 2 + 0.2), -0.02, 0.0), "boisFonce"))
+    lp = larg / pans
+    q = []
+    plis = 4
+    for i in range(pans):
+        x0 = -larg / 2 + i * lp + 0.02
+        x1 = x0 + lp - 0.04
+        for k in range(plis):
+            xa, xb = x0 + (x1 - x0) * k / plis, x0 + (x1 - x0) * (k + 1) / plis
+            ya, yb = (-0.085, -0.045) if k % 2 == 0 else (-0.045, -0.085)
+            # le bas des pans s'écarte un peu et finit à des hauteurs légèrement différentes : du tissu, pas une planche
+            bas = -haut + 0.03 * ((i + k) % 2)
+            q.append(([(xa, ya, bas), (xb, yb, bas), (xb, yb, -0.02), (xa, ya, -0.02)], col))
+        # passants : trois boucles de tissu sur la tringle
+        for k in range(3):
+            xm = x0 + (x1 - x0) * (k + 0.5) / 3
+            q.append(([(xm - 0.04, -0.095, -0.03), (xm + 0.04, -0.095, -0.03), (xm + 0.04, -0.095, 0.035), (xm - 0.04, -0.095, 0.035)], col))
+    p.append(nappe("norenTissu", q))
+    # emblème : un anneau et trois vagues, devant le pan du milieu
+    p.append(torus("embleme", 0.13, 0.016, (0, -0.092, -haut * 0.48), "blanc", rot=(PI / 2, 0, 0), major=16, minor=3))
+    for k in range(3):
+        pts = [(-0.085 + t * 0.17 / 6, -0.094, -haut * 0.48 - 0.05 + k * 0.045 + 0.014 * math.sin(t * PI / 1.5)) for t in range(7)]
+        p.append(tube_courbe("vague", pts, 0.007, "blanc", cotes=3))
+    return p
+
+
+def sprite(lignes, pixel, couleurs, y=0.0):
+    """dessin en pixels (affiche d'arcade) : une nappe de petits carrés face à -y. lignes = chaînes, un caractère
+    par pixel ; couleurs = {caractère: couleur de palette} ; les autres caractères sont vides"""
+    q = []
+    h, w = len(lignes), max(len(l) for l in lignes)
+    for j, ligne in enumerate(lignes):
+        for i, ch in enumerate(ligne):
+            if ch in couleurs:
+                x0, z1 = (i - w / 2) * pixel, (h / 2 - j) * pixel
+                q.append(([(x0, y, z1 - pixel), (x0 + pixel, y, z1 - pixel), (x0 + pixel, y, z1), (x0, y, z1)], couleurs[ch]))
+    return nappe("sprite", q)
 
 
 def frustum_toit():
@@ -939,8 +1030,19 @@ def tapis_danse():
     for (x, y, c) in ((0, 0.45, "emissiveBlueRadialGradient"), (0, -0.45, "emissivePurpleRadialGradient"),
                       (-0.45, 0, "emissiveGreenRadialGradient"), (0.45, 0, "emissiveOrangeRadialGradient")):
         p.append(glow("fleche", (0.38, 0.38, 0.03), (x, y, 0.11), c))
-    p += [box("barre", (0.05, 0.05, 1.0), (-0.7, 0.7, 0.6), "noir"), box("barre", (0.05, 0.05, 1.0), (0.7, 0.7, 0.6), "noir"),
-          box("barre", (1.45, 0.05, 0.05), (0, 0.7, 1.1), "noir")]
+    # rambarde de tube chromé, et l'écran du jeu : quatre flèches qui montent vers leurs cibles
+    p.append(tube_courbe("rambarde", [(-0.7, 0.7, 0.1), (-0.7, 0.7, 1.0), (-0.6, 0.7, 1.1), (0.6, 0.7, 1.1), (0.7, 0.7, 1.0), (0.7, 0.7, 0.1)], 0.035, "chrome", cotes=6))
+    p += [box("mat", (0.1, 0.1, 1.5), (0, 0.84, 0.85), "noir"),
+          box("ecranCadre", (1.3, 0.1, 0.8), (0, 0.84, 1.75), "noir", bevel=0.02),
+          box("ecranFond", (1.2, 0.02, 0.7), (0, 0.785, 1.75), "nuit")]
+    fleches = (("emissiveGreenRadialGradient", PI / 2), ("emissiveBlueRadialGradient", PI), ("emissivePurpleRadialGradient", 0.0), ("emissiveOrangeRadialGradient", -PI / 2))
+    for k, (mat, a) in enumerate(fleches):
+        x = -0.42 + k * 0.28
+        # la cible en haut (un contour gris), la flèche lumineuse qui monte
+        p.append(box("cible", (0.2, 0.012, 0.2), (x, 0.772, 1.96), "gris", rot=(0, PI / 4, 0)))
+        o = cyl("fleche", 0.11, 0.014, (x, 0.765, 1.52 + 0.1 * ((k * 2) % 3)), mat=mat, axis="Y", verts=3)
+        o.rotation_euler = (0, a, 0)
+        p.append(o)
     return p, [((1.5, 1.5, 0.12), (0, 0, 0.06))]
 
 
