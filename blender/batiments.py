@@ -25,7 +25,7 @@ import bmesh  # noqa: E402
 import bpy  # noqa: E402
 from mathutils import Matrix, Vector  # noqa: E402
 
-from lib import (LAYOUT, LUMINEUX, REPLI, ROOT, box, ceinture, collider, colorize, cyl, ecrire_lumieres, empty, export, face_uv,  # noqa: E402
+from lib import (LAYOUT, LUMINEUX, REPLI, ROOT, VITRES, box, ceinture, collider, colorize, cyl, ecrire_lumieres, empty, export, face_uv,  # noqa: E402
                  frustum, gable, glow, image_plane, langues, lumiere, materiau_repli, merge, new_object, place, polar, put, reset,
                  sphere, texte, texte2, torus, tris, tube, write_palette)
 import mobilier as M  # noqa: E402
@@ -262,18 +262,19 @@ class Bat:
         self.bas.append(box("paillasson", (DW, 0.6, 0.02), (0, -hd - 0.3, F + 0.01), "cuir"))
         self.lum_dehors(0, -hd - 1.0, "or", 3.6, 0.7)
 
-    def verre(self, allumee=None):
-        """nom du matériau de la prochaine vitre : vitreA (allumée la nuit) pour trois vitres sur cinq, sinon vitreB"""
+    def verre(self, allumee=None, teinte="or"):
+        """nom du matériau de la prochaine vitre : emissiveVitre* (allumée la nuit) pour trois vitres sur cinq,
+        sinon la variante B (elle reste éteinte). teinte : "or" (crème), "rose" ou "cyan" pour la couleur de nuit"""
         if allumee is None:
             allumee = "ABAAB"[self.nv % 5] == "A"
         self.nv += 1
-        return "vitreA" if allumee else "vitreB"
+        return VITRES.get(teinte, VITRES["or"]) + ("" if allumee else "B")
 
     def window(self, face, u, zc, ww, wh, cadre="blanc", verre=None, arc=False, croisillon=True, appui=True, allumee=None, teinte="or"):
         """fenêtre : un cadre épais qui sort de 13 cm du mur, le verre 9 cm en retrait du cadre (l'embrasure fait
-        une ombre), des meneaux devant le verre. Le verre est vitreA ou vitreB : le jeu les relie au jour et à la
+        une ombre), des meneaux devant le verre. Le verre est emissiveVitre* ou sa variante B : le jeu les relie au jour et à la
         nuit (le paramètre « verre » des anciens appels, un matériau lumineux, n'est plus utilisé)."""
-        mat = self.verre(allumee)
+        mat = self.verre(allumee, teinte)
         ep, sail = 0.12, 0.13          # largeur du cadre, saillie devant le mur
         yv = -0.04                     # le verre, 4 cm devant le mur (les murs sont pleins) et 9 cm derrière le cadre
         yc = -sail / 2
@@ -299,7 +300,7 @@ class Bat:
         put(p, P, rz)
         self.haut.extend(p)
         # seules les vitres allumées la nuit font un halo sur le parvis
-        if mat == "vitreA":
+        if not mat.endswith("B"):
             self.lum_dehors(P[0] + math.sin(rz) * 1.5, P[1] - math.cos(rz) * 1.5, teinte, 3.2 + ww * 0.6, 0.6)
 
     def baie(self, ww, wh, P, cadre="ardoise", allumee=None, meneaux=1, ep=0.07):

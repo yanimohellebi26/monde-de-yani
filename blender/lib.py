@@ -539,10 +539,15 @@ LUMINEUX = {"blanc": "emissiveEnseigneBlanc", "or": "emissiveEnseigneOr", "rose"
             "cyan": "emissiveEnseigneCyan", "rouge": "emissiveEnseigneRouge", "vert": "emissiveEnseigneVert",
             "ecran": "emissiveEcran", "eau": "eauPiscine"}
 
-# Matériaux reliés au cycle jour/nuit par le jeu. Le GLB porte une couleur de base : si le jeu ne connaît pas
-# le nom, il en fait un matériau éclairé de cette couleur (Materials.getFromName), c'est le repli.
-#   vitreA : vitre allumée la nuit ; vitreB : vitre qui reste éteinte ; emissiveLanterne : lampe du dehors.
-REPLI = {"vitreA": "#86a9cc", "vitreB": "#86a9cc", "emissiveLanterne": "#e8d3a8"}
+# Matériaux reliés au cycle jour/nuit par le jeu (sources/yani/Vitres.js). Le GLB porte une couleur de base :
+# si le jeu ne connaît pas le nom, il en fait un matériau éclairé de cette couleur (Materials.getFromName),
+# c'est le repli.
+#   emissiveVitre, emissiveVitreRose, emissiveVitreBleue : vitres allumées la nuit (crème, rose, bleutée) ;
+#   les mêmes noms suivis de B : vitres qui restent éteintes ; emissiveLanterne : lampe du dehors.
+VITRES = {"or": "emissiveVitre", "rose": "emissiveVitreRose", "cyan": "emissiveVitreBleue", "ecran": "emissiveVitreBleue"}
+REPLI = {"emissiveLanterne": "#e8d3a8"}
+for _nom in VITRES.values():
+    REPLI[_nom] = REPLI[_nom + "B"] = "#86a9cc"
 
 
 def materiau_repli(name):
