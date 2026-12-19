@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, Discard, float, Fn, If, luminance, mix, positionWorld, sin, texture, time, uniform, vec3, vec4 } from 'three/tsl'
+import { color, float, Fn, luminance, mix, positionWorld, sin, texture, time, uniform, vec3, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
 
 /**
@@ -8,8 +8,8 @@ import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
  * Sprint 4 (Yani : « les couleurs fluo un peu partout, surtout pour les écritures, ça rend vraiment mal ») :
  * - enseigneLettre : lettres peintes des enseignes modélisées. La couleur de la palette, éclairée comme le
  *   décor le jour ; la nuit, la lumière chaude d'une applique s'y ajoute, sans dépasser le seuil du bloom (1).
- * - enseigneRetro, enseigneRetroFroid : le contour derrière les lettres en relief. Absent de jour (écarté
- *   dans le shader) ; il apparaît au crépuscule et devient la nuit une lueur douce, chaude ou blanc bleuté.
+ * - enseigneRetro, enseigneRetroFroid : le contour derrière les lettres en relief. Éteint depuis le sprint 5,
+ *   de jour comme de nuit (sa lueur empâtait les lettres la nuit) : le matériau n'est plus dessiné.
  * - emissiveEnseigne* : les anciennes lettres lumineuses. Il n'en reste que sur de petits objets (voyants,
  *   hologrammes, étoiles au sol) : couleurs désaturées et intensité sous le seuil du bloom, au lieu d'une
  *   couleur divisée par sa luminance (le rose sortait à 2,9 en rouge, d'où l'effet fluo).
@@ -37,9 +37,9 @@ const DEGRADES = [
     [ 'emissiveRedRadialGradient',    '#f4b4a4', '#c4483c', 1.0 ],
 ]
 
-// lumière d'applique ajoutée la nuit aux lettres peintes, lueur des contours rétroéclairés
+// lumière d'applique ajoutée la nuit aux lettres peintes ; contours rétroéclairés (éteints depuis le sprint 5)
 const APPLIQUE = '#ffd9a8'
-const RETRO = [ [ 'enseigneRetro', '#ffc98a', 0.8 ], [ 'enseigneRetroFroid', '#dfe9f5', 0.75 ] ]
+const RETRO = [ [ 'enseigneRetro' ], [ 'enseigneRetroFroid' ] ]
 
 export function creerMateriauxYani(materials)
 {
@@ -78,18 +78,14 @@ export function creerMateriauxYani(materials)
     })()
     materials.save('enseigneLettre', lettre)
 
-    for(const [ nom, teinte, force ] of RETRO)
+    // Sprint 5 : le contour rétroéclairé n'est plus allumé, ni de jour ni de nuit. Sa lueur crème avait la teinte et
+    // la clarté des lettres éclairées : de nuit, lettres et contour se fondaient en une seule forme empâtée, et
+    // BIBLIOTHÈQUE, DISQUES, MUSÉE, DRIVE-IN ou LE MONDE DE YANI ne se lisaient plus. Les lettres restent éclairées
+    // par l'applique (enseigneLettre) ; le contour, qui débordait des lettres de 4,5 à 8 %, n'est plus dessiné.
+    for(const [ nom ] of RETRO)
     {
-        const retro = new MeshDefaultMaterial({ colorNode: palette })
-        const retroSortie = retro.outputNode
-        retro.outputNode = Fn(() =>
-        {
-            // de jour, le contour n'existe pas (les lettres seules, avec leur ombre portée) ; il naît au crépuscule
-            If(allumage.lessThan(0.3), () => { Discard() })
-            const sortie = retroSortie.toVar()
-            sortie.rgb.assign(mix(sortie.rgb, color(teinte).mul(force), allumage.sub(0.3).div(0.7).clamp(0, 1)))
-            return sortie
-        })()
+        const retro = new THREE.MeshBasicNodeMaterial()
+        retro.visible = false
         materials.save(nom, retro)
     }
 
