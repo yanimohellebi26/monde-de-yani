@@ -88,8 +88,39 @@ def near_building(x, z, margin):
 taken = []  # (x, z, rayon) déjà occupés
 
 
+# sprint 4 : ni sur une pente raide (falaises, rampes, talus), ni dans un rocher du relief
+if RELIEF is not None:
+    _gz, _gx = np.gradient(RELIEF, SIZE / RELIEF.shape[0])
+    PENTE = np.hypot(_gx, _gz)
+else:
+    PENTE = None
+ROCHERS_RELIEF = [(o[1], o[2], max(o[5], o[6]) / 2 + 0.6) for o in GEN.get("falaises", [])]
+
+
+RAMPES = GEN.get("rampes", [])
+
+
+def sur_rampe(x, z, marge=1.5):
+    for ax, az, bx, bz, w in RAMPES:
+        l2 = (bx - ax) ** 2 + (bz - az) ** 2 or 1e-9
+        t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2))
+        if math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az)) < w / 2 + marge:
+            return True
+    return False
+
+
+def terrain_praticable(x, z, rad=0.0):
+    if PENTE is not None and float(ile.echantillon(PENTE, x, z)) > 0.5:
+        return False
+    if sur_rampe(x, z, 1.0 + rad):
+        return False
+    return all((x - rx) ** 2 + (z - rz) ** 2 > (rr + rad) ** 2 for rx, rz, rr in ROCHERS_RELIEF)
+
+
 def free(x, z, rad, spots=True):
     if spots and dans_spot(x, z, min(rad, 2.0)):
+        return False
+    if not terrain_praticable(x, z, min(rad, 1.0)):
         return False
     return all((x - px) ** 2 + (z - pz) ** 2 > (rad + pr) ** 2 for px, pz, pr in taken)
 
@@ -241,9 +272,18 @@ def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tri
         n += 1
 
 
+# distance aux trajets (routes, chemins, parvis, ponts, place, circuit, stade : scripts/degagements.py)
+import degagements  # noqa: E402
+
+DEGAGEMENT = 2.5
+CHAMP = degagements.champ(0.5)
+
+
 # ---------- éclairage d'abord (il doit suivre les routes) ----------
 def poser_lampadaire(x, z, herbe=0.0):
     if dans_spot(x, z, 0.3):
+        return False
+    if degagements.lire_champ(CHAMP, x, z) < DEGAGEMENT + 0.6:
         return False
     if near_building(x, z, 1.5) or not free(x, z, 3.5, spots=False) or not loin_eau(x, z, 1.5) or not hors_route(x, z, False):
         return False
@@ -259,12 +299,18 @@ for route in ROUTES:
         continue
     for i, (x, z, dx, dz) in enumerate(reseau.le_long(route["pts"], 16, 8)):
         cote = 1 if i % 2 else -1
-        off = route["w"] / 2 + 1.2
-        poser_lampadaire(x - dz * off * cote, z + dx * off * cote)
+        # sprint 4 : le fût (0,28 m) à 2,5 m du bord de la chaussée, comme la marge des arbres (il était à 1 m :
+        # on le prenait en coupant un virage)
+        for off, glisse in ((2.8, 0), (2.8, 2.5), (2.8, -2.5), (3.6, 0), (3.6, 4.0), (3.6, -4.0)):
+            off = route["w"] / 2 + off
+            if poser_lampadaire(x - dz * off * cote + dx * glisse, z + dx * off * cote + dz * glisse):
+                break
 # projecteurs le long du circuit, à l'extérieur
 for i, (x, z, dx, dz) in enumerate(reseau.le_long(CIRCUIT["pts"] + CIRCUIT["pts"][:1], 24, 12)):
-    off = CIRCUIT["w"] / 2 + 2.4
-    poser_lampadaire(x + dz * off, z - dx * off)
+    for off, glisse in ((2.8, 0), (2.8, 3.0), (2.8, -3.0), (3.6, 0)):
+        off = CIRCUIT["w"] / 2 + off
+        if poser_lampadaire(x + dz * off + dx * glisse, z - dx * off + dz * glisse):
+            break
 # la place centrale a ses propres lampadaires, noir et or (blender/place.py)
 # lanternes aux coins du parvis de chaque bâtiment
 for b in BATIMENTS:
@@ -390,11 +436,11 @@ scatter("birch", 4, 2.6, need=0.3, margin=3, tries=20000, eau=2.5, where=et(biom
 scatter("birch", 24, 2.5, need=0.5, margin=3, tries=40000, where=biome("automne"))
 scatter("oakAutumn", 22, 2.7, need=0.5, margin=4, tries=40000, where=biome("automne"))
 scatter("oak", 3, 3.2, need=0.55, margin=4, tries=20000, where=biome("automne", 0.7))
-scatter("oak", 10, 3.2, need=0.55, margin=4, tries=30000, where=biome("crique", 0.6))
-scatter("bushesAutumn", 50, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000, where=biome("automne"))
-scatter("bushesSakura", 30, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.7, 0.9), eau=2.0, tries=30000, where=biome("sakura"))
+scatter("oak", 10, 3.2, need=0.55, margin=4, tries=60000, where=biome("crique", 0.6))
+scatter("bushesAutumn", 50, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=90000, where=biome("automne"))
+scatter("bushesSakura", 30, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.7, 0.9), eau=2.0, tries=90000, where=biome("sakura"))
 scatter("lavender", 40, 1.1, need=0.3, margin=2.0, y=0.42, scale=(0.5, 0.66), eau=2.0, tries=30000, where=biome("crique"))
-scatter("bushes", 115, 1.3, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=30000,
+scatter("bushes", 115, 1.3, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=90000,
         where=lambda x, z: rnd.random() < (0.25 if biome("automne", 0.6)(x, z) or biome("sakura", 0.6)(x, z) else 1.0))
 scatter("flowers", 190, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
@@ -475,30 +521,189 @@ for i in range(16):
     r = 0.82 * float(ile.rayon_cote(np.array(a))) - 8
     out["tornado"].append([round(r * math.sin(a), 2), 3.27, round(-r * math.cos(a), 2), 0, 1])
 
-# rien de solide sur un point d'apparition : la voiture tomberait dessus
+# rien de solide sur un point d'apparition : la voiture tomberait dessus (les arbres et les buissons sont déplacés
+# plus bas, le reste est retiré)
 SOLIDES = {"oak": 3.0, "birch": 2.5, "cherry": 3.0, "platane": 3.0, "pine": 2.8, "oakAutumn": 3.0, "poleLights": 3.5, "lanterns": 3.0, "benches": 3.5,
            "fences": 3.5, "bricks": 4.0, "crates": 4.0}
+VEGETAUX = ("oak", "birch", "cherry", "pine", "oakAutumn", "bushes", "bushesAutumn", "bushesSakura", "lavender")
 for k, r in SOLIDES.items():
+    if k in VEGETAUX:
+        continue
     avant = len(out[k])
     out[k] = [o for o in out[k] if all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > r for rp in out["respawns"])]
     if len(out[k]) != avant:
         print(f"retiré près d'un point d'apparition : {avant - len(out[k])} {k}")
 
-# l'allée devant chaque porte reste dégagée : un arbre entre la caméra et la voiture garée
-# cachait la voiture et le panneau « Entrer » (vu devant le musée)
-def dist_segment(x, z, ax, az, bx, bz):
-    dx, dz = bx - ax, bz - az
-    t = max(0.0, min(1.0, ((x - ax) * dx + (z - az) * dz) / ((dx * dx + dz * dz) or 1)))
-    return math.hypot(x - ax - t * dx, z - az - t * dz)
+# ---------- sprint 4 : une marge sans arbre le long de tout ce qui se roule ----------
+# Routes, chemins, allées et parvis des portes, ponts et leurs approches, circuit et voie des stands, entrées du
+# Car-Foot, piste d'athlétisme (scripts/degagements.py). Un arbre ou un buisson dont le collider (le feuillage
+# pour un buisson) arrive à moins de DEGAGEMENT mètres du bord est déplacé au plus près, hors de cette marge, dans
+# le même biome : l'île garde autant d'arbres. Les platanes de la place sont posés à la main sur la promenade,
+# entre les bancs : ils restent.
+RAYON_COLLIDER = {k: v[0] for k, v in degagements.RAYONS.items()}
+RAYON_COLLIDER.update(degagements.BUISSONS)
+ECART = {"oak": 2.6, "birch": 2.2, "cherry": 2.4, "pine": 1.8, "oakAutumn": 2.4, "platane": 2.6,
+         "bushes": 1.2, "bushesAutumn": 1.2, "bushesSakura": 1.2, "lavender": 1.0}
+_dom = None
+if BIOMES:
+    _noms = list(BIOMES.keys())
+    _dom = np.argmax(np.stack([BIOMES[n] for n in _noms]), 0)
 
 
-ALLEES = [r["pts"] for r in ROUTES if r["type"] == "allee"]
-for k, r in {"oak": 5.0, "birch": 4.5, "cherry": 5.0, "pine": 4.5, "oakAutumn": 5.0, "bushes": 3.0, "bushesAutumn": 3.0,
-             "bushesSakura": 3.0, "lavender": 2.5}.items():
-    avant = len(out[k])
-    out[k] = [o for o in out[k] if all(dist_segment(o[0], o[2], *pts[0], *pts[-1]) > r for pts in ALLEES)]
-    if len(out[k]) != avant:
-        print(f"retiré le long des allées : {avant - len(out[k])} {k}")
+def biome_dominant(x, z):
+    return -1 if _dom is None else int(ile.echantillon(_dom, x, z))
+
+
+def loin_circuit(x, z):
+    return float(np.min(np.hypot(_cp[:, 0] - x, _cp[:, 1] - z)))
+
+
+def besoin(k, o):
+    return DEGAGEMENT + RAYON_COLLIDER[k] * o[4] + 0.25      # + 0,25 : la grille du champ fait 0,5 m
+
+
+def trop_pres(k, o):
+    if degagements.lire_champ(CHAMP, o[0], o[2]) < besoin(k, o):
+        return True
+    return any(math.hypot(o[0] - rp[1], o[2] - rp[3]) < SOLIDES.get(k, 2.0) for rp in out["respawns"])
+
+
+def autres_objets(sauf):
+    for k2 in VEGETAUX + ("platane",):
+        for o2 in out[k2]:
+            if o2 is not sauf:
+                yield k2, o2
+
+
+AUTRES_SOLIDES = [(o[0], o[2]) for k2 in ("poleLights", "lanterns", "benches", "fences", "bricks", "crates") for o in out[k2]]
+AUTRES_SOLIDES += [(o[0], o[1]) for liste in GEN.get("vegetation", {}).values() for o in liste]
+
+
+def place_valide(k, o, x, z, b0, circ0):
+    if not (-HALF + 6 < x < HALF - 6 and -HALF + 6 < z < HALF - 6):
+        return False
+    essai = [x, o[1], z, o[3], o[4]]
+    if trop_pres(k, essai) or not terrain_praticable(x, z, 0.8) or not loin_eau(x, z, 2.0) or near_building(x, z, 2.5) or dans_spot(x, z, 1.0):
+        return False
+    if sample(x, z, 0) > 0.1 or sample(x, z, 2) > 0.05 or (k != "pine" and sample(x, z, 1) < 0.25):
+        return False
+    if biome_dominant(x, z) != b0 or loin_circuit(x, z) < min(circ0, 9.0):
+        return False
+    if any((x - a) ** 2 + (z - c) ** 2 < 2.0 ** 2 for a, c in AUTRES_SOLIDES):
+        return False
+    return all((x - o2[0]) ** 2 + (z - o2[2]) ** 2 > (0.8 * (ECART[k] + ECART.get(k2, 2.6))) ** 2 for k2, o2 in autres_objets(o))
+
+
+deplaces, retires = {}, {}
+_PL = L["place"]
+
+
+def sur_promenade(x, z):
+    """les platanes posés à la main sur la promenade de la place"""
+    return abs(x - _PL["x"]) < _PL["demiX"] + 4 and abs(z - _PL["z"]) < _PL["demiZ"] + 4
+
+
+for k in VEGETAUX + ("platane",):
+    garde = []
+    for o in out[k]:
+        if (k == "platane" and sur_promenade(o[0], o[2])) or (not trop_pres(k, o) and terrain_praticable(o[0], o[2], 0.8)):
+            garde.append(o)
+            continue
+        b0, circ0 = biome_dominant(o[0], o[2]), loin_circuit(o[0], o[2])
+        trouve = None
+        for i in range(1, 30):
+            d = 0.75 * i
+            for j in range(max(8, int(d * 4))):
+                a = j / max(8, int(d * 4)) * math.tau
+                x, z = o[0] + math.cos(a) * d, o[2] + math.sin(a) * d
+                if place_valide(k, o, x, z, b0, circ0):
+                    trouve = (x, z)
+                    break
+            if trouve:
+                break
+        if trouve:
+            o[0], o[2] = round(trouve[0], 2), round(trouve[1], 2)
+            garde.append(o)
+            deplaces[k] = deplaces.get(k, 0) + 1
+        else:
+            retires[k] = retires.get(k, 0) + 1
+    out[k] = garde
+# ceux qui n'ont pas trouvé de place à moins de 22 m repoussent ailleurs dans leur biome, loin des trajets
+_REPOUSSE = {"bushes": (1.3, 0.65, (0.75, 0.95), None), "bushesAutumn": (1.3, 0.65, (0.75, 0.95), "automne"),
+             "bushesSakura": (1.3, 0.65, (0.7, 0.9), "sakura"), "lavender": (1.1, 0.42, (0.5, 0.66), "crique"),
+             "oak": (3.2, 0.0, (0.85, 1.15), None), "birch": (2.5, 0.0, (0.85, 1.15), None),
+             "cherry": (2.6, 0.0, (0.85, 1.15), "sakura"), "oakAutumn": (2.7, 0.0, (0.85, 1.15), "automne"),
+             "pine": (2.0, 0.0, (0.8, 1.3), "pinede")}
+for k, n in retires.items():
+    _r, _y, _s, _b = _REPOUSSE[k]
+    _loin = (lambda k: lambda x, z: degagements.lire_champ(CHAMP, x, z) > DEGAGEMENT + RAYON_COLLIDER[k] * 1.3 + 0.3)(k)
+    scatter(k, n, _r, need=0.45, margin=2.5, y=_y, scale=_s, eau=2.0, tries=30000, where=et(biome(_b), _loin) if _b else _loin)
+# la forêt ne doit pas maigrir : le relief (falaises, rochers) et le dégagement des routes changent le tirage au
+# sort, donc on complète chaque essence jusqu'au compte du sprint 3 (dans son biome, loin des trajets)
+CIBLES = {"oak": 14, "birch": 24, "cherry": 24, "platane": 7, "pine": 27, "oakAutumn": 16, "bushes": 72,
+          "bushesAutumn": 50, "bushesSakura": 30, "lavender": 40, "flowers": 135}
+_REPOUSSE.update({"platane": (3.0, 0.0, (1.0, 1.2), "centre"), "flowers": (0.8, 0.38, (3.14, 3.14), None)})
+completes = {}
+for k, n in CIBLES.items():
+    manque = n - len(out[k])
+    if manque <= 0:
+        continue
+    _r, _y, _s, _b = _REPOUSSE[k]
+    _loin = (lambda k: lambda x, z: degagements.lire_champ(CHAMP, x, z) > DEGAGEMENT + RAYON_COLLIDER.get(k, 0.3) * 1.3 + 0.3)(k)
+    avant_ = len(out[k])
+    _ou = et(biome(_b), _loin) if _b else _loin
+    if k == "pine":
+        _ou = et(_ou, loin_piste)
+    # l'île est pleine à ce stade : un arbre ajouté peut se serrer un peu plus contre ses voisins
+    scatter(k, manque, min(_r, 2.0), need=0.3 if k != "pine" else -1, margin=2.0, y=_y, scale=_s, eau=1.5, tries=60000, where=_ou,
+            large=k != "flowers")
+    if len(out[k]) < n and k in ("pine", "oakAutumn", "platane", "cherry"):
+        # biome plein : en lisière (poids du biome 0,25), et les pins aussi dans la crique (des pins maritimes)
+        _bio = (lambda x, z: biome("pinede", 0.25)(x, z) or biome("crique", 0.5)(x, z)) if k == "pine" else biome(_b, 0.12)
+        scatter(k, n - len(out[k]), min(_r, 1.8), need=0.25, margin=2.0, y=_y, scale=_s, eau=1.5, tries=150000,
+                where=et(_bio, _loin, loin_piste))
+    completes[k] = len(out[k]) - avant_
+print("complétés jusqu'aux comptes du sprint 3 :", completes)
+print("dégagement des trajets : déplacés", deplaces, "; sans place à moins de 22 m, replantés ailleurs", retires)
+
+# ---------- sprint 4 : petit décor des biomes (blender/biomes.py, decor()) ----------
+# Sans collision : fougères, champignons et pierres moussues dans la pinède, feuilles mortes dans le campus
+# d'automne, pétales et fleurs blanches sous les cerisiers, coquillages, galets et oyats dans la crique.
+# [genre, x, y, z, lacet, échelle] dans blender/decor-biomes.json.
+DECOR_BIOMES = {
+    "pinede": (110, [("fougere", 0.45), ("champignon", 0.2), ("caillouMousse", 0.35)]),
+    "automne": (130, [("feuilles", 0.55), ("champignonBrun", 0.15), ("caillou", 0.3)]),
+    "sakura": (110, [("petales", 0.55), ("fleursBlanches", 0.25), ("caillou", 0.2)]),
+    "crique": (130, [("coquillage", 0.35), ("galet", 0.35), ("oyat", 0.3)]),
+    "centre": (30, [("fleursBlanches", 0.5), ("caillou", 0.5)]),
+}
+rnd_d = random.Random(404)
+decor = []
+for bio_, (n_, genres) in DECOR_BIOMES.items():
+    poses = []
+    for _ in range(40000):
+        if len(poses) >= n_:
+            break
+        x, z = rnd_d.uniform(-HALF + 6, HALF - 6), rnd_d.uniform(-HALF + 6, HALF - 6)
+        if not biome(bio_, 0.6)(x, z):
+            continue
+        if not loin_eau(x, z, 0.8 if bio_ == "crique" else 1.5) or not hors_route(x, z, False) or sample(x, z, 0) > 0.1:
+            continue
+        if degagements.lire_champ(CHAMP, x, z) < 0.8 or near_building(x, z, 0.6) or dans_spot(x, z, 0.3):
+            continue
+        if not terrain_praticable(x, z, 0.2) or any((x - p_[0]) ** 2 + (z - p_[1]) ** 2 < 2.2 ** 2 for p_ in poses):
+            continue
+        r_ = rnd_d.random()
+        for genre, part in genres:
+            r_ -= part
+            if r_ <= 0:
+                break
+        poses.append((x, z))
+        decor.append([genre, round(x, 2), round(haut(x, z), 3), round(z, 2), round(rnd_d.uniform(0, math.tau), 2),
+                      round(rnd_d.uniform(0.8, 1.25), 2)])
+json.dump({"_doc": "Écrit par scripts/placements.py : petit décor des biomes, posé par blender/biomes.py.", "decor": decor},
+          open(os.path.join(ROOT, "blender", "decor-biomes.json"), "w"), separators=(",", ":"))
+print("décor des biomes :", {g: sum(1 for d_ in decor if d_[0] == g) for g in sorted({d_[0] for d_ in decor})})
 
 # tout ce qui est posé au sol monte avec le relief (les briques et les caisses sont sur du plat)
 for k, v in out.items():

@@ -16,4 +16,7 @@ ajouter_couleurs(192, [
     ("palmeFonce", "#3c7d42"), ("cypres", "#3a6a47"), ("hamacBleu", "#3d7fba"), ("barqueBleu", "#3a76ad"),
     ("boisFlotte", "#b8a78f"), ("ecorceGeant", "#7b5a41"), ("terreau", "#6a4a36"), ("ruche", "#f1d684"),
     ("rucheMiel", "#e3b247"), ("verreSerre", "#c4e6e6"), ("bleuJumelles", "#3f69a6"), ("noixCoco", "#6b4a30"),
+    # sprint 4 (reliefs) : rochers des falaises, décor des biomes, panneaux d'entrée (couleurs mates)
+    ("rocheChaude", "#a89580"), ("feuilleMorte", "#c4692f"), ("feuilleMorteBrune", "#8c4a28"), ("coquillage", "#efe1cf"),
+    ("champignon", "#b8443a"), ("boisPanneau", "#7d5a3e"), ("peinturePanneau", "#ece2c6"), ("petale", "#f2b8c8"),
 ])

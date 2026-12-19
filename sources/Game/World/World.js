@@ -68,10 +68,10 @@ export class World
             this.snow = new Snow()
             this.visualTornado = new VisualTornado()
             this.bushes = new Bushes()
-            this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, references('birch'), '#e9a23b', '#ffd36b')
-            this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, references('oak'), '#4c9a45', '#93c95c')
-            this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, references('cherry'), '#f39ac2', '#ffc8de')
-            this.platanes = new Trees('Platane', this.game.resources.oakTreesVisualModel.scene, references('platane'), '#7ba43c', '#c6d86c') // Yani : place centrale
+            this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, references('birch'), '#e9a23b', '#ffd36b', 0.13)
+            this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, references('oak'), '#4c9a45', '#93c95c', 0.2)
+            this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, references('cherry'), '#f39ac2', '#ffc8de', 0.22)
+            this.platanes = new Trees('Platane', this.game.resources.oakTreesVisualModel.scene, references('platane'), '#7ba43c', '#c6d86c', 0.2) // Yani : place centrale
             this.flowers = new Flowers()
             this.bricks = new Bricks()
             this.fences = new Fences()

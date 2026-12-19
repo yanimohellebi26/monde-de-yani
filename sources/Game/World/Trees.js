@@ -5,7 +5,7 @@ import { color, uniform } from 'three/tsl'
 
 export class Trees
 {
-    constructor(name, visual, references, colorA, colorB)
+    constructor(name, visual, references, colorA, colorB, rayonTronc = 0.15)
     {
         this.game = Game.getInstance()
 
@@ -22,6 +22,7 @@ export class Trees
         this.references = references
         this.colorA = colorA
         this.colorB = colorB
+        this.rayonTronc = rayonTronc
 
         this.setModelParts()
         this.setBodies()
@@ -99,17 +100,21 @@ export class Trees
 
     setPhysical()
     {
+        // Yani : le collider suit le tronc visible au pied (rayonTronc à l'échelle 1, multiplié par l'échelle de
+        // l'arbre), pas le feuillage ; mêmes valeurs que scripts/degagements.py. Le moteur prenait 0,15 m pour tous,
+        // quelle que soit l'échelle, et décalait la position de la référence elle-même (add).
         for(const treeReference of this.references)
         {
+            const echelle = treeReference.scale.x
             this.game.objects.add(
                 null,
                 {
                     type: 'fixed',
-                    position: treeReference.position.add(new THREE.Vector3(0, 2.5, 0)),
+                    position: treeReference.position.clone().add(new THREE.Vector3(0, 2.5 * echelle, 0)),
                     rotation: treeReference.quaternion,
                     friction: 0.7,
                     sleeping: true,
-                    colliders: [ { shape: 'cylinder', parameters: [ 2.5, 0.15 ], category: 'object' } ],
+                    colliders: [ { shape: 'cylinder', parameters: [ 2.5 * echelle, this.rayonTronc * echelle ], category: 'object' } ],
                     onCollision: (force, position) =>
                     {
                         this.game.audio.groups.get('hitDefault').playRandomNext(force, position)

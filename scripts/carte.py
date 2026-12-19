@@ -75,7 +75,21 @@ def dessiner(nom):
     def c(nom_couleur):
         return np.array(pal[nom_couleur], np.float32).reshape(1, 1, 3)
 
-    sol = c("sable") * (1 - herbe) + (c("herbe") * 0.65 + c("herbeSombre") * 0.35) * herbe
+    # sprint 4 : chaque biome a sa couleur de terre et d'herbe (static/terrain/biomes.png, moitié gauche = herbe,
+    # moitié droite = terre), assombrie la nuit ; le relief est ombré (lumière du nord-ouest)
+    bio = Image.open(os.path.join(ROOT, "static", "terrain", "biomes.png")).convert("RGB")
+    hb, hs = bio.width // 2, bio.height
+    b_herbe = np.asarray(bio.crop((0, 0, hb, hs)).resize((N, N), Image.BILINEAR)).astype(np.float32)
+    b_sol = np.asarray(bio.crop((hb, 0, 2 * hb, hs)).resize((N, N), Image.BILINEAR)).astype(np.float32)
+    if nom == "nuit":
+        nuit = np.array([0.42, 0.48, 0.78], np.float32).reshape(1, 1, 3)
+        b_herbe, b_sol = b_herbe * nuit, b_sol * nuit
+    sable = c("sable") * 0.35 + b_sol * 0.65
+    sol = sable * (1 - herbe) + b_herbe * 0.9 * herbe
+    rel = np.asarray(Image.open(os.path.join(ROOT, "static", "terrain", "relief.png")).convert("RGB").resize((N, N), Image.BILINEAR)).astype(np.float32)
+    gx, gz = (rel[..., 1] - 128) / 127, (rel[..., 2] - 128) / 127
+    ombre_rel = np.clip(1 - (gx + gz) * 0.55, 0.55, 1.35)[..., None]
+    sol = sol * ombre_rel
     sol = sol * (1 - dalles) + c("dalle") * dalles
     k = np.clip((eau - 0.18) / 0.5, 0, 1)
     mer = c("mer") * (1 - k) + c("merProfonde") * k
@@ -170,6 +184,12 @@ def dessiner(nom):
         r = t_ * 1.1 / SIZE * N
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["roche"])
 
+    # rochers des falaises et affleurements (scripts/terrain.py, genere.json clé falaises)
+    for o in GEN.get("falaises", []):
+        px, pz = monde_vers_px(o[1], o[2])
+        r = max(o[5], o[6]) / 2 / SIZE * N
+        d.ellipse((px - r + 4, pz - r + 5, px + r + 4, pz + r + 5), fill=pal["ombre"])
+        d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["roche"])
     # spots du sprint 3 (blender/biomes.py) : leur emprise en clair, dessinée sous les arbres
     for id_, sp in L.get("spots", {}).items():
         for f_ in sp.get("emprise", []) or []:

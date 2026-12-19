@@ -176,9 +176,9 @@ export class Biomes
     {
         const resources = this.game.resources
         if(references('pine').length)
-            this.sapins = new Trees('Sapin', modeleSapin(), references('pine'), '#2b6746', '#5aa565')
+            this.sapins = new Trees('Sapin', modeleSapin(), references('pine'), '#2b6746', '#5aa565', 0.18)
         if(references('oakAutumn').length)
-            this.chenesRoux = new Trees('Chêne roux', resources.oakTreesVisualModel.scene, references('oakAutumn'), '#c45a26', '#f2a43e')
+            this.chenesRoux = new Trees('Chêne roux', resources.oakTreesVisualModel.scene, references('oakAutumn'), '#c45a26', '#f2a43e', 0.2)
     }
 
     setBuissons()

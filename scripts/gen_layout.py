@@ -138,42 +138,61 @@ L = {
 
  # ------------------------------------------------------------------ sprint 3 : biomes, relief, spots
  # Cinq biomes. Hors du centre, chaque point prend le biome de la graine la plus proche (frontières ondulées,
- # fondues sur « fondu » mètres) ; le centre est une ellipse (rayon = demi-axes) autour de la place ; un îlot
+ # fondues sur « fondu » mètres ; 5 m depuis le sprint 4, pour qu'on voie où l'on entre) ; le centre est une ellipse (rayon = demi-axes) autour de la place ; un îlot
  # prend en entier le biome qui le cite. sol = couleur de la terre nue, herbe = couleur de l'herbe,
  # seuil = décalage du seuil des taches d'herbe (positif : moins d'herbe), dalles = teinte des dalles.
  # Lus par scripts/ile.py (biomes()), terrain.py (static/terrain/biomes.png), placements.py (essences) et carte.py.
  "biomes": {
-   "fondu": 11, "ondulation": 7,
+   "fondu": 5, "ondulation": 7,
    "liste": [
      {"id": "centre", "nom": {"fr": "Bellecour", "en": "Bellecour"}, "graine": [4, 8.25], "rayon": [27, 17],
-      "sol": "#d8b282", "herbe": "#79ad4b", "seuil": 0.0},
+      "sol": "#d9a964", "herbe": "#7aad4c", "seuil": 0.0},
      {"id": "pinede", "nom": {"fr": "Pinède et étoiles", "en": "Pines and stars"}, "graine": [48, -58], "ilots": ["ne"],
-      "sol": "#a37c57", "herbe": "#4c8a4a", "seuil": 0.05},
+      "sol": "#7d5c42", "herbe": "#3b7746", "seuil": 0.05},
      {"id": "sakura", "nom": {"fr": "Sakura et culture", "en": "Sakura and culture"}, "graine": [58, 36],
-      "sol": "#e6cdb4", "herbe": "#8fc65a", "seuil": -0.35},
+      "sol": "#e7bcb2", "herbe": "#a3cd6c", "seuil": -0.35},
      {"id": "automne", "nom": {"fr": "Campus d'automne", "en": "Autumn campus"}, "graine": [-45, -46], "ilots": ["no"],
-      "sol": "#c88a60", "herbe": "#bfae48", "seuil": 0.08},
+      "sol": "#b7683f", "herbe": "#c8973d", "seuil": 0.08},
      {"id": "crique", "nom": {"fr": "Crique et sport", "en": "Cove and sport"}, "graine": [-45, 42], "ilots": ["so"],
-      "sol": "#ecd49c", "herbe": "#83b95a", "seuil": 0.18},
+      "sol": "#f1deaa", "herbe": "#97c267", "seuil": 0.18},
    ]},
  # Relief (scripts/terrain.py) : hauteurMax = hauteur codée par 255 dans static/terrain/relief.png ; penteMax =
  # pente codée par 0 et 255 (canaux G et B). Le relief est nul sur les routes, les bâtiments, la place, les
- # îlots, les spots à plat et à moins de « rive » mètres de l'eau (marge = distance gardée à plat autour d'une
- # route ou d'un mur, raccord = largeur de la montée d'une butte ou d'un talus).
+ # îlots (sauf celui de la pinède, hors circuit), les spots à plat et à moins de « rive » mètres de l'eau (marge =
+ # distance gardée à plat autour d'une route ou d'un mur, raccord = largeur de la montée d'une butte ou d'un talus).
+ # pente = la plus forte pente praticable (24°) ; penteFalaise = celle des secteurs en falaise des buttes.
  # collines = chaque poche libre se bombe, jusqu'à « hauteur » à « portee » mètres de tout ce qui est à plat ;
  # talus = bourrelet le long des berges ; buttes = collines dessinées, avec un plateau de rayon « plat » à la
- # hauteur h (0 = sommet rond) ; r = rayon d'est en ouest, rz = rayon du nord au sud s'il diffère.
+ # hauteur h (0 = sommet rond) ; r = rayon d'est en ouest, rz = rayon du nord au sud s'il diffère ;
+ # crete = la butte s'allonge le long de points [x, z, hauteur] (on y monte par là) ; falaise = secteur [de, a]
+ # (degrés, 0 = nord, sens horaire) où la butte tombe à pic à « rayon » mètres du centre (rochers à collisions) ;
+ # rochers = blocs posés sur le haut de la butte. dunes = ondulations de la crique près de l'eau ; pinede = bosses
+ # douces sur l'îlot de la pinède (recul = distance gardée à plat autour du circuit et de la voie des stands).
  "relief": {
-   "hauteurMax": 6.0, "penteMax": 0.8, "marge": 1.3, "raccord": 4.0, "rive": 2.0,
+   "hauteurMax": 9.0, "penteMax": 2.0, "marge": 1.8, "raccord": 4.0, "rive": 2.0, "pente": 0.45, "penteFalaise": 1.8,
    "collines": {"graine": 9, "taille": 11, "hauteur": 2.1, "portee": 13},
    "talus": {"hauteur": 0.7, "debut": 3.0, "crete": 7.5, "fin": 14.0},
    "buttes": [
-     {"id": "arbre", "x": -27, "z": 25, "r": 11.5, "h": 2.4, "plat": 2.6},
-     # le belvédère : une crête du nord au sud entre le kiosque et la plage ; on y monte en voiture par ses bouts
-     {"id": "belvedere", "x": 73.2, "z": 5.5, "r": 7.7, "rz": 11.5, "h": 2.5, "plat": 2.2},
-     {"id": "ouest", "x": -54, "z": 21, "r": 10, "h": 1.7, "plat": 0},
-     {"id": "etang", "x": 27, "z": 41, "r": 8, "h": 1.4, "plat": 0},
-   ]},
+     # l'arbre géant sur la colline de la crique (6 m) : on y monte par la crête de l'ouest (rampe), le reste
+     # tombe en rochers. La pente maximale (enveloppe) dessine le pied des collines.
+     {"id": "arbre", "x": -27, "z": 25, "r": 24, "h": 6.0, "plat": 3.6, "rCrete": 10,
+      "crete": [[-40, 20.5, 4.4], [-56, 15.5, 2.4]], "falaise": {"rayon": 8}, "rampe": {"angle": 289, "largeur": 8},
+      "rochers": 2},
+     # le belvédère, point haut de l'île : un éperon rocheux ; on y monte par une rampe au sud
+     {"id": "belvedere", "x": 74.4, "z": 0.0, "r": 12, "rz": 14, "h": 7.0, "plat": 2.6,
+      "falaise": {"rayon": 4.5}, "rampe": {"angle": 185, "largeur": 7}, "rochers": 1},
+     {"id": "ouest", "x": -56, "z": 15.5, "r": 10, "h": 2.4, "plat": 0},
+     {"id": "etang", "x": 24.6, "z": 44.6, "r": 14, "h": 3.0, "plat": 0},
+     # le campus d'automne : une butte rocheuse au nord-est du musée, en falaise côté routes, en pente douce au nord
+     {"id": "campus", "x": -17.4, "z": -62.4, "r": 16, "h": 5.0, "plat": 1.5, "falaise": {"rayon": 7, "de": 40, "a": 330},
+      "rochers": 3},
+     # les cerisiers : une colline ronde entre le cinéma et l'étang, en pente douce
+     {"id": "cerisiers", "x": 28.7, "z": 29.8, "r": 16, "h": 3.6, "plat": 0},
+     # la grande dune, au sud, du côté de la crique
+     {"id": "dune", "x": 2.6, "z": 68.0, "r": 14, "h": 3.0, "plat": 0},
+   ],
+   "dunes": {"biome": "crique", "amplitude": 1.5, "longueur": 11, "angle": 30, "eau": 22, "pente": 0.35},
+   "pinede": {"ilot": "ne", "hauteur": 3.0, "pente": 0.3, "taille": 13, "graine": 4, "recul": 6.0}},
  # Spots : x, z = centre ; angle = rotation de Blender (sens antihoraire vu du dessus, 0 = face au sud, comme les
  # affiches) ; emprise = disques [x, z, r] et rectangles [x0, z0, x1, z1] gardés à plat et sans arbre ;
  # sol = « nu » (pas d'herbe dans l'emprise), « dalles » (dallage du moteur) ou absent (l'herbe reste).
@@ -208,8 +227,8 @@ L = {
                            [-1.8, 7.3, 4.2, 1.5], [3.0, 7.6, -2.6, 1.5], [-3.2, 7.4, -3.0, 1.4], [0.2, 12.3, 0.4, 1.5]]},
    # belvédère aux jumelles, sur la butte « belvedere » : on regarde vers le nord (îlot du circuit)
    # couloir : la crête reste libre d'arbres de bout en bout pour y monter en voiture (placements.py)
-   "belvedere": {"x": 73.2, "z": 5.5, "butte": "belvedere", "jumelles": {"dx": 0.6, "dz": -1.7},
-                 "couloir": [[70.4, -7.5, 76.0, 18.5]]},
+   "belvedere": {"x": 74.4, "z": 0.0, "butte": "belvedere", "jumelles": {"dx": 0.6, "dz": -1.7},
+                 "couloir": [[69.5, 1.0, 79.5, 19.0]]},
    # observatoire v2 : constellations dorées incrustées dans l'herbe au nord de la lagune (de part et d'autre de la
    # passerelle), deux transats sur la rive ouest tournés vers l'observatoire
    "etoiles": {"x": 58.5, "z": -76.3, "centres": [[48.5, -76.3], [53.6, -76.2], [64.0, -76.2], [68.8, -76.4]],

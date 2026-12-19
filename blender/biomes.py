@@ -758,9 +758,10 @@ def belvedere():
     Z.solide((0.2, 4.6, 1.1), (2.1, 0, 0.55))
     Z.dur += banc(1.2, 1.6, 0.0, math.radians(90))
     Z.solide((0.6, 1.8, 0.9), (1.2, 1.6, 0.45))
-    Z.dur += lanterne_or(-1.6, -1.8, 0.0, 2.3)
-    Z.tronc(0.2, 2.5, (-1.6, -1.8, 1.25))
-    Z.lum(-1.6, -1.8, "chaud", 3.5, 0.5)
+    # sprint 4 : la rampe arrive par le sud ; la lanterne passe à l'ouest pour ne pas gêner l'arrivée
+    Z.dur += lanterne_or(-2.1, 0.5, 0.0, 2.3)
+    Z.tronc(0.2, 2.5, (-2.1, 0.5, 1.25))
+    Z.lum(-2.1, 0.5, "chaud", 3.5, 0.5)
     return Z.build(10)
 
 
@@ -895,8 +896,186 @@ def vegetation():
                 Z.tronc(0.24 * s, 4.0 * s, (lx, ly, y + 2.0 * s))
             else:
                 Z.dur += cypres(lx, ly, y, rz, s)
-                Z.tronc(0.5 * s, 3.0 * s, (lx, ly, y + 1.5 * s))
+                # sprint 4 : le tronc et le bas du fuseau (0,3 m), plus le feuillage entier (0,5 m)
+                Z.tronc(0.3 * s, 3.0 * s, (lx, ly, y + 1.5 * s))
         racines.append(Z.build(rayon + 9))
+    return racines
+
+
+# ------------------------------------------------------------------ sprint 4 : rochers, panneaux, petit décor
+
+BIOMES_LISTE = LAYOUT.get("biomes", {}).get("liste", [])
+DECOR = json.load(open(os.path.join(ROOT, "blender", "decor-biomes.json"))).get("decor", []) \
+    if os.path.exists(os.path.join(ROOT, "blender", "decor-biomes.json")) else []
+
+
+def biome_en(x, z):
+    """même règle que sources/yani/zonesBiomes.js (sans les îlots) : l'ellipse du centre, sinon la graine la plus proche"""
+    proche, dmin = "centre", 1e9
+    for b in BIOMES_LISTE:
+        dx, dz = x - b["graine"][0], z - b["graine"][1]
+        if "rayon" in b:
+            if math.hypot(dx / b["rayon"][0], dz / b["rayon"][1]) < 1.05:
+                return b["id"]
+            continue
+        if math.hypot(dx, dz) < dmin:
+            proche, dmin = b["id"], math.hypot(dx, dz)
+    return proche
+
+
+def par_carres(objets, cle_xz, taille=48):
+    groupes = {}
+    for o in objets:
+        x, z = cle_xz(o)
+        groupes.setdefault((int((x + 200) // taille), int((z + 200) // taille)), []).append(o)
+    return sorted(groupes.items())
+
+
+ROCHE_BIOME = {"crique": ("rocheChaude", "rocheClaire"), "sakura": ("rocheChaude", "roche"),
+               "automne": ("roche", "rocheFoncee"), "pinede": ("rocheFoncee", "roche"), "centre": ("roche", "rocheClaire")}
+
+
+def falaises():
+    """rochers des falaises et affleurements (genere.json, falaises) : un bloc taillé gros, une boîte de collision"""
+    racines = []
+    for k, (cle, rochers) in enumerate(par_carres(GEN.get("falaises", []), lambda o: (o[1], o[2]))):
+        cx = sum(o[1] for o in rochers) / len(rochers)
+        cz = sum(o[2] for o in rochers) / len(rochers)
+        Z = Zone(f"falaises{k}", cx, cz, 0.0, None)
+        rayon = 0
+        for genre, x, z, y, h, w, d, lacet, graine in rochers:
+            rr = random.Random(graine)
+            lx, ly = x - cx, -(z - cz)
+            rayon = max(rayon, math.hypot(lx, ly) + max(w, d))
+            couleurs = ROCHE_BIOME.get(biome_en(x, z), ROCHE_BIOME["centre"])
+            rz = lacet + math.pi
+            o = sphere("roche", 1.0, (0, 0, 0), couleurs[0 if rr.random() < 0.7 else 1], subdiv=2, smooth=False,
+                       scale=(w / 2, d / 2, h / 2))
+            for v in o.data.vertices:
+                f = rr.uniform(0.84, 1.1)
+                v.co.x *= f
+                v.co.y *= f
+                # dessus aplati par endroits : des strates
+                if v.co.z > h * 0.3:
+                    v.co.z = h * 0.3 + (v.co.z - h * 0.3) * rr.uniform(0.35, 0.8)
+            o.location = (lx, ly, y + h / 2)
+            o.rotation_euler = (rr.uniform(-0.08, 0.08), rr.uniform(-0.08, 0.08), rz + rr.uniform(-0.3, 0.3))
+            Z.dur.append(o)
+            Z.solide((w * 0.78, d * 0.78, h * 0.92), (lx, ly, y + h * 0.46), rz)
+        racines.append(Z.build(rayon + 6))
+    return racines
+
+
+COULEUR_BIOME = {"centre": "pierreDoree", "pinede": "cypres", "sakura": "petale", "automne": "feuilleMorte",
+                 "crique": "hamacBleu"}
+
+
+def panneaux():
+    """panneaux d'entrée de biome (genere.json, panneauxBiomes) : deux poteaux, une planche de bois, le nom peint
+    en crème mate de chaque côté (celui du biome où l'on entre), une bande de la couleur du biome"""
+    noms = {b["id"]: b["nom"] for b in BIOMES_LISTE}
+    racines = []
+    for k, (x, z, y, tx, tz, avant, apres) in enumerate(GEN.get("panneauxBiomes", [])):
+        Z = Zone(f"panneauBiome{k}", x, z, y, None)
+        rz = math.atan2(-tx, -tz)
+        parts = []
+        for sx in (-0.95, 0.95):
+            parts.append(box("poteau", (0.13, 0.13, 2.05), (sx, 0, 0.92), "boisFonce", bevel=0.015))
+        parts.append(box("planche", (2.36, 0.07, 0.64), (0, 0, 1.52), "boisPanneau", bevel=0.02))
+        parts.append(box("chapeau", (2.52, 0.16, 0.06), (0, 0, 1.88), "boisFonce", bevel=0.01))
+        # face -y : on la lit en arrivant du biome d'avant, elle annonce le biome d'après ; face +y : l'inverse
+        for cote, bio in ((-1, apres), (1, avant)):
+            nom = noms.get(bio, {"fr": bio, "en": bio})
+            parts.append(box("bande", (2.12, 0.012, 0.07), (0, cote * 0.041, 1.29), COULEUR_BIOME.get(bio, "bois")))
+            rot = (math.pi / 2, 0, 0) if cote < 0 else (math.pi / 2, 0, math.pi)
+            parts += texte2("nomBiome", nom["fr"], nom["en"], 0.21, (0, cote * 0.042, 1.57), rot=rot,
+                            col="peinturePanneau", depth=0.0)
+        put(parts, (0, 0, 0), rz)
+        Z.dur += parts
+        cx_, cy_ = tourne(0, 0, rz)
+        Z.solide((2.1, 0.22, 2.0), (cx_, cy_, 1.0), rz)
+        racines.append(Z.build(8))
+    return racines
+
+
+def _brin(nom, base, angle, longueur, largeur, monte, col):
+    """une feuille plate (deux triangles) qui part de base dans la direction angle, en montant de monte"""
+    ca, sa = math.cos(angle), math.sin(angle)
+    bx, by, bz = base
+    bout = (bx + ca * longueur, by + sa * longueur, bz + monte)
+    milieu = (bx + ca * longueur * 0.45, by + sa * longueur * 0.45, bz + monte * 0.6)
+    g = (milieu[0] - sa * largeur, milieu[1] + ca * largeur, milieu[2])
+    d = (milieu[0] + sa * largeur, milieu[1] - ca * largeur, milieu[2])
+    return [_tri(nom, [base, g, bout], col), _tri(nom, [base, bout, d], col)]
+
+
+def decor_piece(genre, lx, ly, y, rz, s, rr):
+    P = []
+    if genre == "fougere":
+        for i in range(6):
+            a = rz + i / 6 * math.tau + rr.uniform(-0.2, 0.2)
+            P += _brin("fronde", (lx, ly, y + 0.02), a, 0.55 * s, 0.11 * s, 0.32 * s, "feuille" if i % 2 else "vertFonce")
+    elif genre in ("champignon", "champignonBrun"):
+        for j in range(rr.randint(1, 3)):
+            ox, oy = rr.uniform(-0.25, 0.25), rr.uniform(-0.25, 0.25)
+            t_ = s * rr.uniform(0.75, 1.15)
+            P.append(cyl("pied", 0.035 * t_, 0.16 * t_, (lx + ox, ly + oy, y + 0.08 * t_), "coquillage", verts=6))
+            P.append(sphere("chapeau", 1.0, (lx + ox, ly + oy, y + 0.17 * t_), "champignon" if genre == "champignon" else "feuilleMorteBrune",
+                            subdiv=1, smooth=False, scale=(0.11 * t_, 0.11 * t_, 0.055 * t_)))
+    elif genre == "caillouMousse":
+        P.append(sphere("caillou", 1.0, (lx, ly, y + 0.05 * s), "roche", subdiv=1, smooth=False, scale=(0.38 * s, 0.3 * s, 0.2 * s)))
+        P.append(sphere("mousse", 1.0, (lx, ly, y + 0.17 * s), "mousse", subdiv=1, smooth=False, scale=(0.3 * s, 0.24 * s, 0.07 * s)))
+    elif genre == "caillou":
+        for j in range(rr.randint(1, 2)):
+            P.append(sphere("caillou", 1.0, (lx + rr.uniform(-0.3, 0.3), ly + rr.uniform(-0.3, 0.3), y + 0.04 * s), rr.choice(("roche", "rocheClaire")),
+                            subdiv=1, smooth=False, scale=(0.26 * s * rr.uniform(0.7, 1.2), 0.2 * s, 0.13 * s)))
+    elif genre == "galet":
+        for j in range(3):
+            P.append(sphere("galet", 1.0, (lx + rr.uniform(-0.35, 0.35), ly + rr.uniform(-0.35, 0.35), y + 0.025), rr.choice(("rocheClaire", "rocheChaude", "coquillage")),
+                            subdiv=1, smooth=False, scale=(0.13 * s, 0.09 * s, 0.045 * s)))
+    elif genre == "coquillage":
+        for j in range(rr.randint(2, 4)):
+            ox, oy = rr.uniform(-0.45, 0.45), rr.uniform(-0.45, 0.45)
+            a = rr.uniform(0, math.tau)
+            for i in range(3):
+                P += _brin("coquille", (lx + ox, ly + oy, y + 0.015), a + (i - 1) * 0.45, 0.13 * s, 0.05 * s, 0.03 * s,
+                           "coquillage" if i != 1 else "petale")
+    elif genre == "oyat":
+        for i in range(7):
+            a = rz + i / 7 * math.tau + rr.uniform(-0.3, 0.3)
+            P += _brin("oyat", (lx, ly, y), a, 0.22 * s, 0.025 * s, 0.6 * s * rr.uniform(0.8, 1.2), "olive" if "olive" in IDX else "feuille")
+    elif genre in ("feuilles", "petales"):
+        cols = ("feuilleMorte", "feuilleMorteBrune", "orange") if genre == "feuilles" else ("petale", "petale", "rose")
+        for i in range(9):
+            ox, oy = rr.uniform(-0.7, 0.7), rr.uniform(-0.7, 0.7)
+            a = rr.uniform(0, math.tau)
+            t_ = (0.13 if genre == "feuilles" else 0.07) * s
+            P.append(_tri("feuille", [(lx + ox, ly + oy, y + 0.02), (lx + ox + math.cos(a) * t_, ly + oy + math.sin(a) * t_, y + 0.03),
+                                      (lx + ox + math.cos(a + 1.9) * t_ * 0.7, ly + oy + math.sin(a + 1.9) * t_ * 0.7, y + 0.025)],
+                          cols[i % 3]))
+    elif genre == "fleursBlanches":
+        for j in range(4):
+            ox, oy = rr.uniform(-0.3, 0.3), rr.uniform(-0.3, 0.3)
+            h_ = rr.uniform(0.14, 0.26) * s
+            P += _brin("tige", (lx + ox, ly + oy, y), rr.uniform(0, math.tau), 0.04, 0.02, h_, "feuille")
+            P.append(sphere("fleur", 0.05 * s, (lx + ox, ly + oy, y + h_), "blanc", subdiv=1, smooth=False))
+    return P
+
+
+def decor():
+    """petit décor des biomes (blender/decor-biomes.json) : sans collision ni ombre, une zone par carré de 48 m"""
+    racines = []
+    for k, (cle, items) in enumerate(par_carres(DECOR, lambda o: (o[1], o[3]))):
+        cx = sum(o[1] for o in items) / len(items)
+        cz = sum(o[3] for o in items) / len(items)
+        Z = Zone(f"decorBiome{k}", cx, cz, 0.0, None)
+        rayon = 0
+        for n_, (genre, x, y, z, rz, s) in enumerate(items):
+            rr = random.Random(int(round(x * 100)) * 7919 + int(round(z * 100)) * 31 + len(genre))
+            lx, ly = x - cx, -(z - cz)
+            rayon = max(rayon, math.hypot(lx, ly))
+            Z.plat += decor_piece(genre, lx, ly, y, rz, s, rr)
+        racines.append(Z.build(rayon + 4))
     return racines
 
 
@@ -954,18 +1133,24 @@ def apercu(dossier, vues):
 
 def main():
     reset()
-    roots = [zen(), drivein(), quai(), moulin(), crique(), arbre(), belvedere(), potager(), etoiles(), *vegetation()]
+    roots = [zen(), drivein(), quai(), moulin(), crique(), arbre(), belvedere(), potager(), etoiles(), *vegetation(),
+             *falaises(), *panneaux(), *decor()]
     export(os.path.join(ROOT, "static", "yani", "biomes.glb"), roots)
     write_palette(os.path.join(ROOT, "static", "yani", "palette.png"))
     ecrire_lumieres("biomes")
     dossier = os.environ.get("APERCU")
+    S_b = SPOTS["belvedere"]
     if dossier:
         def vue(nom, sp, dist=14, haut=9, focale=35, y0=0.0):
             S = SPOTS[sp]
             return (nom, (S["x"] + dist * 0.7, -S["z"] - dist * 0.7, y0 + haut), (S["x"], -S["z"], y0 + 1.0), focale)
         apercu(dossier, [vue("zen", "zen"), vue("drivein", "drivein", 26, 14), vue("quai", "quai", 22, 12), vue("moulin", "moulin"),
                          vue("crique", "crique", 16, 9), vue("arbre", "arbre", 22, 10, y0=2.4), vue("belvedere", "belvedere", 10, 6, y0=2.5),
-                         vue("potager", "potager", 16, 10), vue("etoiles", "etoiles", 20, 14)])
+                         vue("potager", "potager", 16, 10), vue("etoiles", "etoiles", 20, 14)]
+               + [(f"panneau{k}", (p[0] - p[3] * 5 + p[4] * 1.5, -(p[1] - p[4] * 5 - p[3] * 1.5), p[2] + 1.7), (p[0], -p[1], p[2] + 1.45), 35)
+                  for k, p in enumerate(GEN.get("panneauxBiomes", [])[:2])]
+               + [("falaisesBelvedere", (S_b["x"] - 22, -S_b["z"] - 16, 12), (S_b["x"], -S_b["z"], 4), 30),
+                  ("falaisesArbre", (SPOTS["arbre"]["x"] + 6, -SPOTS["arbre"]["z"] - 30, 14), (SPOTS["arbre"]["x"], -SPOTS["arbre"]["z"], 3), 30)])
 
 
 main()

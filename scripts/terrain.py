@@ -231,13 +231,25 @@ img[..., 3] = 255
 os.makedirs(os.path.join(ROOT, "static", "terrain"), exist_ok=True)
 Image.fromarray(img, "RGBA").save(os.path.join(ROOT, "static", "terrain", "terrain.png"))
 
-# ---------- relief : collines douces, talus des berges et buttes, à plat partout où quelque chose est posé ----------
+# ---------- relief : collines, crêtes, falaises, dunes, à plat partout où quelque chose est posé ----------
+# Sprint 4 : le relief est d'abord dessiné (la cible T : collines de fond, talus, buttes et leurs crêtes, dunes de
+# la crique, bosses de la pinède), puis borné par une pente maximale (enveloppe de Lipschitz, ancrée à 0 sur
+# tout ce qui reste à plat) : « pente » (praticable en voiture) partout, « penteFalaise » dans les secteurs en
+# falaise des buttes, « pente » de la pinède sur son îlot. Les falaises reçoivent des rochers à collisions
+# (genere.json, clé falaises, posés par blender/biomes.py).
 REL = L.get("relief")
 M_PX = SIZE / PX
 relief = np.zeros(X.shape)
+rochers_relief = []
+rampes = []           # [x0, z0, x1, z1, largeur] : les montées des buttes, sans arbre ni rocher
+zone_falaise = np.zeros(X.shape, bool)
 if REL:
+    from scipy import ndimage
     dd_ = C["d"]
-    a_plat = ~terre | (dd_ > -REL["rive"]) | (C["ilots"] > 0) | spots_plats | creux | deck
+    _ids_ilots = [i["id"] for i in L.get("archipel", {}).get("ilots", [])]
+    PI = REL.get("pinede")
+    ilot_vallonne = (C["ilots"] == _ids_ilots.index(PI["ilot"]) + 1) if PI and PI["ilot"] in _ids_ilots else np.zeros(X.shape, bool)
+    a_plat = ~terre | (dd_ > -REL["rive"]) | ((C["ilots"] > 0) & ~ilot_vallonne) | spots_plats | creux | deck
     a_plat |= ile.masque_routes(PX, ROUTES, CIRCUIT, marge=2 * REL["marge"]) > 0.05
     for b, cx, cz in doors:
         m, lu, lv = rect_mask(cx, cz, b["w"], b["d"], b["angle"], pad=REL["marge"] + 0.5)
@@ -253,51 +265,243 @@ if REL:
         a_plat |= np.hypot(X - _pn["x"], Z - _pn["z"]) < 2.5
     _pe = L["peche"]
     a_plat |= (X > min(_pe["x0"], _pe["x1"]) - 3) & (X < max(_pe["x0"], _pe["x1"]) + 5) & (np.abs(Z - _pe["z"]) < 4)
-    from scipy import ndimage
+    if PI and ilot_vallonne.any():
+        # îlot de la pinède : le décor de blender/decor.py y est posé à y = 0 ; restent à plat le circuit et ses
+        # abords (murs de pneus, projecteurs), la voie des stands, les garages, le podium et le tableau des temps,
+        # le bowling, le bivouac et l'observatoire
+        rec = PI["recul"]
+        a_plat |= ilot_vallonne & (ile.masque_routes(PX, [], CIRCUIT, marge=2 * rec) > 0.05)
+        if STANDS:
+            a_plat |= ilot_vallonne & (ile.dessiner_traits(PX, [(STANDS["pts"], STANDS["w"] + 2 * rec)]) > 0.05)
+            _gs = STANDS["garages"]
+            _gm = _gs[len(_gs) // 2]
+            for _d in range(-20, 21, 2):
+                a_plat |= np.hypot(X - (_gm["x"] + _gm["tx"] * _d), Z - (_gm["z"] + _gm["tz"] * _d)) < 7.5
+        a_plat |= (np.abs(X - bo["x"]) < bo["w"] / 2 + 5) & (Z > bo["z0"] - 6) & (Z < bo["z1"] + 5)
+        _bi = L["bivouac"]
+        a_plat |= np.hypot(X - _bi["x"], Z - _bi["z"]) < 9.5
+        _ob = L["observatoire"]
+        a_plat |= np.hypot(X - _ob["x"], Z - (_ob["z"] - _ob["rive"] - 2.4)) < 7.0
     loin = ndimage.distance_transform_edt(~a_plat) * M_PX
-    # collines de fond : chaque poche libre (entre deux routes, derrière un bâtiment) se bombe en son milieu,
-    # plus ou moins selon un bruit doux. La pente reste faible : hauteur / portée × 1,5 au plus.
+
+    # --- la cible : collines de fond, talus, buttes, dunes, pinède
     co = REL["collines"]
     bruit = ile._bruit(PX, co["graine"], co["taille"], X, Z)
-    relief = co["hauteur"] * smooth(loin, 0, co["portee"]) * (0.35 + 0.65 * smooth(bruit, -1.2, 1.2))
-    # talus : un bourrelet qui longe les berges, à quelques mètres de l'eau
+    T = co["hauteur"] * smooth(loin, 0, co["portee"]) * (0.35 + 0.65 * smooth(bruit, -1.2, 1.2))
     ta = REL["talus"]
-    relief += (ta["hauteur"] * smooth(-dd_, ta["debut"], ta["crete"]) * (1 - smooth(-dd_, ta["crete"], ta["fin"]))
-               * (0.55 + 0.45 * noise(X, Z, 0.8)) * smooth(loin, 0, REL["raccord"]))
-    # buttes dessinées : un plateau de rayon « plat » à la hauteur h, puis une pente douce jusqu'au rayon r
-    montee = smooth(loin, 0, REL["raccord"])
+    T += (ta["hauteur"] * smooth(-dd_, ta["debut"], ta["crete"]) * (1 - smooth(-dd_, ta["crete"], ta["fin"]))
+          * (0.55 + 0.45 * noise(X, Z, 0.8)) * smooth(loin, 0, REL["raccord"]))
+    pente = np.full(X.shape, float(REL["pente"]))
+    ANGLE = None
+
+    def secteur(cx, cz, a0, a1, flou=18.0):
+        """poids 1 dans le secteur angulaire [a0, a1] (degrés, 0 = nord, sens horaire) vu de (cx, cz)"""
+        ang = np.degrees(np.arctan2(X - cx, -(Z - cz))) % 360
+        larg = (a1 - a0) % 360
+        dans = (ang - a0) % 360                              # 0..larg dans le secteur
+        hors = np.minimum(np.abs(dans - larg / 2) - larg / 2, 360)   # distance angulaire au secteur (négatif dedans)
+        return 1 - smooth(hors, -flou / 2, flou / 2)
+
     for bu in REL["buttes"]:
-        # r = rayon d'est en ouest, rz = rayon du nord au sud (r par défaut) : rr_ = distance ramenée au rayon r
-        rr_ = np.hypot(X - bu["x"], (Z - bu["z"]) * bu["r"] / bu.get("rz", bu["r"]))
-        forme = bu["h"] * (1 - smooth(rr_, bu["plat"], bu["r"])) * montee
-        # sous une butte à plateau, les collines de fond s'effacent : le sommet est à la hauteur dite
+        rz_ = bu.get("rz", bu["r"])
+        rr_ = np.hypot(X - bu["x"], (Z - bu["z"]) * bu["r"] / rz_)
+        forme = bu["h"] * (1 - smooth(rr_, bu["plat"], bu["r"]))
+        # crête : la butte s'allonge le long d'une ligne de points [x, z, hauteur], plus basse au bout
+        prec = (bu["x"], bu["z"], bu["h"])
+        for q in bu.get("crete", []):
+            l_ = math.hypot(q[0] - prec[0], q[1] - prec[1])
+            for k in range(1, int(l_) + 1):
+                f_ = k / max(1, int(l_))
+                hx, hz = prec[0] + (q[0] - prec[0]) * f_, prec[1] + (q[1] - prec[1]) * f_
+                hh = prec[2] + (q[2] - prec[2]) * f_
+                forme = np.maximum(forme, hh * (1 - smooth(np.hypot(X - hx, Z - hz), 0.5, bu.get("rCrete", bu["r"] * 0.75))))
+            prec = q
+        fa = bu.get("falaise")
+        if fa:
+            # falaise : dans le rayon dit (et le secteur [de, a] s'il est donné), la pente peut aller jusqu'à
+            # penteFalaise ; le plateau (une table) garde sa hauteur jusqu'à 1,5 m du bord, puis tombe
+            w_ = secteur(bu["x"], bu["z"], fa["de"], fa["a"]) if "de" in fa else np.ones(X.shape)
+            table = bu["h"] * (1 - smooth(rr_, fa["rayon"] - 1.5, fa["rayon"] + 1.5))
+            forme = forme * (1 - w_) + np.maximum(forme, table) * w_
+            zf = (w_ > 0.5) & (rr_ < fa["rayon"] + 3)
+            ra = bu.get("rampe")
+            if ra:
+                # rampe : une montée droite de « largeur » mètres, du bord du plateau jusqu'au premier endroit
+                # gardé à plat dans sa direction (une route), bordée de talus raides (et de rochers, plus bas)
+                a_ = math.radians(ra["angle"])
+                ux_, uz_ = math.sin(a_), -math.cos(a_)
+                debut = fa["rayon"] - 1.5
+                fin = debut
+                while fin < 60 and not ile.echantillon(a_plat, bu["x"] + ux_ * fin, bu["z"] + uz_ * fin):
+                    fin += 0.25
+                fin -= 0.4
+                le_long = (X - bu["x"]) * ux_ + (Z - bu["z"]) * uz_
+                travers = np.abs(-(X - bu["x"]) * uz_ + (Z - bu["z"]) * ux_)
+                montee = bu["h"] * np.clip((fin - le_long) / (fin - debut), 0, 1)
+                demi = ra["largeur"] / 2
+                talus_ = np.maximum(0, montee - ra.get("talus", 1.3) * np.maximum(0, travers - demi))
+                axe = (le_long > debut - 1) & (le_long < fin + 1)
+                forme = np.where(axe & (le_long > debut), np.where(travers < demi, montee, np.maximum(forme, talus_)), forme)
+                bande = axe & (travers < demi + bu["h"] / ra.get("talus", 1.3) + 1)
+                pente = np.where(bande, float(REL["penteFalaise"]), pente)
+                zf = (zf & ~(axe & (travers < demi + 0.4))) | (bande & (travers >= demi + 0.4))
+                rampes.append([round(bu["x"] + ux_ * debut, 2), round(bu["z"] + uz_ * debut, 2),
+                               round(bu["x"] + ux_ * fin, 2), round(bu["z"] + uz_ * fin, 2), ra["largeur"]])
+                print(f"  rampe {bu['id']:10s} {fin - debut:.1f} m pour {bu['h']:.1f} m : pente {bu['h'] / (fin - debut):.2f} "
+                      f"({math.degrees(math.atan(bu['h'] / (fin - debut))):.0f}°)")
+            pente = np.where(zf, float(REL["penteFalaise"]), pente)
+            zone_falaise |= zf
         if bu["plat"]:
-            relief = relief * smooth(rr_, bu["plat"] + 1.0, bu["r"])
-        relief = np.maximum(relief, forme)
-        r_, c_ = int((bu["z"] / SIZE + 0.5) * PX), int((bu["x"] / SIZE + 0.5) * PX)
-        if montee[r_, c_] < 0.999:
-            print(f"! butte {bu['id']} : le sommet n'est pas libre (montée {montee[r_, c_]:.2f})")
-    relief = ndimage.gaussian_filter(relief, 1.1 / M_PX)
-    relief = np.where(a_plat & (loin <= 0), 0.0, relief)
+            T = T * smooth(rr_, bu["plat"] + 1.0, bu["r"])
+        T = np.maximum(T, forme)
+    DU = REL.get("dunes")
+    if DU:
+        poids_du = C["biomes"]["poids"][DU["biome"]] if C.get("biomes") else np.ones(X.shape)
+        a_ = math.radians(DU["angle"])
+        onde = 0.5 + 0.5 * np.sin((X * math.cos(a_) + Z * math.sin(a_)) / DU["longueur"] * math.tau + 2.2 * ile.ondulation(X, Z, 1.3))
+        loin_mer = ndimage.distance_transform_edt(~C["mer"]) * M_PX      # les dunes viennent de la mer, pas des lagunes
+        cote_ = smooth(loin_mer, REL["rive"] + 0.5, REL["rive"] + 5) * (1 - smooth(loin_mer, DU["eau"] - 6, DU["eau"]))
+        zd = smooth(poids_du, 0.5, 0.8) * (C["ilots"] == 0) * (cote_ > 0.05)
+        T = np.maximum(T, DU["amplitude"] * onde * cote_ * zd)
+        pente = np.where(zd > 0.5, np.minimum(pente, DU["pente"]), pente)
+    if PI:
+        poids_pi = C["biomes"]["poids"]["pinede"] if C.get("biomes") else np.zeros(X.shape)
+        zp = ilot_vallonne | ((poids_pi > 0.6) & (C["ilots"] == 0))
+        bp = ile._bruit(PX, PI["graine"], PI["taille"], X, Z)
+        T = np.where(zp, np.maximum(T, PI["hauteur"] * smooth(bp, -0.4, 1.4) * smooth(loin, 0, 6)), T)
+        pente = np.where(zp, np.minimum(pente, PI["pente"]), pente)
+
+    def dist_rampe(x, z, rp):
+        ax, az, bx, bz = rp[:4]
+        l2 = (bx - ax) ** 2 + (bz - az) ** 2 or 1e-9
+        t = max(0.0, min(1.0, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / l2))
+        return math.hypot(x - ax - t * (bx - ax), z - az - t * (bz - az))
+
+    # --- l'enveloppe : nulle sur le plat, jamais plus raide que « pente » (8 voisins, distances en mètres)
+    def enveloppe(cible, pente_, plat, iterations=400):
+        E = np.where(plat, 0.0, cible)
+        H_, W_ = E.shape
+        voisins = [(dy, dx, math.hypot(dy, dx) * M_PX) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx]
+        S = np.pad(pente_, 1, mode="edge")
+        for it in range(iterations):
+            P = np.pad(E, 1, constant_values=np.inf)
+            E1 = E
+            for dy, dx, d in voisins:
+                # la pente permise entre deux voisins est la plus forte des deux : le bord d'une rampe peut
+                # tomber dans la falaise qui la longe sans que la falaise rabaisse la rampe
+                E1 = np.minimum(E1, P[1 + dy:1 + dy + H_, 1 + dx:1 + dx + W_] + np.maximum(pente_, S[1 + dy:1 + dy + H_, 1 + dx:1 + dx + W_]) * d)
+            if np.abs(E1 - E).max() < 1e-4:
+                E = E1
+                break
+            E = E1
+        return E, it
+
+    E, n_it = enveloppe(T, pente, a_plat)
+    if os.environ.get("RELIEF_DEBUG"):
+        np.savez(os.environ["RELIEF_DEBUG"], T=T, pente=pente, a_plat=a_plat, E=E, terre=terre,
+                 routes=ile.masque_routes(PX, ROUTES, CIRCUIT, marge=0) > 0.5)
+    relief = np.minimum(ndimage.gaussian_filter(E, 0.6 / M_PX), E)
     relief = np.clip(relief, 0, REL["hauteurMax"])
     gz_, gx_ = np.gradient(relief, M_PX)
-    pente = np.hypot(gx_, gz_)
-    print(f"relief : jusqu'à {relief.max():.2f} m, pente maximale {pente.max():.2f} ({math.degrees(math.atan(pente.max())):.0f}°), "
+    pente_reelle = np.hypot(gx_, gz_)
+    hors_falaise = ~ndimage.binary_dilation(zone_falaise, iterations=int(2 / M_PX))
+    print(f"relief : jusqu'à {relief.max():.2f} m ({n_it} passes), pente maximale {pente_reelle[hors_falaise].max():.2f} "
+          f"({math.degrees(math.atan(pente_reelle[hors_falaise].max())):.0f}°) hors falaises, "
+          f"{pente_reelle.max():.2f} dans les falaises ; "
           f"{(relief > 0.15).sum() * M_PX ** 2 / max(1, (terre & (C['ilots'] == 0)).sum() * M_PX ** 2) * 100:.0f} % de l'île principale au-dessus de 15 cm")
+    _ou = np.argwhere(hors_falaise & (pente_reelle > 0.6))
+    if len(_ou):
+        print("  pentes > 0,6 hors falaises :", len(_ou), "px, dont", [(round(float(X[i, j]), 1), round(float(Z[i, j]), 1), round(float(pente_reelle[i, j]), 2)) for i, j in _ou[::max(1, len(_ou) // 8)]])
+    for bu in REL["buttes"]:
+        print(f"  butte {bu['id']:10s} voulue {bu['h']:.1f} m, obtenue {float(ile.echantillon(relief, bu['x'], bu['z'])):.2f} m")
     rimg = np.zeros((PX, PX, 3), np.uint8)
     rimg[..., 0] = np.clip(np.round(relief / REL["hauteurMax"] * 255), 0, 255)
     rimg[..., 1] = np.clip(np.round(128 + gx_ / REL["penteMax"] * 127), 0, 255)
     rimg[..., 2] = np.clip(np.round(128 + gz_ / REL["penteMax"] * 127), 0, 255)
     Image.fromarray(rimg, "RGB").save(os.path.join(ROOT, "static", "terrain", "relief.png"))
     relief_q = rimg[..., 0].astype(float) / 255 * REL["hauteurMax"]      # ce que le jeu lira : la physique s'y cale
-    # contrôle : concepts/relief-apercu.png (gris = gardé à plat, du vert au rouge = hauteur, bleu = eau)
+
+    # --- contrôle : le sol affiché (sommets tous les 1,5 m, relief lu en bilinéaire) ne doit pas percer les
+    # routes, le circuit ni la place : majorant = plus haut des 4 sommets de chaque maille qui touche une chaussée
+    _n = int(round(SIZE / 1.5))
+    _v = np.linspace(-SIZE / 2, SIZE / 2, _n + 1)
+    _VX, _VZ = np.meshgrid(_v, _v)
+    _fu = np.clip((_VX / SIZE + 0.5) * PX - 0.5, 0, PX - 1.001)
+    _fv = np.clip((_VZ / SIZE + 0.5) * PX - 0.5, 0, PX - 1.001)
+    _i0, _j0 = _fv.astype(int), _fu.astype(int)
+    _ta, _tb = _fv - _i0, _fu - _j0
+    _hv = (relief_q[_i0, _j0] * (1 - _ta) * (1 - _tb) + relief_q[_i0, _j0 + 1] * (1 - _ta) * _tb
+           + relief_q[_i0 + 1, _j0] * _ta * (1 - _tb) + relief_q[_i0 + 1, _j0 + 1] * _ta * _tb)
+    _maille = np.maximum(np.maximum(_hv[:-1, :-1], _hv[:-1, 1:]), np.maximum(_hv[1:, :-1], _hv[1:, 1:]))
+    _chaussee = (ile.masque_routes(PX, ROUTES, CIRCUIT, marge=0) > 0.3) & terre
+    _chaussee |= (np.abs(X - P_["x"]) < P_["demiX"]) & (np.abs(Z - P_["z"]) < P_["demiZ"])
+    _ci = np.clip(((Z / SIZE + 0.5) * _n).astype(int), 0, _n - 1)
+    _cj = np.clip(((X / SIZE + 0.5) * _n).astype(int), 0, _n - 1)
+    _perce = _chaussee & (_maille[_ci, _cj] > 0.04)
+    print(f"  sol sous les chaussées : {_perce.sum()} px où une maille voisine dépasse 4 cm"
+          + (f" (au pire {_maille[_ci, _cj][_perce].max():.2f} m vers {[(round(float(X[i, j])), round(float(Z[i, j]))) for i, j in np.argwhere(_perce)[::max(1, _perce.sum() // 6)]]})" if _perce.any() else ""))
+
+    # --- rochers des falaises : le long de la bande raide, tous les ~2,4 m, du pied au rebord (+0,5 m : un parapet)
+    rnd_r = np.random.default_rng(47)
+    raides = np.argwhere(zone_falaise & (pente_reelle > 0.85) & terre)
+    raides = raides[np.argsort(-pente_reelle[raides[:, 0], raides[:, 1]])]
+    for rr, cc in raides:
+        x, z = float(X[rr, cc]), float(Z[rr, cc])
+        if any((x - o[1]) ** 2 + (z - o[2]) ** 2 < 2.3 ** 2 for o in rochers_relief):
+            continue
+        nx_, nz_ = gx_[rr, cc], gz_[rr, cc]
+        l_ = math.hypot(nx_, nz_) or 1
+        nx_, nz_ = nx_ / l_, nz_ / l_                          # vers le haut de la pente
+        bas = min(float(ile.echantillon(relief_q, x - nx_ * 2.2, z - nz_ * 2.2)), float(ile.echantillon(relief_q, x, z))) - 0.35
+        haut_ = float(ile.echantillon(relief_q, x + nx_ * 1.6, z + nz_ * 1.6)) + 0.5
+        if haut_ - bas < 1.2:
+            continue
+        larg_, prof_ = float(rnd_r.uniform(2.3, 3.0)), float(rnd_r.uniform(1.6, 2.2))
+        # le long d'une rampe, le rocher borde la montée sans y mordre (il fait parapet)
+        if any(dist_rampe(x, z, rp) < rp[4] / 2 + prof_ * 0.5 for rp in rampes):
+            continue
+        rochers_relief.append(["falaise", round(x, 2), round(z, 2), round(bas, 2), round(haut_ - bas, 2),
+                               round(larg_, 2), round(prof_, 2), round(math.atan2(nx_, nz_), 3), int(rnd_r.integers(0, 1000))])
+    # affleurements : quelques blocs à demi enterrés sur le haut des buttes qui en demandent
+    for bu in REL["buttes"]:
+        n_ = bu.get("rochers", 0)
+        essais = 0
+        while n_ > 0 and essais < 400:
+            essais += 1
+            a_ = float(rnd_r.uniform(0, math.tau))
+            d_ = float(rnd_r.uniform(bu["plat"] + 1.5, bu["r"] * 0.8))
+            x, z = bu["x"] + math.sin(a_) * d_, bu["z"] - math.cos(a_) * d_ * bu.get("rz", bu["r"]) / bu["r"]
+            if ile.echantillon(a_plat, x, z) or ile.echantillon(pente_reelle, x, z) > 0.7 or ile.echantillon(zone_falaise, x, z):
+                continue
+            if any((x - o[1]) ** 2 + (z - o[2]) ** 2 < 4.5 ** 2 for o in rochers_relief):
+                continue
+            couloir = any(f[0] < x < f[2] and f[1] < z < f[3] for sp_ in SPOTS.values() for f in sp_.get("couloir", []))
+            couloir = couloir or any(dist_rampe(x, z, rp) < rp[4] / 2 + 2.5 for rp in rampes)
+            if couloir:
+                continue
+            t_ = float(rnd_r.uniform(1.1, 1.8))
+            y_ = float(ile.echantillon(relief_q, x, z))
+            rochers_relief.append(["bloc", round(x, 2), round(z, 2), round(y_ - 0.45 * t_, 2), round(1.25 * t_, 2),
+                                   round(1.5 * t_, 2), round(1.3 * t_, 2), round(a_, 3), int(rnd_r.integers(0, 1000))])
+            n_ -= 1
+    print(f"rochers du relief : {sum(1 for o in rochers_relief if o[0] == 'falaise')} de falaise, "
+          f"{sum(1 for o in rochers_relief if o[0] == 'bloc')} blocs")
+
+    # contrôle : concepts/relief-apercu.png (gris = gardé à plat, du vert au rouge = hauteur, bleu = eau, noir = rochers)
     ap = np.zeros((PX, PX, 3))
     ap[...] = (70, 110, 190)
     ap[terre] = (150, 150, 150)
     libre_ = terre & ~a_plat
-    t_ = np.clip(relief / 3.0, 0, 1)[..., None]
+    t_ = np.clip(relief / 7.5, 0, 1)[..., None]
     ap[libre_] = (np.array([90, 170, 90]) * (1 - t_) + np.array([230, 80, 50]) * t_)[libre_]
-    Image.fromarray(ap.astype(np.uint8)).save(os.path.join(ROOT, "concepts", "relief-apercu.png"))
+    for lv in range(1, 9):
+        ap[(np.abs(relief - lv) < 0.06) & libre_] = (255, 255, 255)
+    ap_img = Image.fromarray(ap.astype(np.uint8))
+    d_ap = ImageDraw.Draw(ap_img)
+    for o in rochers_relief:
+        u, v = (o[1] / SIZE + 0.5) * PX, (o[2] / SIZE + 0.5) * PX
+        d_ap.ellipse((u - 2, v - 2, u + 2, v + 2), fill=(20, 20, 20))
+    ap_img.save(os.path.join(ROOT, "concepts", "relief-apercu.png"))
 else:
     relief_q = relief
 
@@ -524,11 +728,24 @@ if BIO and "crique" in BIO["poids"]:
         interdits.append((_p["x"], _p["z"], 5.0))
     for x, z, t_, y in rochers:
         interdits.append((x, z, t_ * 1.5 + 1.2))
+    for o in rochers_relief:
+        interdits.append((o[1], o[2], max(o[5], o[6]) / 2 + 1.5))
     for pt in C["ponts"]:
         for f in (0, 0.5, 1):
             interdits.append((pt["a"][0] + (pt["b"][0] - pt["a"][0]) * f, pt["a"][1] + (pt["b"][1] - pt["a"][1]) * f, pt["w"] + 2))
 
+    # sprint 4 : le collider (0,24 m d'un palmier, 0,3 m d'un cyprès, à l'échelle 1,25 au plus) reste à 2,5 m au
+    # moins du bord de tout ce qui se roule (scripts/degagements.py, comme les arbres de placements.py)
+    import degagements
+    champ_trajets = degagements.champ(0.5, ponts=C["ponts"], stands=STANDS or False)
+
     def plantable(x, z, ecart, deja):
+        if degagements.lire_champ(champ_trajets, x, z) < 2.5 + 0.4 + 0.25:
+            return False
+        if REL and (ile.echantillon(pente_reelle, x, z) > 0.55 or ile.echantillon(zone_falaise, x, z)):
+            return False
+        if REL and any(dist_rampe(x, z, rp) < rp[4] / 2 + 2.0 for rp in rampes):
+            return False
         if ile.echantillon(poids_crique, x, z) < 0.6 or ile.echantillon(routes_larges, x, z) > 0.05:
             return False
         if any((x - a) ** 2 + (z - b_) ** 2 < r ** 2 for a, b_, r in interdits):
@@ -552,6 +769,76 @@ if BIO and "crique" in BIO["poids"]:
                  round(float(rv.uniform(*taille)), 2)]
             vegetation[nom].append(o)
             tous.append(o)
+
+# ---------- sprint 4 : panneaux d'entrée de biome, là où une route passe d'un biome à l'autre ----------
+# [x, z, y, tx, tz, biome d'avant, biome d'après] : (tx, tz) = sens de la route ; la face qui regarde ceux qui
+# arrivent du biome d'avant porte le nom du biome d'après, et inversement (blender/biomes.py, panneaux()).
+panneaux_biomes = []
+if BIO:
+    import degagements
+    if "champ_trajets" not in globals():
+        champ_trajets = degagements.champ(0.5, ponts=C["ponts"], stands=STANDS or False)
+    _ids = BIO["ids"]
+    _dom = np.argmax(np.stack([BIO["poids"][i] for i in _ids]), axis=0)
+    _bats = reseau.batiments()
+
+    _refus = {}
+
+    def _poteau_ok(x, z):
+        def non(r):
+            _refus[r] = _refus.get(r, 0) + 1
+            return False
+        if degagements.lire_champ(champ_trajets, x, z) < 2.5 + 0.35:
+            return non("trajet")
+        if ile.echantillon(C["d"], x, z) > -2.5:
+            return non("eau")
+        if ile.echantillon(spots_plats, x, z):
+            return non("spot")
+        if REL and (ile.echantillon(pente_reelle, x, z) > 0.25 or ile.echantillon(zone_falaise, x, z)):
+            return non("pente")
+        if any((x - o[1]) ** 2 + (z - o[2]) ** 2 < (max(o[5], o[6]) / 2 + 1.5) ** 2 for o in rochers_relief):
+            return non("rocher")
+        if any(abs(x - b["cx"]) < b["w"] / 2 + 2 and abs(z - b["cz"]) < b["d"] / 2 + 2 for b in _bats):
+            return non("batiment")
+        if not all((x - v[0]) ** 2 + (z - v[1]) ** 2 > 3.0 ** 2 for liste in vegetation.values() for v in liste):
+            return non("arbre")
+        return True
+
+    for route in ROUTES:
+        if route["type"] != "route":
+            continue
+        pts = reseau.le_long(route["pts"], 1.0)
+        bio_pt = [int(_dom[min(PX - 1, int((z / SIZE + 0.5) * PX)), min(PX - 1, int((x / SIZE + 0.5) * PX))]) for x, z, _, _ in pts]
+        k = 1
+        while k < len(pts) - 8:
+            # un changement qui dure : 8 m dans le nouveau biome, 8 m avant dans l'ancien
+            if bio_pt[k] != bio_pt[k - 1] and len(set(bio_pt[k:k + 8])) == 1 and len(set(bio_pt[max(0, k - 8):k])) == 1:
+                avant, apres = _ids[bio_pt[k - 1]], _ids[bio_pt[k]]
+                pose = None
+                _refus.clear()
+                for glisse in sorted(range(-20, 21, 2), key=abs):
+                    j = min(len(pts) - 1, max(0, k + glisse))
+                    x, z, tx, tz = pts[j]
+                    for cote, recul in ((1, 3.9), (-1, 3.9), (1, 5.5), (-1, 5.5), (1, 7.5), (-1, 7.5)):
+                        off = route["w"] / 2 + recul
+                        cx, cz = x - tz * off * cote, z + tx * off * cote
+                        # deux poteaux à ±0,95 m le long de la normale à la route
+                        if all(_poteau_ok(cx - tz * e * cote, cz + tx * e * cote) for e in (-0.95, 0, 0.95)):
+                            pose = (cx, cz, tx, tz)
+                            break
+                    if pose:
+                        break
+                deja = any(math.hypot(p_[0] - (pose or (1e9,))[0], p_[1] - (pose or (0, 1e9))[1]) < 25 and {p_[5], p_[6]} == {avant, apres}
+                           for p_ in panneaux_biomes)
+                if pose and not deja:
+                    cx, cz, tx, tz = pose
+                    panneaux_biomes.append([round(cx, 2), round(cz, 2), round(float(ile.echantillon(relief_q, cx, cz)), 3),
+                                            round(tx, 4), round(tz, 4), avant, apres])
+                elif not pose:
+                    print(f"  panneau {avant} → {apres} sur {route['id']} : pas de place vers ({pts[k][0]:.0f} ; {pts[k][1]:.0f}) {_refus}")
+                k += 8
+            k += 1
+    print("panneaux d'entrée de biome :", len(panneaux_biomes), [(p_[5] + ">" + p_[6], round(p_[0]), round(p_[1])) for p_ in panneaux_biomes])
 
 # ---------- route musicale : les dalles en travers de la route, devant un bâtiment ----------
 dalles = []
@@ -614,6 +901,13 @@ genere = {
     "vegetation": vegetation,
     "dalles": {"largeur": next((r["w"] for r in ROUTES if RM and r["id"] == RM["route"]), 6), "pts": dalles},
     "buttes": {bu["id"]: round(hauteur_relief(bu["x"], bu["z"]), 3) for bu in (REL or {}).get("buttes", [])},
+    # sprint 4 : rochers des falaises et des affleurements, [genre, x, z, y du pied, hauteur, largeur, profondeur,
+    # lacet (vers le haut de la pente, rad), graine] ; blender/biomes.py les modèle, avec une boîte de collision
+    "falaises": rochers_relief,
+    # sprint 4 : panneaux d'entrée de biome [x, z, y, tx, tz, biome d'avant, biome d'après]
+    "panneauxBiomes": panneaux_biomes,
+    # sprint 4 : montées des buttes en falaise [x0, z0, x1, z1, largeur] (placements.py n'y plante rien)
+    "rampes": rampes,
     # le sol physique autour de chaque spot (morceau de la grille de 1,5 m) : blender/biomes.py y pose ses objets
     "sols": sols_spots,
 }
