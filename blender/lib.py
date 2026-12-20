@@ -624,6 +624,9 @@ VITRES = {"or": "emissiveVitre", "rose": "emissiveVitreRose", "cyan": "emissiveV
 REPLI = {"emissiveLanterne": "#e8d3a8"}
 for _nom in VITRES.values():
     REPLI[_nom] = REPLI[_nom + "B"] = "#86a9cc"
+# lumignons de la Fête des Lumières (sources/yani/FeteLumieres.js)
+REPLI["lumignonVerre"] = "#8a5a3a"
+REPLI["lumignonFlamme"] = "#ffe7bd"
 
 
 def materiau_repli(name):
