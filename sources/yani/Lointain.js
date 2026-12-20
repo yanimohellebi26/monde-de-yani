@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { float, Fn, max, positionLocal, positionWorld, step, uniform, vec2 } from 'three/tsl'
 import { Game } from '../Game/Game.js'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
+import { Allegement } from './Allegement.js'
 
 /**
  * Le lointain : voir tout l'archipel depuis une colline, la galerie du phare ou les jumelles.
@@ -72,104 +73,15 @@ export class Lointain
         this.game.scene.add(this.mesh)
 
         this.floor = floor
-        this.setEclaircie()
+        // petits objets lointains non dessinés (vue lointaine) et allègement des téléphones : Allegement.js
+        this.allegement = new Allegement()
         this.game.ticker.events.on('tick', () => this.update(), 11)
-    }
-
-    /**
-     * Les petits objets lointains ne sont plus dessinés quand on voit loin : un banc, un lampadaire, un panneau
-     * à 80 m font quelques pixels, mais chacun coûte un appel de dessin (sur téléphone lent, c'est ce qui fait
-     * chuter les images par seconde, pas le sol lointain ni le réveil des zones). Règle : rayon de l'objet
-     * inférieur à `angle` × sa distance à la caméra, au-delà de `debut` mètres. On le sort de la couche de la
-     * caméra (layers), sans toucher à `visible` que gèrent les zones (Area.js).
-     */
-    setEclaircie()
-    {
-        this.eclaircie = {
-            liste: [],          // { objet, rayon, centre } des maillages candidats
-            caches: new Set(),
-            listeA: - Infinity,
-            testA: - Infinity,
-            centre: new THREE.Vector3(),
-            reglages: [
-                { debut: 70, angle: 0.012 },   // qualité haute
-                { debut: 45, angle: 0.05 },    // qualité basse (téléphones) : mesuré, voir Fog.js
-            ],
-        }
-    }
-
-    eclaircir(loin)
-    {
-        const E = this.eclaircie
-        const maintenant = this.game.ticker.elapsed
-        if(loin <= 0.01)
-        {
-            if(E.caches.size)
-            {
-                for(const o of E.caches)
-                    o.layers.enable(0)
-                E.caches.clear()
-            }
-            E.listeA = - Infinity
-            return
-        }
-        // la liste des candidats : refaite toutes les 4 s (îlots chargés à la demande, voitures garées)
-        if(maintenant - E.listeA > 4)
-        {
-            E.listeA = maintenant
-            E.liste.length = 0
-            this.game.scene.traverse((o) =>
-            {
-                if(!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o === this.mesh || o.frustumCulled === false)
-                    return
-                if(!o.geometry?.boundingSphere)
-                    o.geometry?.computeBoundingSphere?.()
-                const bs = o.geometry?.boundingSphere
-                if(!bs || !isFinite(bs.radius))
-                    return
-                E.liste.push(o)
-            })
-        }
-        if(maintenant - E.testA < 0.25)
-            return
-        E.testA = maintenant
-        const R = E.reglages[this.game.quality.level === 0 ? 0 : 1]
-        const camera = this.game.view.camera.position
-        const c = E.centre
-        for(const o of E.liste)
-        {
-            // géométrie remplacée ou libérée depuis la liste : on la laisse dessinée
-            const bs = o.geometry?.boundingSphere
-            if(!bs)
-            {
-                if(E.caches.has(o))
-                {
-                    o.layers.enable(0)
-                    E.caches.delete(o)
-                }
-                continue
-            }
-            c.copy(bs.center).applyMatrix4(o.matrixWorld)
-            const distance = c.distanceTo(camera)
-            const rayon = bs.radius * o.matrixWorld.getMaxScaleOnAxis()
-            const cacher = distance > R.debut && rayon < distance * R.angle
-            if(cacher && !E.caches.has(o) && o.layers.isEnabled(0))
-            {
-                o.layers.disable(0)
-                E.caches.add(o)
-            }
-            else if(!cacher && E.caches.has(o))
-            {
-                o.layers.enable(0)
-                E.caches.delete(o)
-            }
-        }
     }
 
     update()
     {
         const loin = this.game.view.loin ?? 0
-        this.eclaircir(loin)
+        this.allegement.update(loin)
         const visible = loin > 0.01
         if(this.mesh.visible !== visible)
             this.mesh.visible = visible

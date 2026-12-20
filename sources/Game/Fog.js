@@ -8,7 +8,7 @@ export class Fog
     static LOIN_DEBUT = 60
     static LOIN_FIN = 255
     // qualité basse (téléphones) : moins loin. Le coût vient des petits objets lointains, chacun un appel de
-    // dessin : Lointain.eclaircir() ne les dessine plus en dessous de quelques pixels. Téléphone émulé,
+    // dessin : Allegement.js ne les dessine plus en dessous de quelques pixels. Téléphone émulé,
     // processeur ÷4 : belvédère 40,7 i/s et galerie du phare 48,8 avec une fin à 150 m (avant le sprint,
     // brume à 42 m : 41,1 et 47,0)
     static LOIN_DEBUT_LEGER = 50
