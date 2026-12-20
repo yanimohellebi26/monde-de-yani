@@ -20,6 +20,12 @@ export class Weather
         this.properties = []
         this.setOverride()
 
+        // Yani (sprint 6) : « faut que ça soit ensoleillé, visible ». Le moteur tirait la météo d'un bruit
+        // calé sur l'horloge et sur la saison réelle : en décembre (humidité 0,8), il pleuvait ou neigeait
+        // souvent. Désormais beau temps par défaut : ciel dégagé, pas d'orage ; une averse brève et rare
+        // (voir averse()) garde la pluie, la neige d'une nuit d'hiver et l'éclair possibles (succès du moteur).
+        this.setAverses()
+
         // Temperature
         this.addProperty(
             'temperature',
@@ -31,10 +37,12 @@ export class Weather
                 const dayValue = this.game.dayCycles.properties.temperature.value
 
                 const frequency = 0.4
-                const amplitude = 7.5
+                const amplitude = 2.5
                 const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * amplitude
 
-                return yearValue + dayValue + variation
+                // hors averse, l'eau ne gèle pas et rien ne blanchit : au-dessus de zéro
+                const valeur = yearValue + dayValue + variation
+                return this.averse() > 0.05 ? valeur : Math.max(1, valeur)
             }
         )
 
@@ -45,13 +53,7 @@ export class Weather
             1,
             () =>
             {
-                const yearValue = this.game.yearCycles.properties.humidity.value
-
-                const frequency = 0.36
-                const amplitude = 0.2
-                const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * amplitude
-
-                return yearValue + variation
+                return 0.45 + this.averse() * 0.5
             }
         )
 
@@ -63,12 +65,7 @@ export class Weather
             () =>
             {
                 const dayValue = this.game.dayCycles.properties.electricField.value
-                
-                const frequency = 0.53
-                const amplitude = 1
-                const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * amplitude
-
-                return dayValue * variation
+                return dayValue * this.averse()
             }
         )
 
@@ -79,10 +76,7 @@ export class Weather
             1,
             () =>
             {
-                const frequency = 0.44
-                const amplitude = 1
-                const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * amplitude
-                return variation
+                return - 0.6 + this.averse() * 1.4
             }
         )
 
@@ -94,8 +88,8 @@ export class Weather
             () =>
             {
                 const frequency = 1
-                const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * 0.5 + 0.5
-                return variation
+                const variation = this.noise(this.game.dayCycles.absoluteProgress * frequency) * 0.3 + 0.35
+                return Math.min(1, variation + this.averse() * 0.3)
             }
         )
 
@@ -129,6 +123,32 @@ export class Weather
         {
             this.update()
         }, 8)
+    }
+
+    /**
+     * Averses : aucune pendant les 12 premières minutes de jeu, puis au plus une par tranche de 15 min (une
+     * chance sur deux), de 50 s, qui monte et retombe en 12 s. 0 : beau temps, 1 : au plus fort de l'averse.
+     */
+    setAverses()
+    {
+        this.averses = { debut: 12 * 60, tranche: 15 * 60, duree: 50, rampe: 12, graine: Math.random() * 1000 }
+    }
+
+    averse()
+    {
+        const a = this.averses
+        const temps = this.game.ticker.elapsed - a.debut
+        if(temps < 0)
+            return 0
+        const n = Math.floor(temps / a.tranche)
+        const hasard = (k) => { const x = Math.sin((n + 1) * 12.9898 + a.graine * 78.233 + k * 37.719) * 43758.5453; return x - Math.floor(x) }
+        if(hasard(0) > 0.5)
+            return 0
+        const depart = hasard(1) * (a.tranche - a.duree - 10)
+        const t = temps - n * a.tranche - depart
+        if(t < 0 || t > a.duree)
+            return 0
+        return Math.min(1, t / a.rampe, (a.duree - t) / a.rampe)
     }
 
     noise(x)
