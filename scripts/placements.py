@@ -346,15 +346,18 @@ BANC_Y = round(0.697 * BANC, 3)
 # sur la promenade pavée de la place, dos à l'herbe, tournés vers l'esplanade, avec des platanes entre eux
 # (les lampadaires noir et or sont dans blender/place.py : aux angles, à l'entrée sud, derrière le paddock).
 # Pas d'arbre derrière les places de parking, ni à l'est entre z = 3 et z = 10 : vu par la caméra du départ
-# ou de derrière, son feuillage passerait devant la voiture.
+# ou de derrière, son feuillage passerait devant la voiture. Sprint 6 : le banc de l'est passe de z = 9,4 à 10,8 et
+# un platane prend sa place en (21,8 ; 9,4), à la demande de l'agent place.
 _x0, _x1 = P_["x"] - P_["demiX"] + P_["bordure"] / 2, P_["x"] + P_["demiX"] - P_["bordure"] / 2
 _z1 = P_["z"] + P_["demiZ"] - P_["bordure"] / 2
 _zn = P_["z"] - P_["demiZ"]
-for x, z, vers_x, vers_z in ((_x0, _zn + 6.6, 1, 0), (_x0, _zn + 11.8, 1, 0), (_x1, _zn + 6.0, -1, 0), (_x1, _zn + 9.4, -1, 0),
+for x, z, vers_x, vers_z in ((_x0, _zn + 6.6, 1, 0), (_x0, _zn + 11.8, 1, 0), (_x1, _zn + 6.0, -1, 0), (_x1, _zn + 10.8, -1, 0),
                              (P_["x"] - 11.7, _z1, 0, -1), (P_["x"] - 6.3, _z1, 0, -1)):
     out["benches"].append([round(x, 2), BANC_Y, round(z, 2), round(face(x, z, x + vers_x, z + vers_z), 3), BANC])
+BANCS_PROMENADE = {(o[0], o[2]) for o in out["benches"]}
 _rp = random.Random(69)  # tirage à part : les platanes ne décalent pas le reste du décor
-for x, z in ((_x0, _zn + 4.0), (_x0, _zn + 9.2), (P_["x"] - 14.4, _z1), (P_["x"] - 9.0, _z1), (_x1 + 0.35, _zn + 12.9)):
+for x, z in ((_x0, _zn + 4.0), (_x0, _zn + 9.2), (P_["x"] - 14.4, _z1), (P_["x"] - 9.0, _z1), (_x1 + 0.35, _zn + 12.9),
+             (_x1 + 0.55, _zn + 9.4)):   # sprint 6 (demande de l'agent place) : platane entre les deux bancs de l'est
     out["platane"].append([round(x, 2), 0, round(z, 2), round(_rp.uniform(0, math.tau), 3), round(_rp.uniform(1.12, 1.26), 3)])
 for lag in ile.lagunes(bancs=True):
     cx = sum(p[0] for p in lag) / len(lag)
@@ -542,7 +545,10 @@ for k, r in SOLIDES.items():
     if k in VEGETAUX:
         continue
     avant = len(out[k])
-    out[k] = [o for o in out[k] if all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > r for rp in out["respawns"])]
+    # sprint 6 : les bancs posés à la main sur la promenade restent (celui de l'est est à 2,6 m de l'axe de la
+    # place 1, à 1,3 m de son bord : la voiture posée sur la place ne le touche pas)
+    out[k] = [o for o in out[k] if (k == "benches" and (o[0], o[2]) in BANCS_PROMENADE)
+              or all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > r for rp in out["respawns"])]
     if len(out[k]) != avant:
         print(f"retiré près d'un point d'apparition : {avant - len(out[k])} {k}")
 
