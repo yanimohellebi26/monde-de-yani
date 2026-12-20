@@ -19,7 +19,7 @@ import './visite.css'
  * Départ : bouton « Visite express » de l'intro (Reveal.js) ou du menu (index.html, .js-visite).
  */
 
-const PAUSE = 8          // secondes par arrêt
+const PAUSE = 11          // secondes par arrêt
 const SAUT = 36          // mètres de route conduits avant chaque lieu lointain
 const MARGE = 14         // un trajet de moins de SAUT + MARGE mètres se fait entièrement en pilote auto
 
@@ -408,6 +408,14 @@ export class Visite
         // nom affiché par le pilote : celui de la carte
         if(g.autopilote.partir(dest.x, dest.z, t(etape.titre), { discret: true }))
         {
+            // un chemin qui s'arrête loin du lieu (depuis la pêche, l'A* rendait un seul nœud) : fondu
+            const fin = g.autopilote.chemin?.at(-1)
+            if(!fin || Math.hypot(fin.x - dest.x, fin.y - dest.z) > 10)
+            {
+                g.autopilote.arreter(null, 'autre')
+                this.noter(`chemin trop court (${g.autopilote.chemin?.length ?? 0} points)`)
+                return this.secours()
+            }
             this.pilote = true
             this.noter(`pilote parti, ${g.autopilote.chemin.length} points`)
         }
@@ -543,8 +551,12 @@ export class Visite
             this.pilote = false
             const raison = g.autopilote.raison
             this.noter(`pilote arrêté : ${raison}`)
-            if(raison === 'arrive')
+            const p = g.physicalVehicle.position
+            const loin = this.pose ? Math.hypot(p.x - this.pose.position.x, p.z - this.pose.position.z) : 0
+            if(raison === 'arrive' && loin < 10)
                 this.arriver()
+            else if(raison === 'arrive')
+                this.secours()
             else if(raison === 'bloque')
                 this.secours()
             else
