@@ -619,19 +619,26 @@ export class PhysicsVehicle
         const roulis = Math.asin(Math.max(-1, Math.min(1, this.sideward.y)))
         let change = false
 
-        // sprint 6 : en l'air, l'aide n'agit que si la voiture va retomber sur le toit ou sur le flanc. Un salto
-        // qui se finit sur les roues (saut de rampe, touche de saut) n'est pas touché et compte pour le succès.
-        if(enLair && this.retombeMal(W))
+        // sprint 6 : en l'air, le roulis est toujours amorti et ramené à plat (un salto se fait en tangage, et
+        // une voiture qui retombe penchée sur deux roues finit sur le flanc). Le tangage n'est touché que si la
+        // voiture va retomber sur le toit ou sur le nez : un salto qui finit sur les roues (saut de rampe, touche
+        // de saut) reste possible et compte pour le succès.
+        if(enLair)
         {
-            // amortir roulis et tangage, garder le lacet
-            W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 3 * dt)))
-            W.addScaledVector(this.sideward, - tangageV * (1 - Math.exp(- 2.5 * dt)))
-            // revenir vers l'horizontale : axe = haut de la caisse × vertical
             const axe = this.stabAxe ?? (this.stabAxe = new THREE.Vector3())
             axe.crossVectors(this.upward, this.upwardMonde ?? (this.upwardMonde = new THREE.Vector3(0, 1, 0)))
             const s = axe.length()
+            const axeRoulis = axe.dot(this.forward)
+            W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 3 * dt)))
             if(s > 0.25)
-                W.addScaledVector(axe, 8 * dt / s * Math.min(1, s))
+                W.addScaledVector(this.forward, 8 * dt * axeRoulis / s * Math.min(1, s))
+            if(this.retombeMal(W))
+            {
+                W.addScaledVector(this.sideward, - tangageV * (1 - Math.exp(- 2.5 * dt)))
+                const axeTangage = axe.dot(this.sideward)
+                if(s > 0.25)
+                    W.addScaledVector(this.sideward, 8 * dt * axeTangage / s * Math.min(1, s))
+            }
             change = true
         }
         else if(contact > 0 && contact < 4)
