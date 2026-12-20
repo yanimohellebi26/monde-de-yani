@@ -307,6 +307,8 @@ class Bat:
             p.append(box("cadre", (ww, sail, ep), (0, yc, (wh + ep) / 2), cadre))
         if appui:
             p.append(box("appui", (ww + 0.5, sail + 0.14, 0.09), (0, -(sail + 0.14) / 2, -wh / 2 - ep - 0.045), cadre, bevel=0.02))
+            if self.id in LUMIGNONS and face != "back":
+                p += lumignons(ww, -(sail + 0.14) / 2, -wh / 2 - ep)
         if croisillon:
             # meneaux : un montant, une traverse (deux pour une grande baie), 2 cm en retrait du cadre
             ym, em = (yv - sail + 0.02) / 2 - 0.0, sail - 0.02 + yv
@@ -892,6 +894,23 @@ def disques():
     return B
 
 
+# Fête des Lumières (sprint 6) : des lumignons sur l'appui des fenêtres de ces bâtiments, comme à Lyon le
+# 8 décembre. Le jeu les allume la nuit (sources/yani/FeteLumieres.js : lumignonVerre, lumignonFlamme).
+LUMIGNONS = {"biblio", "cine", "bureau", "anime", "disques"}  # pas les écrits : leurs jardinières cachent l'appui
+
+
+def lumignons(ww, y, z):
+    """petits verres posés sur un appui de fenêtre (y : milieu de l'appui, z : dessus de l'appui), avec une
+    flamme qui dépasse du bord ; deux à quatre selon la largeur de la fenêtre"""
+    n = max(2, min(4, int(ww / 0.42)))
+    p = []
+    for k in range(n):
+        x = (k - (n - 1) / 2) * min(0.42, (ww - 0.2) / max(1, n - 1))
+        p.append(cyl("lumignon", 0.065, 0.11, (x, y, z + 0.055), mat="lumignonVerre", verts=8, r2=0.075))
+        p.append(cyl("flamme", 0.022, 0.06, (x, y, z + 0.135), mat="lumignonFlamme", verts=5, r2=0.0))
+    return p
+
+
 def musee():
     B = Bat("musee", 5.0)
     w, d, H = B.w, B.d, B.H
@@ -952,6 +971,12 @@ def musee():
                sphere("colline", 0.9, (0.65, fy + 0.01, fz - 0.56), "vertFonce", subdiv=2, scale=(0.75, 0.08, 0.26))]
     # lettres de laiton sur une frise bleu de Prusse (sprint 5 : sur la pierre claire, le laiton ne se lisait pas)
     B.sign(("MUSÉE", "MUSEUM"), 0.44, H + 0.27, style="relief", col="laitonMat", fond="emailBleu", larg=3.4, haut=0.6, fonte="slab", depth=0.04, y=-hd - 2.6, lampes=0)
+    # sprint 6 : deux lampes col-de-cygne comme les autres enseignes, fixées au nez du fronton (le fronton
+    # déborde au-dessus de l'enseigne) et écartées du tableau doré ; la nuit, leur lumière chaude sur la frise
+    lampes = EN.col_de_cygne([-1.42, 1.42], 0.0, y=0.0, avance=0.5, monte=0.16)
+    put(lampes, (0, -hd - 2.8, H + 0.62), 0)
+    B.haut.extend(lampes)
+    B.lum_dehors(0, -hd - 3.1, "chaud", 3.4, 0.8)
     # statues dehors
     # sur le parvis, de part et d'autre des marches (les lanternes du parvis sont plus loin, aux angles)
     for sx in (-1, 1):

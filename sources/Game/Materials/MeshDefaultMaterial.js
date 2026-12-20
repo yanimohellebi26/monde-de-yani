@@ -123,6 +123,9 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             // Yani : halos des lampadaires, des fenêtres et des lampes d'intérieur (sources/yani/Halos.js)
             if(this.game.halos)
                 outputColor.assign(this.game.halos.noeud(outputColor, baseColor, positionWorld))
+            // Yani : projections de la Fête des Lumières, la nuit (sources/yani/FeteLumieres.js)
+            if(this.game.fete)
+                outputColor.assign(this.game.fete.noeud(outputColor, baseColor, positionWorld))
 
             // Fog
             if(this.hasFog)
