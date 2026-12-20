@@ -36,12 +36,16 @@ const PLACES_REPLI = [
     { x: 10.5, z: -4, angle: 0 },
 ]
 
+// Caméras en voiture (View.js, sprint 7), dans le repère du châssis (mètres, au-dessus de son centre) :
+// haut : point visé par la poursuite ; recul : distance de poursuite (×) ; capot : [avant, haut] de la vue capot.
+// Mesures des gabarits : toit du 4×4 à 1,77, capot 1,1 ; F1 −0,27 (nez −0,84) ; coupé −0,04, capot −0,42 ; buggy 0,3.
 const VOITURES = [
     {
         id: '4x4',
         nom: { fr: '4×4', en: '4×4' },
         // le 4×4 garde la conduite d'origine
         reglages: {},
+        camera: { haut: 1.5, recul: 1.05, capot: [ 0.1, 1.28 ] },
     },
     {
         id: 'f1',
@@ -50,6 +54,8 @@ const VOITURES = [
         // plus rapide, plus nerveuse, accroche plus
         reglages: { topSpeed: 6.2, topSpeedBoost: 9.6, engineForceAmplitude: 360, steeringAmplitude: 0.48, roues: { frictionSlip: 1.0 }, toit: false },
         trainees: [ -1.62, -0.55, 0.42 ],
+        // basse : la poursuite s'abaisse et se rapproche
+        camera: { haut: 0.35, recul: 0.92, capot: [ 0.35, 0.02 ] },
     },
     {
         id: 'coupe',
@@ -58,6 +64,7 @@ const VOITURES = [
         // l'arrière décroche plus tôt
         reglages: { topSpeed: 5.4, topSpeedBoost: 8.4, engineForceAmplitude: 320, steeringAmplitude: 0.55, roues: { adherenceArriere: 0.7 }, toit: false },
         trainees: [ -1.56, -0.8, 0.45 ],
+        camera: { haut: 0.6, recul: 0.95, capot: [ 0.5, -0.15 ] },
     },
     {
         id: 'buggy',
@@ -66,6 +73,7 @@ const VOITURES = [
         // vif et agile, braque plus
         reglages: { topSpeed: 5.2, topSpeedBoost: 8.2, engineForceAmplitude: 345, steeringAmplitude: 0.62, toit: false },
         trainees: [ -1.52, -0.62, 0.5 ],
+        camera: { haut: 0.85, recul: 0.95, capot: [ 0.55, 0.1 ] },
     },
 ]
 

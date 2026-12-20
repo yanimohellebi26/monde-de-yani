@@ -609,6 +609,14 @@ export class VisualVehicle
             vector.copy(pieton.position).setY(pieton.position.y + 0.9)
         const camera = this.game.view.camera
         this.profondeurVue = - vue.copy(vector).applyMatrix4(camera.matrixWorldInverse).z
+        // Yani (sprint 7) : vue capot, la voiture est derrière la caméra ; sa projection retombait au milieu
+        // de l'écran et y perçait les feuillages : pas de trou
+        if(this.profondeurVue < 0.6)
+        {
+            this.profondeurVue = 1000
+            this.screenPosition.set(-10, -10)
+            return
+        }
         vector.project(camera)
 
         this.screenPosition.x = (vector.x * 0.5 + 0.5)
