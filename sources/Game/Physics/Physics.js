@@ -242,12 +242,23 @@ export class Physics
     {
         this.world.timestep = this.game.ticker.deltaScaled
     
+        // Yani (sprint 7, fluidité) : trois appels à Rapier par corps et par image, corps fixes et endormis
+        // compris, pesaient sur les téléphones lents. Un corps fixe ou endormi ne bouge pas : on le saute ; pour
+        // les autres, l'amortissement n'est réécrit que s'il change (dans l'eau ou non), Rapier le garde.
         for(const physical of this.physicals)
         {
+            if(physical.type === 'fixed' || physical.body.isSleeping())
+                continue
+
             const waterDepth = Math.max(- physical.body.translation(this.tempPosition).y, this.game.water.surfaceElevation)
             // physical.body.setGravityScale(1 + waterDepth * physical.waterGravityMultiplier)
 
-            if(waterDepth > 0)
+            const dansEau = waterDepth > 0
+            if(physical.dansEau === dansEau)
+                continue
+            physical.dansEau = dansEau
+
+            if(dansEau)
             {
                 physical.body.setLinearDamping(1)
                 physical.body.setAngularDamping(1)

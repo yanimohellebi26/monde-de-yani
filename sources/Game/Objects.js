@@ -319,6 +319,11 @@ export class Objects
         }
         this.list.forEach((_object) =>
         {
+            // Yani (sprint 7, fluidité) : un corps fixe ne bouge pas, son visuel n'est recopié qu'après une
+            // remise en place (needsUpdate) ; avant, trois appels à Rapier par objet fixe et par image
+            if(_object.physical?.type === 'fixed' && !_object.needsUpdate)
+                return
+
             const position = _object.physical ? _object.physical.body.translation(this.tempPosition) : null
 
             // Apply physical to visual
