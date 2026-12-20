@@ -576,10 +576,15 @@ def esplanade():
                      "bleuLabo" if k % 2 == 0 else "phareBleu", verts=3, r2=0.0, axis="X", rot=(0, 0, a))
         pointe.scale = (1, 1, 0.08)
         Z.deco.append(pointe)
-    # quatre lanternes dorées sur le pourtour
-    for deg in (40, 140, 220, 320):
+    # quatre lanternes dorées sur le pourtour. Sprint 6 (bords) : posées dehors, juste après la bordure, et hors
+    # des passages (angles vus de dessus, 0 = est, sens trigonométrique) : la route arrive vers 347° (sa chaussée
+    # et 1 m de chaque côté couvrent 305° à 29° à ce rayon), une voiture lancée traverse l'esplanade vers 167°
+    # (jusqu'à 220° en louvoyant), le chemin du phare part vers 256° et le poteau est vers 215°. Trois au nord, une
+    # entre le phare et la route. Avant (40, 140, 220 et 320° à r − 0,75), celle de 320° était sur la chaussée et
+    # celle de 220° sur la trajectoire d'une voiture qui louvoie
+    for deg in (45, 75, 105, 284):
         a = math.radians(deg)
-        x, y = math.cos(a) * (r - 0.75), math.sin(a) * (r - 0.75)
+        x, y = math.cos(a) * (r + 0.45), math.sin(a) * (r + 0.45)
         Z.dur += lanterne_or(x, y)
         Z.tubes.append((0.2, 2.6, (x, y, 1.3)))
         Z.lum(x, y, "chaud", 6.0, 1.0)
