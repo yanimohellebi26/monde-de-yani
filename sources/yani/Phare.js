@@ -157,15 +157,18 @@ export class Phare
         monter.rayon = 2.6
         monter.disponible = () => auSol() && this.passeport.complet && this.galerie
 
+        // contre la porte de la lanterne, pas au-dessus du piéton : la caméra, posée derrière lui sur la
+        // galerie, est trop près pour un losange à hauteur de tête
+        const lanterne = sommet.clone().sub(this.centre).setY(0).setLength(1.45).add(this.centre).setY(sommet.y + 0.5)
         const descendre = points.create(
-            sommet.clone().setY(sommet.y + 0.9),
+            lanterne,
             t({ fr: 'Redescendre', en: 'Go back down' }),
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () => this.descendre(),
             ...boutons
         )
-        descendre.rayon = 1.6
+        descendre.rayon = 1.8
         descendre.disponible = () =>
         {
             const p = this.joueur()
@@ -235,8 +238,12 @@ export class Phare
         game.salle.transition(() =>
         {
             pieton.placer(this.devant.clone().setY(this.devant.y + 0.1))
-            pieton.cap = Math.atan2(this.dehors.x, this.dehors.z)
+            // face à la porte : en troisième personne, la caméra se met dans son dos, côté esplanade (de dos
+            // à la porte, elle se collerait au mur du phare)
+            pieton.cap = Math.atan2(- this.dehors.x, - this.dehors.z)
             game.salle.recadrer()
+            if(game.view.tpsVoulu?.())
+                game.view.recalerDerriere?.()
             this.enHaut = false
         })
     }
@@ -337,6 +344,16 @@ export class Phare
         // la caméra revient derrière le piéton en traversant le losange « Redescendre » : on ne le montre
         // qu'une fois la caméra revenue
         this.finPanorama = this.game.ticker.elapsed
+        // le piéton, de dos à la lanterne pendant le tour, se tourne dans le sens de la galerie : en troisième
+        // personne, la caméra dans son dos suit la galerie. Face au vide ou face à la lanterne, elle se
+        // collerait à lui (la lanterne derrière, ou le garde-corps de 1,8 m)
+        const pieton = this.game.pieton
+        if(this.enHaut && pieton?.actif && this.arrivee && pieton.position.distanceTo(this.arrivee) < 0.35)
+        {
+            pieton.cap = Math.atan2(this.dehors.z, - this.dehors.x)
+            if(this.game.view.tpsVoulu?.())
+                this.game.view.recalerDerriere?.()
+        }
         this.game.view.cinematic?.end()
         this.game.interactivePoints.needsTest = true
         setTimeout(() => { this.game.interactivePoints.needsTest = true }, 1600)
