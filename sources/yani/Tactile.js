@@ -190,7 +190,7 @@ export class Tactile
             course: definir('course', 'Tactile.course', { fr: 'Courir', en: 'Run' }),
             frein: definir('frein', 'Tactile.frein', { fr: 'Freiner', en: 'Brake' }),
             patins: definir('patins', 'Tactile.patins', { fr: 'Patins', en: 'Skates' }, false),
-            // à pied : caméra derrière le personnage ou vue du dessus (V au clavier)
+            // à pied : caméra derrière le personnage ou vue du dessus ; en voiture : vue du dessus ou de poursuite (V)
             vue: definir('vue', 'Tactile.vue', { fr: 'Vue', en: 'View' }, false),
             // en voiture (sources/yani/Conduite.js)
             derive: definir('derive', 'Tactile.derive', { fr: 'Drift', en: 'Drift' }),
@@ -487,7 +487,10 @@ export class Tactile
         this.montrer(b.course, !pieton.nage)
         this.montrer(b.frein, !aPied || pieton.patins)
         this.montrer(b.patins, aPied && !pieton.nage)
-        this.montrer(b.vue, aPied)
+        // Vue : à pied (derrière le personnage ou du dessus) et au volant (dessus ou poursuite), au-dessus du Klaxon
+        const auVolant = !aPied && !!game.view?.peutPoursuivre?.()
+        this.montrer(b.vue, aPied || auVolant)
+        b.vue.element.classList.toggle('en-voiture', !aPied)
         this.montrer(b.derive, !aPied)
         this.montrer(b.klaxon, !aPied)
         b.derive.element.classList.toggle('allume', !!game.conduite?.derive.actif)

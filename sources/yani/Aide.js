@@ -14,7 +14,7 @@ const CLAVIER = [
     [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler ; à pied, marcher vers là où regarde la caméra', en: 'Drive; on foot, walk where the camera looks' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner et incliner la caméra. La molette zoome.', en: 'Turn and tilt the camera. The wheel zooms.' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'à pied', en: 'on foot' }, { fr: 'La souris tourne la vue sans bouton ; Échap la libère', en: 'The mouse turns the view without a button; Esc frees it' } ],
-    [ [ 'V' ], null, { fr: 'À pied : vue derrière le personnage ou vue du dessus', en: 'On foot: behind-the-character or top view' } ],
+    [ [ 'V' ], null, { fr: 'Vue : derrière le personnage ou du dessus à pied, de poursuite ou du dessus en voiture', en: 'View: behind the character or from above on foot, chase or top view in the car' } ],
     [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ [ 'F' ], null, { fr: 'Descendre de la voiture ; à pied, conduire la voiture la plus proche', en: 'Get out of the car; on foot, drive the nearest car' } ],
     [ [ 'G' ], null, { fr: 'Ramener les quatre voitures au paddock', en: 'Bring the four cars back to the paddock' } ],

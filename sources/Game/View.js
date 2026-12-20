@@ -352,7 +352,16 @@ export class View
         if(this.tps && this.tpsVoulu())
         {
             const tps = this.tps
-            tps.distance = clamp(tps.distance * (1 - pas * 4), tps.min, tps.max)
+            // Yani : sur une colline ou en haut du phare (caméra haute), la molette recule bien plus loin
+            const max = lerp(tps.max, tps.maxLoin, this.loin ?? 0)
+            tps.distance = clamp(tps.distance * (1 - pas * 4), tps.min, max)
+            return
+        }
+        // vue de poursuite : la molette rapproche ou recule la caméra derrière la voiture
+        if(this.tps && this.poursuiteVoulue())
+        {
+            const v = this.tps.voiture
+            v.distance = clamp(v.distance * (1 - pas * 4), v.min, v.max)
             return
         }
         this.zoom.baseRatio = clamp(this.zoom.baseRatio + pas, 0, 1)
@@ -370,6 +379,13 @@ export class View
             const tps = this.tps
             tps.phi = clamp(tps.phi + pas * 2.6, tps.phiMin, tps.phiMax)
             tps.dernierGeste = this.game.ticker.elapsed
+            return
+        }
+        if(this.tps && this.poursuiteVoulue())
+        {
+            const v = this.tps.voiture
+            v.phi = clamp(v.phi + pas * 2.6, v.phiMin, v.phiMax)
+            this.tps.dernierGeste = this.game.ticker.elapsed
             return
         }
         const phi = clamp(this.spherical.phi + pas, this.spherical.phiEdges.min, this.spherical.phiEdges.max)
@@ -792,7 +808,7 @@ export class View
     {
         const game = this.game
         // en troisième personne, la vue ne tourne qu'à la souris (glisser ou pointeur verrouillé), jamais seule
-        const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH && !this.tpsVoulu()
+        const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH && !this.basseVoulue()
         const cible = libre ? this.regard.cible : 0
         const valeur = this.regard.valeur + (cible - this.regard.valeur) * (1 - Math.exp(- 3.5 * game.ticker.delta))
         // regarder à droite : l'angle diminue
@@ -860,6 +876,26 @@ export class View
         if(game.ticker.elapsed - this.orbite.dernierGeste < 1.2)
             return
 
+        // Yani : vue de poursuite, la caméra revient derrière la voiture avec un léger retard (aussi en marche
+        // arrière : on garde la voiture de dos), plus vite quand elle roule
+        if(this.poursuiteVoulue())
+        {
+            const v = game.physicalVehicle
+            if(!v?.forward)
+                return
+            const capVoiture = Math.atan2(v.forward.x, v.forward.z)
+            const forceVoiture = (v.xzSpeed ?? 0) > 2 ? 3.2 : 1.3
+            let ecart = capVoiture + Math.PI - this.spherical.theta
+            ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart))
+            const pasVoiture = ecart * (1 - Math.exp(- forceVoiture * game.ticker.delta))
+            if(Math.abs(pasVoiture) > 1e-5)
+            {
+                this.spherical.theta += pasVoiture
+                this.optimalArea.needsUpdate = true
+            }
+            return
+        }
+
         let cap = null
         let force = 0
         const pieton = game.pieton
@@ -918,16 +954,28 @@ export class View
      */
     setTroisieme()
     {
+        // Yani (sprint 6) : « la vue derrière le personnage, vue par défaut ». Un visiteur qui avait gardé la vue
+        // du dessus repasse une fois derrière le personnage (version 2 des réglages de vue), puis son choix compte.
         let choix = 'tps'
+        let choixVoiture = 'iso'
         try
         {
+            if(localStorage.getItem('yaniVueVersion') !== '2')
+            {
+                localStorage.removeItem('yaniVuePieton')
+                localStorage.setItem('yaniVueVersion', '2')
+            }
             if(localStorage.getItem('yaniVuePieton') === 'iso')
                 choix = 'iso'
+            // en voiture, la vue du dessus reste celle du départ ; V passe à la vue de poursuite (retenue à part)
+            if(localStorage.getItem('yaniVueVoiture') === 'tps')
+                choixVoiture = 'tps'
         }
         catch(e) {}
 
         this.tps = {
             choix,
+            choixVoiture,
             progres: 0,
             force: 0,
             // angle depuis la verticale : 1,2 rad, la caméra est 21° au-dessus de l'horizon
@@ -952,6 +1000,13 @@ export class View
             libereA: -Infinity,
             flouBase: null,
             flouForce: -1,
+            // pied ou voiture : réglages de la caméra basse en cours (voir troisiemePersonne)
+            sujet: null,
+            lissage: 0,
+            // vue de poursuite en voiture : plus haute et plus loin qu'à pied, recule avec la vitesse
+            voiture: { phi: 1.2, phiMin: 0.75, phiMax: 1.62, distance: 6.4, min: 4, max: 13, fov: 58 },
+            // voir loin depuis une colline : jusqu'où la molette recule quand la caméra est haute
+            maxLoin: 22,
         }
 
         this.game.inputs.addActions([
@@ -959,8 +1014,13 @@ export class View
         ])
         this.game.inputs.events.on('vuePieton', (action) =>
         {
-            if(action.active && this.game.pieton?.actif)
+            if(!action.active)
+                return
+            if(this.game.pieton?.actif)
                 this.changerVuePieton()
+            // en voiture, L1 de la manette lève déjà la suspension gauche : seuls V et le bouton Vue changent la vue
+            else if(this.peutPoursuivre() && !action.activeKeys?.has('Gamepad.l1'))
+                this.changerVueVoiture()
         })
 
         // pointeur verrouillé : un clic simple sur le jeu (sans glisser) le verrouille, la souris tourne
@@ -1011,6 +1071,55 @@ export class View
     tpsVoulu()
     {
         return this.tps?.choix === 'tps' && this.mode === View.MODE_DEFAULT && !!this.game.pieton?.actif
+    }
+
+    /** au volant, hors salle, hors pilote auto et visite express (ils gardent la vue du dessus, plus lisible) */
+    peutPoursuivre()
+    {
+        const g = this.game
+        return this.mode === View.MODE_DEFAULT && !!g.player && !g.pieton?.actif && g.player.state === 1 && !g.salle?.batiment && !g.autopilote?.actif && !g.visite?.actif
+    }
+
+    /** vue de poursuite derrière la voiture (choix de la vue en voiture), une fois la vue de départ finie */
+    poursuiteVoulue()
+    {
+        return this.tps?.choixVoiture === 'tps' && !!this.depart?.fini && this.peutPoursuivre()
+    }
+
+    /** caméra basse : derrière le personnage ou derrière la voiture */
+    basseVoulue()
+    {
+        return this.tpsVoulu() || this.poursuiteVoulue()
+    }
+
+    /** V en voiture : vue du dessus ↔ vue de poursuite, choix retenu à part de celui à pied */
+    changerVueVoiture(choix = this.tps.choixVoiture === 'tps' ? 'iso' : 'tps')
+    {
+        this.tps.choixVoiture = choix
+        try
+        {
+            localStorage.setItem('yaniVueVoiture', choix)
+        }
+        catch(e) {}
+        // V vaut un geste : la vue de départ s'arrête
+        this.finirDepart?.()
+        if(choix === 'tps')
+            this.recalerVoiture()
+        this.game.pieton?.montrerIndice?.(choix === 'tps'
+            ? t({ fr: 'Vue de poursuite (V pour la vue du dessus)', en: 'Chase view (V for the top view)' })
+            : t({ fr: 'Vue du dessus (V pour la vue de poursuite)', en: 'Top view (V for the chase view)' }), 2.5)
+    }
+
+    /** la caméra se place derrière la voiture */
+    recalerVoiture()
+    {
+        const v = this.game.physicalVehicle
+        if(!v?.forward)
+            return
+        this.spherical.theta = Math.atan2(v.forward.x, v.forward.z) + Math.PI
+        this.regard.valeur = 0
+        this.regard.cible = 0
+        this.optimalArea.needsUpdate = true
     }
 
     /** V : troisième personne ↔ vue du dessus d'origine, choix retenu */
@@ -1065,8 +1174,9 @@ export class View
                     const corps = collider.parent()
                     return !corps || corps.isFixed() || corps.isKinematic()
                 },
-                exclu: () => pieton.collider,
-                corps: () => pieton.corps,
+                exclu: () => pieton.actif ? pieton.collider : undefined,
+                // derrière la voiture : on ne bute pas sur sa propre caisse
+                corps: () => pieton.actif ? pieton.corps : this.game.physicalVehicle?.chassis?.physical?.body,
             }
         }
         return this.tps.filtre
@@ -1079,8 +1189,9 @@ export class View
         const pieton = game.pieton
         const dt = Math.min(game.ticker.delta, 1 / 20)
 
-        // passage en douceur (0,9 s) entre la vue du dessus et la troisième personne
-        const voulu = this.tpsVoulu()
+        // passage en douceur (0,9 s) entre la vue du dessus et la caméra basse (à pied ou derrière la voiture)
+        const aPied = this.tpsVoulu()
+        const voulu = aPied || this.poursuiteVoulue()
         const avant = tps.progres
         tps.progres = clamp(tps.progres + (voulu ? dt : - dt) / 0.9, 0, 1)
         tps.force = tps.progres * tps.progres * (3 - 2 * tps.progres)
@@ -1088,9 +1199,9 @@ export class View
         if(voulu && avant === 0 && tps.progres > 0)
         {
             tps.pivotPret = false
-            tps.libre = tps.distance
+            tps.libre = aPied ? tps.distance : tps.voiture.distance
         }
-        if(!voulu)
+        if(!aPied)
             this.libererPointeur()
         // panneau, carte, menu : on rend la souris
         if(tps.verrou && !game.inputs.filters.has('wandering'))
@@ -1099,36 +1210,65 @@ export class View
         this.flouTroisieme()
 
         if(tps.force <= 0 || !pieton)
+        {
+            tps.sujet = null
             return
+        }
 
-        // pivot à hauteur d'épaule : collé au personnage à l'horizontale, lissé à la verticale (marches, sauts)
-        // à pied le personnage ; en remontant en voiture, la voiture (le temps que la vue du dessus revienne)
+        // sujet suivi : le personnage à pied, sinon la voiture (aussi pendant le retour à la vue du dessus)
+        const sujet = pieton.actif ? 'pied' : 'voiture'
+        if(tps.sujet && tps.sujet !== sujet)
+            tps.lissage = 1
+        tps.sujet = sujet
+        tps.lissage = Math.max(0, tps.lissage - dt / 0.5)
+
+        // pivot à hauteur d'épaule : collé au personnage à l'horizontale, lissé à la verticale (marches, sauts) ;
+        // derrière la voiture, un peu en retard sur elle (la caméra « suit » au lieu d'être vissée au toit)
         const p = pieton.actif ? pieton.position : game.player.position
-        const hautVoulu = p.y + (pieton.actif ? 1.45 : 1.2)
+        const hautVoulu = p.y + (pieton.actif ? 1.45 : 1.25)
         if(!tps.pivotPret || tps.pivot.distanceToSquared(p) > 100)
         {
             tps.pivot.set(p.x, hautVoulu, p.z)
             tps.pivotPret = true
         }
-        if(pieton.actif)
+        if(pieton.actif && tps.lissage <= 0)
         {
             tps.pivot.x = p.x
             tps.pivot.z = p.z
         }
         else
         {
-            const k = 1 - Math.exp(- 8 * dt)
+            const k = 1 - Math.exp(- (pieton.actif ? 10 : 14) * dt)
             tps.pivot.x += (p.x - tps.pivot.x) * k
             tps.pivot.z += (p.z - tps.pivot.z) * k
         }
-        tps.pivot.y += (hautVoulu - tps.pivot.y) * (1 - Math.exp(- (pieton.auSol || !pieton.actif ? 14 : 7) * dt))
+        tps.pivot.y += (hautVoulu - tps.pivot.y) * (1 - Math.exp(- (pieton.auSol || !pieton.actif ? (pieton.actif ? 14 : 6) : 7) * dt))
         tps.pivot.y = clamp(tps.pivot.y, hautVoulu - 0.6, hautVoulu + 0.6)
 
-        // dans une salle, la caméra se rapproche (les pièces sont petites)
-        const distance = game.salle?.batiment ? Math.min(tps.distance, 3.6) : tps.distance
-        const direction = this.tps.vise.setFromSphericalCoords(1, tps.phi, this.spherical.theta)
+        // réglages du sujet : à pied (molette 2 à 9 m, plus loin en hauteur), ou derrière la voiture (recule avec
+        // la vitesse, jusqu'à 3 m de plus)
+        let distance
+        let phi
+        if(pieton.actif)
+        {
+            // dans une salle, la caméra se rapproche (les pièces sont petites)
+            const max = lerp(tps.max, tps.maxLoin, this.loin ?? 0)
+            if(tps.distance > max)
+                tps.distance += (max - tps.distance) * (1 - Math.exp(- 2 * dt))
+            distance = game.salle?.batiment ? Math.min(tps.distance, 3.6) : tps.distance
+            phi = tps.phi
+        }
+        else
+        {
+            const v = tps.voiture
+            const vitesse = game.physicalVehicle?.xzSpeed ?? 0
+            distance = v.distance + Math.min(3, vitesse * 0.11)
+            phi = v.phi
+        }
+        tps.phiCourant = tps.phiCourant === undefined ? phi : tps.phiCourant + (phi - tps.phiCourant) * (1 - Math.exp(- 10 * dt))
+        const direction = this.tps.vise.setFromSphericalCoords(1, tps.phiCourant, this.spherical.theta)
 
-        // un mur, un arbre ou le sol entre le personnage et la caméra : elle s'approche (aussitôt), puis
+        // un mur, un arbre ou le sol entre le sujet et la caméra : elle s'approche (aussitôt), puis
         // recule en douceur une fois le passage dégagé
         let libre = distance
         if(game.physics?.world && game.RAPIER)
@@ -1146,15 +1286,16 @@ export class View
             if(touche)
                 libre = Math.max(0.5, touche.timeOfImpact - 0.3)
         }
-        if(libre < tps.libre)
+        // un obstacle rapproche aussitôt ; sinon (molette, vitesse, passage pied ↔ voiture) la distance glisse
+        if(libre < tps.libre && libre < distance - 0.05)
             tps.libre = libre
         else
-            tps.libre += (libre - tps.libre) * (1 - Math.exp(- 3 * dt))
+            tps.libre += (libre - tps.libre) * (1 - Math.exp(- (libre < tps.libre ? 8 : 3) * dt))
 
         tps.position.copy(tps.pivot).addScaledVector(direction, tps.libre)
-        // on vise un peu au-dessus de la tête : le personnage est sous le centre, on voit loin devant
+        // on vise un peu au-dessus de la tête (ou du toit) : le sujet est sous le centre, on voit loin devant
         tps.dummy.position.copy(tps.position)
-        tps.dummy.lookAt(tps.pivot.x, tps.pivot.y + 0.35, tps.pivot.z)
+        tps.dummy.lookAt(tps.pivot.x, tps.pivot.y + (pieton.actif ? 0.35 : 0.55), tps.pivot.z)
         tps.quaternion.copy(tps.dummy.quaternion)
 
         // trop près (dos au mur) : le personnage cacherait tout l'écran
@@ -1163,11 +1304,34 @@ export class View
 
         // champ de vue : plus large sur un écran en hauteur
         const ratio = game.viewport.width / game.viewport.height
-        tps.fov = ratio >= 1 ? 55 : Math.min(84, 55 + (1 - ratio) * 55)
+        const base = pieton.actif ? 55 : tps.voiture.fov
+        tps.fov = ratio >= 1 ? base : Math.min(84, base + (1 - ratio) * 55)
 
         // feuillages tournés vers la vraie caméra
         if(tps.force > 0.5)
             this.spherical.offset.copy(tps.position).sub(tps.pivot)
+    }
+
+    majLoin()
+    {
+        const dt = Math.min(this.game.ticker.delta, 1 / 20)
+        const basse = Math.max(this.tps.force, this.cinematic.progress)
+        let hauteur = 0
+        if(this.tps.force > 0)
+            hauteur = this.tps.pivot.y - 1.45
+        if(this.cinematic.progress > 0)
+            hauteur = Math.max(hauteur, this.cinematic.position.y - 1.6)
+        const voulu = basse > 0 ? smoothstep(hauteur, 2.5, 5) * basse : 0
+        this.loin = (this.loin ?? 0) + (voulu - (this.loin ?? 0)) * (1 - Math.exp(- 2.5 * dt))
+        if(this.loin < 0.002 && voulu === 0)
+            this.loin = 0
+        // qualité basse (téléphones) : la brume se ferme avant 100 m (Fog.js), 200 m suffisent
+        const far = Math.round(lerp(200, this.game.quality.level === 0 ? 340 : 200, this.loin))
+        if(this.camera.far !== far)
+        {
+            this.camera.far = far
+            this.camera.updateProjectionMatrix()
+        }
     }
 
     /** quad2 (le champ au sol testé par les zones) : de 8 m derrière le personnage jusqu'au brouillard */
@@ -1376,6 +1540,11 @@ export class View
             this.camera.position.copy(this.freeCamera.position)
             this.camera.quaternion.copy(this.freeCamera.quaternion)
         }
+
+        // Yani (sprint 6) : voir loin quand la caméra basse est en hauteur (sommet du belvédère, butte de l'arbre,
+        // campus, galerie du phare, jumelles) : 0 au ras du sol, 1 dès 5 m au-dessus des routes. Le brouillard (Fog.js), la distance
+        // de rendu et le lointain (sources/yani/Lointain.js) suivent ; la molette recule aussi plus loin.
+        this.majLoin()
 
         // Cameras matrices
         this.camera.updateMatrixWorld()
