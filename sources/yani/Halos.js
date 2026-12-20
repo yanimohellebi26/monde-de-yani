@@ -3,6 +3,7 @@ import { texture, uniform, vec2 } from 'three/tsl'
 import gsap from 'gsap'
 import { Game } from '../Game/Game.js'
 import layout from '../../blender/layout.json'
+import { Phares } from './Phares.js'
 
 /**
  * Halos de lumière au sol et sur les murs : le moteur n'a qu'une lumière directionnelle, donc ni
@@ -20,6 +21,8 @@ export class Halos
     constructor()
     {
         this.game = Game.getInstance()
+        // phares automatiques : leur lumière passe par noeud(), créée avant les matériaux
+        this.game.phares = new Phares()
 
         this.carte = new THREE.TextureLoader().load('yani/lumieres/halos.webp')
         this.carte.flipY = false
@@ -51,7 +54,9 @@ export class Halos
         const uv = vec2(position.x.div(TAILLE_MONDE).add(0.5).mul(0.5).add(this.moitie), position.z.div(TAILLE_MONDE).add(0.5))
         const lumiere = texture(this.carte, uv).rgb
         const attenuation = position.y.smoothstep(this.hauteur, 0.4)
-        return sortie.add(base.mul(lumiere).mul(this.force.mul(attenuation)))
+        const resultat = sortie.add(base.mul(lumiere).mul(this.force.mul(attenuation)))
+        // phares de la voiture, la nuit (sources/yani/Phares.js)
+        return this.game.phares ? resultat.add(this.game.phares.noeud(base, position)) : resultat
     }
 
     /** en salle : la moitié « salles » de la carte, à la force voulue par la salle */
