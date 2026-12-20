@@ -24,7 +24,6 @@ SIZE = L["worldSize"]
 HALF = SIZE / 2
 T = np.asarray(Image.open(os.path.join(ROOT, "static", "terrain", "terrain.png"))).astype(float) / 255
 PX = T.shape[0]
-rnd = random.Random(2026)
 
 
 def sample(x, z, ch):
@@ -253,22 +252,35 @@ out = {k: [] for k in ["oak", "birch", "cherry", "platane", "pine", "oakAutumn",
                        "fences", "bricks", "crates", "respawns", "tornado"]}
 
 
-def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=9000, where=None, eau=3.0, large=True):
+_appels = {}
+
+
+def scatter(kind, count, rad, need=0.8, margin=4, y=0.0, scale=(0.85, 1.15), tries=9000, where=None, eau=3.0, large=True,
+            densite=None):
+    """densite : probabilité de garder un essai qui passe « where » (fonction de x, z)"""
+    # sprint 6 (bords) : chaque appel a son propre tirage, et chaque essai tire ses cinq nombres d'un coup, qu'il
+    # soit gardé ou non. Un essai refusé ne décale plus les suivants, ni les essences tirées après : retoucher une
+    # route ou un bâtiment ne déplace plus que le décor voisin (avant, tout le décor de l'île changeait de place).
+    k = _appels[kind] = _appels.get(kind, 0) + 1
+    r = random.Random(f"{kind}-{k}")
     n = 0
     # le monde est passé de 192 à 264 m : autant de tirages utiles qu'avant sur l'île
     for _ in range(int(tries * (SIZE / 192) ** 2)):
         if n >= count:
             break
-        x, z = rnd.uniform(-HALF + 6, HALF - 6), rnd.uniform(-HALF + 6, HALF - 6)
+        x, z = r.uniform(-HALF + 6, HALF - 6), r.uniform(-HALF + 6, HALF - 6)
+        t_echelle, t_angle, t_garde = r.random(), r.random(), r.random()
         if where and not where(x, z):
+            continue
+        if densite and t_garde >= densite(x, z):
             continue
         if not loin_eau(x, z, eau) or not hors_route(x, z, large):
             continue
         if not grassy(x, z, need) or near_building(x, z, margin) or not free(x, z, rad):
             continue
-        s = rnd.uniform(*scale)
+        s = scale[0] + (scale[1] - scale[0]) * t_echelle
         taken.append((x, z, rad))
-        out[kind].append([round(x, 2), y, round(z, 2), round(rnd.uniform(0, math.tau), 3), round(s, 3)])
+        out[kind].append([round(x, 2), y, round(z, 2), round(t_angle * math.tau, 3), round(s, 3)])
         n += 1
 
 
@@ -330,7 +342,7 @@ for b in BATIMENTS:
     for side in (-1, 1):
         x = px - vx * 3.2 + ux * side * (min(b["w"] / 2, 5) + 0.7)
         z = pz - vz * 3.2 + uz * side * (min(b["w"] / 2, 5) + 0.7)
-        out["lanterns"].append([round(x, 2), 0.48, round(z, 2), round(rnd.uniform(0, 6.28), 2), 1])
+        out["lanterns"].append([round(x, 2), 0.48, round(z, 2), round(random.Random(f"lanterne-{b['id']}{side}").uniform(0, 6.28), 2), 1])
         taken.append((x, z, 1))
 
 # palmiers et cyprès de Blender : après les lampadaires, qui gardent leur place le long des routes
@@ -379,7 +391,9 @@ fx0, fx1 = t["x"] - t["straight"] / 2 - t["r"] - t["w"] - 1, t["x"] + t["straigh
 x = fx0
 while x <= fx1:
     z = t["z"] - t["r"] - t["w"] - 5.8
-    if abs(x - t["x"]) > 3.6 and loin_eau(x, z, 2.0):  # entrée face au pont ; pas de barrière sur la grève
+    # entrée face au pont ; pas de barrière sur la grève. Sprint 6 (bords) : entrée de ±5 m (avant ±3,6 m) : le bout
+    # de la barrière était à 0,4 m du goudron du pont des sports
+    if abs(x - t["x"]) > 5.0 and loin_eau(x, z, 2.0):
         out["fences"].append([round(x, 2), 1.04, round(z, 2), 0, 1])
     x += 2.14
 
@@ -456,7 +470,7 @@ scatter("bushesAutumn", 50, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.75, 0.9
 scatter("bushesSakura", 30, 1.3, need=0.45, margin=2.5, y=0.65, scale=(0.7, 0.9), eau=2.0, tries=90000, where=biome("sakura"))
 scatter("lavender", 40, 1.1, need=0.3, margin=2.0, y=0.42, scale=(0.5, 0.66), eau=2.0, tries=30000, where=biome("crique"))
 scatter("bushes", 115, 1.3, need=0.5, margin=2.5, y=0.65, scale=(0.75, 0.95), eau=2.0, tries=90000,
-        where=lambda x, z: rnd.random() < (0.25 if biome("automne", 0.6)(x, z) or biome("sakura", 0.6)(x, z) else 1.0))
+        densite=lambda x, z: 0.25 if biome("automne", 0.6)(x, z) or biome("sakura", 0.6)(x, z) else 1.0)
 scatter("flowers", 190, 0.8, need=0.55, margin=1.5, y=0.38, scale=(3.14, 3.14), eau=2.0, large=False)
 
 # l'intérieur de la boucle du circuit : un bois clair de sapins (plus haut, avec le biome), des buissons et des
@@ -698,14 +712,16 @@ DECOR_BIOMES = {
     "crique": (130, [("coquillage", 0.35), ("galet", 0.35), ("oyat", 0.3)]),
     "centre": (30, [("fleursBlanches", 0.5), ("caillou", 0.5)]),
 }
-rnd_d = random.Random(404)
 decor = []
 for bio_, (n_, genres) in DECOR_BIOMES.items():
     poses = []
+    # sprint 6 (bords) : un tirage par biome, cinq nombres par essai (voir scatter)
+    rnd_d = random.Random(f"decor-{bio_}")
     for _ in range(40000):
         if len(poses) >= n_:
             break
         x, z = rnd_d.uniform(-HALF + 6, HALF - 6), rnd_d.uniform(-HALF + 6, HALF - 6)
+        t_genre, t_angle, t_taille = rnd_d.random(), rnd_d.random(), rnd_d.random()
         if not biome(bio_, 0.6)(x, z):
             continue
         if not loin_eau(x, z, 0.8 if bio_ == "crique" else 1.5) or not hors_route(x, z, False) or sample(x, z, 0) > 0.1:
@@ -714,14 +730,14 @@ for bio_, (n_, genres) in DECOR_BIOMES.items():
             continue
         if not terrain_praticable(x, z, 0.2) or any((x - p_[0]) ** 2 + (z - p_[1]) ** 2 < 2.2 ** 2 for p_ in poses):
             continue
-        r_ = rnd_d.random()
+        r_ = t_genre
         for genre, part in genres:
             r_ -= part
             if r_ <= 0:
                 break
         poses.append((x, z))
-        decor.append([genre, round(x, 2), round(haut(x, z), 3), round(z, 2), round(rnd_d.uniform(0, math.tau), 2),
-                      round(rnd_d.uniform(0.8, 1.25), 2)])
+        decor.append([genre, round(x, 2), round(haut(x, z), 3), round(z, 2), round(t_angle * math.tau, 2),
+                      round(0.8 + 0.45 * t_taille, 2)])
 json.dump({"_doc": "Écrit par scripts/placements.py : petit décor des biomes, posé par blender/biomes.py.", "decor": decor},
           open(os.path.join(ROOT, "blender", "decor-biomes.json"), "w"), separators=(",", ":"))
 print("décor des biomes :", {g: sum(1 for d_ in decor if d_[0] == g) for g in sorted({d_[0] for d_ in decor})})

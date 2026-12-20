@@ -452,7 +452,10 @@ if REL:
           + (f" (au pire {_maille[_ci, _cj][_perce].max():.2f} m vers {[(round(float(X[i, j])), round(float(Z[i, j]))) for i, j in np.argwhere(_perce)[::max(1, _perce.sum() // 6)]]})" if _perce.any() else ""))
 
     # --- rochers des falaises : le long de la bande raide, tous les ~2,4 m, du pied au rebord (+0,5 m : un parapet)
-    rnd_r = np.random.default_rng(47)
+    # sprint 6 (bords) : chaque rocher tire sa taille de sa propre position (pixel), chaque butte a son tirage :
+    # retoucher une route ne change plus les rochers des autres falaises
+    def tirage_pixel(rr, cc, k=0):
+        return np.random.default_rng([47, int(rr), int(cc), k])
     raides = np.argwhere(zone_falaise & (pente_reelle > 0.85) & terre)
     raides = raides[np.argsort(-pente_reelle[raides[:, 0], raides[:, 1]])]
     for rr, cc in raides:
@@ -466,6 +469,7 @@ if REL:
         haut_ = float(ile.echantillon(relief_q, x + nx_ * 1.6, z + nz_ * 1.6)) + 0.5
         if haut_ - bas < 1.2:
             continue
+        rnd_r = tirage_pixel(rr, cc)
         larg_, prof_ = float(rnd_r.uniform(2.3, 3.0)), float(rnd_r.uniform(1.6, 2.2))
         # le long d'une rampe, le rocher borde la montée sans y mordre (il fait parapet)
         if any(dist_rampe(x, z, rp) < rp[4] / 2 + prof_ * 0.5 for rp in rampes):
@@ -476,6 +480,7 @@ if REL:
     for bu in REL["buttes"]:
         n_ = bu.get("rochers", 0)
         essais = 0
+        rnd_r = np.random.default_rng([47] + [ord(c_) for c_ in bu["id"]])
         while n_ > 0 and essais < 400:
             essais += 1
             a_ = float(rnd_r.uniform(0, math.tau))
@@ -681,12 +686,13 @@ for t_r in troncons:
     t_r["pts"] = raccorder(t_r["pts"])
 
 # rochers : au bord de l'eau (mer et lagunes), loin des routes, des ponts et des bâtiments
-rnd = np.random.default_rng(31)
 dd = C["d"]
 pres_eau = (dd > -1.6) & (dd < 1.2) & (np.abs(X) < HALF - 8) & (np.abs(Z) < HALF - 8)
 libre = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=6.0) < 0.05
 cand = np.argwhere(pres_eau & libre)
-rnd.shuffle(cand)
+# sprint 6 (bords) : l'ordre des candidats ne dépend que de leur pixel (avant, un mélange de toute la liste : un
+# rivage retouché quelque part changeait tous les rochers de l'île)
+cand = cand[np.argsort((cand[:, 0] * 7919 + cand[:, 1] * 104729 + (cand[:, 0] * cand[:, 1]) % 9973) % 1000003, kind="stable")]
 rochers = []
 for rr, cc in cand:
     x, z = float(X[rr, cc]), float(Z[rr, cc])
@@ -694,7 +700,12 @@ for rr, cc in cand:
         continue
     if any((x - a) ** 2 + (z - b_) ** 2 < 9 ** 2 for a, b_, *_ in rochers):
         continue
+    # sprint 6 (bords) : pas au bout d'un pont (les tabliers de blender/decor.py sont plus larges que w, et leurs
+    # culées se posent sur la rive)
+    if any(math.hypot(x - e_[0], z - e_[1]) < pt["w"] / 2 + 6 for pt in C["ponts"] for e_ in (pt["a"], pt["b"])):
+        continue
     mer_ = C["mer"][rr, cc] or ile.echantillon(C["mer"], x + 3, z) or ile.echantillon(C["mer"], x, z + 3)
+    rnd = np.random.default_rng([31, int(rr), int(cc)])
     taille = float(rnd.uniform(0.9, 1.8) if mer_ else rnd.uniform(0.6, 1.2))
     y = -1.5 * float(B[rr, cc])
     rochers.append((round(x, 2), round(z, 2), round(taille, 2), round(y, 3)))
