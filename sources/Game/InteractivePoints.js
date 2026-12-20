@@ -230,8 +230,10 @@ export class InteractivePoints
          */
         // Canvas
         const height = 64
-        const textPaddingLeft = align === InteractivePoints.ALIGN_LEFT ? 60 : 12
-        const textPaddingRight = align === InteractivePoints.ALIGN_LEFT ? 12 : 60
+        // Yani : le texte est toujours dessiné comme pour une étiquette à droite du losange ; à gauche, le
+        // matériau décale la lecture (decalage) : le côté peut changer à chaque image (voir cote())
+        const textPaddingLeft = 60
+        const textPaddingRight = 12
         const textOffsetVertical = 2
         const font = `700 ${height}px "Amatic SC"`
 
@@ -271,6 +273,7 @@ export class InteractivePoints
         materials.push(labelMaterial)
 
         const labelOffset = uniform(1)
+        const decalage = uniform(0)
         labelMaterial.outputNode = Fn(() =>
         {
             // const _uv = uv().add(vec2(labelOffset, 0))
@@ -279,7 +282,7 @@ export class InteractivePoints
                 uv().y
             )
 
-            const text = texture(labelTexture, _uv).r
+            const text = texture(labelTexture, vec2(_uv.x.add(decalage), _uv.y)).r
             
             // Discard
             _uv.x.greaterThan(1).discard()
@@ -304,7 +307,6 @@ export class InteractivePoints
         label.scale.y = InteractivePoints.ECHELLE_ETIQUETTE
         label.position.z = -0.01
 
-        label.position.x = align === InteractivePoints.ALIGN_LEFT ? 0 : - label.scale.x
         label.visible = false
         group.add(label)
 
@@ -396,6 +398,22 @@ export class InteractivePoints
         item.state = this.temporaryHidden ? InteractivePoints.STATE_HIDDEN : state
         item.recoveryState = state
         item.materials = materials
+        item.label = label
+        // côté de l'étiquette : celui voulu à la création, sauf si elle sortirait de l'écran (téléphone)
+        item.alignVoulu = align
+        item.cote = null
+        item.largeur = label.scale.x
+        item.hauteur = label.scale.y
+        // cote : côté du losange ; echelle : réduction si plus large que l'écran ; glisse : décalage (unités locales)
+        item.placer = (cote, echelle = 1, glisse = 0) =>
+        {
+            item.cote = cote
+            label.scale.x = item.largeur * echelle
+            label.scale.y = item.hauteur * echelle
+            label.position.x = (cote === InteractivePoints.ALIGN_LEFT ? 0 : - label.scale.x) + glisse
+            decalage.value = cote === InteractivePoints.ALIGN_LEFT ? 0 : 48 / width
+        }
+        item.placer(align)
         this.items.push(item)
 
         /**
@@ -561,7 +579,7 @@ export class InteractivePoints
                 } })
             }
 
-            gsap.to(labelOffset, { value: align === InteractivePoints.ALIGN_LEFT ? - 1 : 1, ease: 'power2.in', duration: 0.6, overwrite: true })
+            gsap.to(labelOffset, { value: item.cote === InteractivePoints.ALIGN_LEFT ? - 1 : 1, ease: 'power2.in', duration: 0.6, overwrite: true })
             
             // Reveal
             this.sounds.conceal.play()
@@ -660,6 +678,13 @@ export class InteractivePoints
             this.thetaPoints = theta
             for(const item of this.items)
                 item.group.rotation.y = theta
+        }
+
+        // Yani : une étiquette ouverte qui sortirait de l'écran (téléphone en hauteur) passe de l'autre côté
+        for(const item of this.items)
+        {
+            if(item.label.visible)
+                this.cote(item)
         }
 
         // Player testing (not cursor intersect)
@@ -764,6 +789,55 @@ export class InteractivePoints
                 this.activeItem = null
             }
         }
+    }
+
+    /**
+     * Garde l'étiquette entière à l'écran (téléphone) : le côté voulu à la création si elle y tient, sinon
+     * l'autre côté du losange ; si aucun ne suffit (caméra serrée contre un mur), elle rapetisse (60 % au
+     * moins) puis glisse vers l'intérieur.
+     */
+    cote(item)
+    {
+        const camera = this.game.view.camera
+        const groupe = item.group
+        groupe.updateWorldMatrix(true, false)
+        const v = this.vecteurCote ?? (this.vecteurCote = new THREE.Vector3())
+        const bout = (x) => v.set(x, 0, 0).applyMatrix4(groupe.matrixWorld).project(camera)
+        const centre = bout(0)
+        // losange derrière la caméra ou loin hors champ : rien à faire
+        if(centre.z > 1 || Math.abs(centre.x) > 1.5)
+            return item.placer(item.alignVoulu)
+        const c = centre.x
+        const w = item.largeur
+        const droite = bout(w).x
+        const gauche = bout(- w).x
+        const limite = 0.97
+        // la projection n'est pas linéaire près de la caméra : un bout qui « revient » est hors champ
+        const tientADroite = droite > c && droite < limite
+        const tientAGauche = gauche < c && gauche > - limite
+        let cote = item.alignVoulu
+        if(cote === InteractivePoints.ALIGN_LEFT && !tientADroite && tientAGauche)
+            cote = InteractivePoints.ALIGN_RIGHT
+        else if(cote === InteractivePoints.ALIGN_RIGHT && !tientAGauche && tientADroite)
+            cote = InteractivePoints.ALIGN_LEFT
+        else if(!tientADroite && !tientAGauche)
+            cote = c > 0 ? InteractivePoints.ALIGN_RIGHT : InteractivePoints.ALIGN_LEFT
+
+        // largeur à l'écran par unité locale, prise du côté choisi
+        const k = cote === InteractivePoints.ALIGN_LEFT ? (droite - c) / w : (c - gauche) / w
+        if(!(k > 0) || !isFinite(k) || k * w > 40)
+            return item.placer(cote)
+        // d'abord rapetisser pour tenir de son côté sans couvrir le losange (jusqu'à 60 %), puis glisser le reste
+        const place = cote === InteractivePoints.ALIGN_LEFT ? limite - c : c + limite
+        const echelle = Math.min(1, Math.max(0.6, place / (k * w)), 2 * limite * 0.98 / (k * w))
+        const ecran = k * w * echelle
+        const debut = cote === InteractivePoints.ALIGN_LEFT ? c : c - ecran
+        let glisse = 0
+        if(debut + ecran > limite)
+            glisse = limite - (debut + ecran)
+        else if(debut < - limite)
+            glisse = - limite - debut
+        item.placer(cote, echelle, glisse / k)
     }
 
     temporaryHide()
