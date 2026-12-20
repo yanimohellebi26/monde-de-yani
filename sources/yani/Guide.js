@@ -45,7 +45,7 @@ const ETAPES = [
         titre: { fr: 'Roule', en: 'Drive' },
         texte: () => tactile()
             ? { fr: 'Pose le pouce à gauche de l\'écran et fais-le glisser pour avancer.', en: 'Put your thumb on the left of the screen and slide it to move.' }
-            : { fr: 'Avance avec Z, Q, S, D ou les flèches.', en: 'Move with W, A, S, D or the arrow keys.' },
+            : { fr: 'Avance avec Z, Q, S, D ou les flèches. V change de caméra.', en: 'Move with W, A, S, D or the arrow keys. V switches the camera.' },
     },
     {
         titre: { fr: 'Entre dans un bâtiment', en: 'Go into a building' },

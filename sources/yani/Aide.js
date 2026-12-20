@@ -14,7 +14,7 @@ const CLAVIER = [
     [ { fr: [ 'Z', 'Q', 'S', 'D' ], en: [ 'W', 'A', 'S', 'D' ] }, { fr: 'ou les flèches', en: 'or the arrows' }, { fr: 'Rouler ; à pied, marcher vers là où regarde la caméra', en: 'Drive; on foot, walk where the camera looks' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'maintenu, puis glisser', en: 'hold and drag' }, { fr: 'Tourner et incliner la caméra. La molette zoome.', en: 'Turn and tilt the camera. The wheel zooms.' } ],
     [ { fr: [ 'Clic' ], en: [ 'Click' ] }, { fr: 'à pied', en: 'on foot' }, { fr: 'La souris tourne la vue sans bouton ; Échap la libère', en: 'The mouse turns the view without a button; Esc frees it' } ],
-    [ [ 'V' ], null, { fr: 'Vue : derrière le personnage ou du dessus à pied, de poursuite ou du dessus en voiture', en: 'View: behind the character or from above on foot, chase or top view in the car' } ],
+    [ [ 'V' ], null, { fr: 'Vue : à pied, derrière le personnage ou du dessus ; en voiture, caméra suivante (poursuite, lointaine, capot, dessus), comme le bouton Caméra', en: 'View: on foot, behind the character or from above; in the car, next camera (chase, far chase, hood, top), like the Camera button' } ],
     [ [ 'E' ], null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
     [ [ 'F' ], null, { fr: 'Descendre de la voiture ; à pied, conduire la voiture la plus proche', en: 'Get out of the car; on foot, drive the nearest car' } ],
     [ [ 'G' ], null, { fr: 'Ramener les quatre voitures au paddock', en: 'Bring the four cars back to the paddock' } ],
@@ -28,7 +28,7 @@ const CLAVIER = [
 const TACTILE = [
     [ { fr: [ 'Pouce gauche' ], en: [ 'Left thumb' ] }, null, { fr: 'Le joystick : rouler, marcher. Tout en haut, la course reste verrouillée.', en: 'The stick: drive, walk. All the way up locks running.' } ],
     [ { fr: [ 'Pouce droit' ], en: [ 'Right thumb' ] }, null, { fr: 'Glisser pour tourner la caméra, pincer pour zoomer', en: 'Slide to turn the camera, pinch to zoom' } ],
-    [ { fr: [ 'Vue' ], en: [ 'View' ] }, null, { fr: 'À pied : vue derrière le personnage ou vue du dessus', en: 'On foot: behind-the-character or top view' } ],
+    [ { fr: [ 'Vue' ], en: [ 'View' ] }, null, { fr: 'À pied : vue derrière le personnage ou du dessus. En voiture, il nomme la caméra (Proche, Loin, Capot, Dessus) et passe à la suivante', en: 'On foot: behind-the-character or top view. In the car, it names the camera (Close, Far, Hood, Top) and switches to the next one' } ],
     [ { fr: [ 'Sauter', 'Courir', 'Freiner' ], en: [ 'Jump', 'Run', 'Brake' ] }, null, { fr: 'Les boutons ronds à droite ; « Courir » devient « Turbo » en voiture', en: 'The round buttons on the right; "Run" becomes "Boost" in the car' } ],
     [ { fr: [ 'Drift', 'Klaxon' ], en: [ 'Drift', 'Horn' ] }, null, { fr: 'En voiture : Drift en tournant (petit turbo au relâché), Klaxon pour bousculer les objets', en: 'In the car: Drift while turning (small boost when you let go), Horn to knock objects around' } ],
     [ { fr: [ 'Interagir' ], en: [ 'Interact' ] }, null, { fr: 'Entrer dans un bâtiment, ouvrir un présentoir', en: 'Enter a building, open a display' } ],
