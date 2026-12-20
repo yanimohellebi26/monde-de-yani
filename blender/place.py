@@ -540,9 +540,11 @@ def garniture(Z, S):
 # ------------------------------------------------------------------ sprint 6 : la place en vie
 
 # où sont les nouvelles choses (coordonnées du jeu)
-MATS_GUIRLANDE = [(-10.1, 0.55), (-3.6, 0.6)]           # mâts de la guirlande de la terrasse
+# sprint 6 (routes) : mâts, guéridons et plaques à 1 m au moins du goudron (les mâts étaient à 0,06 m de la route
+# du nord, la plaque du coin nord-est sur la chaussée de la route sud, qui coupe ce coin)
+MATS_GUIRLANDE = [(-10.1, 1.6), (-3.6, 1.6)]            # mâts de la guirlande de la terrasse
 CAFE = (-11.0, 1.7)                                      # la buvette, ouverte vers l'est
-GUERIDONS = [(-8.9, 1.5), (-7.0, 2.45), (-5.1, 1.5)]   # la terrasse, au bord de la route du nord
+GUERIDONS = [(-8.9, 2.1), (-7.0, 3.0), (-5.1, 2.1)]    # la terrasse, au bord de la route du nord
 MORRIS = (-13.15, 15.35)                                 # colonne Morris, au coin sud-ouest
 VELOS = (13.0, 15.25)                                    # station de vélos : premier vélo, les autres et la borne vers l'ouest
 REGARDS = [(9.0, 3.2), (-3.6, 9.6), (17.2, 15.4)]
@@ -867,7 +869,7 @@ def vie(Z, S):
         Z.tubes.append((0.75, 1.0, (lx, ly, 0.5)))      # table et chaises ; le parasol est au-dessus des têtes
         Z.tubes.append((0.05, 2.4, (lx, ly, 1.2)))
     # plaques de rue bleues : au coin nord-est (vers la route et le départ) et au coin nord-ouest
-    for (x, z, rz) in ((P["x"] + P["demiX"] - 0.55, P["z"] - P["demiZ"] + 0.45, VERS_CAMERA), (P["x"] - P["demiX"] + 0.55, P["z"] - P["demiZ"] + 0.45, VERS_CAMERA)):
+    for (x, z, rz) in ((19.0, P["z"] - P["demiZ"] + 3.4, VERS_CAMERA), (P["x"] - P["demiX"] + 0.55, P["z"] - P["demiZ"] + 1.6, VERS_CAMERA)):
         lx, ly = poser(poteau_plaque(), x, z, rz)
         Z.tubes.append((0.12, 3.5, (lx, ly, 1.75)))
     # colonne Morris
