@@ -1074,6 +1074,15 @@ export class View
     }
 
     /** au volant, hors salle, hors pilote auto et visite express (ils gardent la vue du dessus, plus lisible) */
+    /** la commande de vue à nommer dans les indications : la touche V, ou le bouton « Vue » au doigt */
+    toucheVue(langue)
+    {
+        const tactile = this.game.inputs?.mode === this.game.inputs?.constructor.MODE_TOUCH
+        if(!tactile)
+            return 'V'
+        return langue === 'en' ? '“View”' : '« Vue »'
+    }
+
     peutPoursuivre()
     {
         const g = this.game
@@ -1106,8 +1115,8 @@ export class View
         if(choix === 'tps')
             this.recalerVoiture()
         this.game.pieton?.montrerIndice?.(choix === 'tps'
-            ? t({ fr: 'Vue de poursuite (V pour la vue du dessus)', en: 'Chase view (V for the top view)' })
-            : t({ fr: 'Vue du dessus (V pour la vue de poursuite)', en: 'Top view (V for the chase view)' }), 2.5)
+            ? t({ fr: `Vue de poursuite (${this.toucheVue('fr')} pour la vue du dessus)`, en: `Chase view (${this.toucheVue('en')} for the top view)` })
+            : t({ fr: `Vue du dessus (${this.toucheVue('fr')} pour la vue de poursuite)`, en: `Top view (${this.toucheVue('en')} for the chase view)` }), 2.5)
     }
 
     /** la caméra se place derrière la voiture */
@@ -1137,8 +1146,8 @@ export class View
         if(choix === 'tps' && this.game.pieton?.actif)
             this.recalerDerriere()
         this.game.pieton?.montrerIndice?.(choix === 'tps'
-            ? t({ fr: 'Vue derrière le personnage (V pour la vue du dessus)', en: 'Behind-the-character view (V for the top view)' })
-            : t({ fr: 'Vue du dessus (V pour revenir derrière le personnage)', en: 'Top view (V to go back behind the character)' }), 2.5)
+            ? t({ fr: `Vue derrière le personnage (${this.toucheVue('fr')} pour la vue du dessus)`, en: `Behind-the-character view (${this.toucheVue('en')} for the top view)` })
+            : t({ fr: `Vue du dessus (${this.toucheVue('fr')} pour revenir derrière le personnage)`, en: `Top view (${this.toucheVue('en')} to go back behind the character)` }), 2.5)
     }
 
     libererPointeur()
