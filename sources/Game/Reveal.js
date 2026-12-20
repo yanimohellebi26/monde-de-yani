@@ -120,9 +120,9 @@ export class Reveal
                         this.game.inputs.events.off('introStart', inputCallback)
                         this.game.rayCursor.removeIntersect(intersect)
                         this.game.canvasElement.removeEventListener('click', clicBref)
-                        bouton.classList.remove('visible')
-                        bouton.inert = true
-                        setTimeout(() => bouton.remove(), 400)
+                        actions.classList.remove('visible')
+                        actions.inert = true
+                        setTimeout(() => actions.remove(), 400)
                         this.game.canvasElement.focus({ preventScroll: true })
                     }
 
@@ -134,11 +134,30 @@ export class Reveal
                     bouton.textContent = t({ fr: 'Jouer', en: 'Play' })
                     bouton.addEventListener('click', next)
                     bouton.addEventListener('keydown', (event) => event.stopPropagation())
-                    document.body.append(bouton)
+
+                    // Yani : « Visite express » à côté : le Buggy IA fait le tour seul (sources/yani/Visite.js)
+                    const visite = document.createElement('button')
+                    visite.type = 'button'
+                    visite.className = 'yani-visite-intro'
+                    visite.innerHTML = `<span>${t({ fr: 'Visite express', en: 'Quick tour' })}</span><small>${t({ fr: '1 min 30, sans les mains', en: '90 seconds, hands-free' })}</small>`
+                    visite.addEventListener('click', () =>
+                    {
+                        next()
+                        this.game.visite?.demarrer()
+                    })
+                    visite.addEventListener('keydown', (event) => event.stopPropagation())
+
+                    const actions = document.createElement('div')
+                    actions.className = 'yani-intro-actions'
+                    actions.append(bouton, visite)
+                    document.body.append(actions)
                     setTimeout(() =>
                     {
                         if(!parti)
+                        {
+                            actions.classList.add('visible')
                             bouton.classList.add('visible')
+                        }
                     }, 1500)
 
                     // Yani : un clic très bref (appui et relâchement dans la même image) échappe au
