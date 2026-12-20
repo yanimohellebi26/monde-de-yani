@@ -753,6 +753,8 @@ if BIO and "crique" in BIO["poids"]:
             interdits.append((_cf["x"], fz, _cf["demiX"] + 5))
     for _p in _a["projets"]:
         interdits.append((_p["x"], _p["z"], 5.0))
+    # sprint 6 (bords) : sortie du virage au sud du pont de la boucle ouest (voir scripts/placements.py)
+    interdits.append((-55.0, 3.5, 4.5))
     for x, z, t_, y in rochers:
         interdits.append((x, z, t_ * 1.5 + 1.2))
     for o in rochers_relief:

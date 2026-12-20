@@ -178,6 +178,9 @@ taken.append((_ob["x"] - 3.9, _ob["z"] - _ob["rive"] - 2.7, 2.6))
 _bi = L["bivouac"]
 taken.append((_bi["x"], _bi["z"], 4.2))
 taken.append((_bi["x"] - 3.6, _bi["z"] + 2.6, 3.4))
+# sprint 6 (bords) : rien de solide à la sortie du virage serré au sud du pont de la boucle ouest (côté extérieur,
+# vers l'est) : une voiture qui en sort trop vite y finit sa glissade (scripts/terrain.py garde le même disque)
+taken.append((-55.0, 3.5, 4.5))
 taken.append((_bi["x"] + 3.2, _bi["z"] + 2.2, 2.6))
 _pe = L["peche"]
 for _f in (0, 0.33, 0.66, 1):

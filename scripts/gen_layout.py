@@ -1,5 +1,5 @@
 """génère blender/layout.json (v3) : à modifier ici puis relancer"""
-import json, os
+import json, math, os
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 old = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
 dims = {b["id"]: (b["w"], b["d"]) for b in old["buildings"]}
@@ -17,6 +17,59 @@ SO = (-14, 26)    # piste et piscine
 
 def dec(pts, d):
     return [[round(x + d[0], 2), round(z + d[1], 2)] for x, z in pts]
+
+# Sprint 6 (bords) : tracé fait de droites raccordées par des arcs de cercle, échantillonné tous les ~3 m. La
+# Catmull-Rom de reseau.py passe par ces points et suit les arcs : on choisit le rayon d'un virage et la longueur
+# de ligne droite au bout d'un pont, au lieu de les subir. Caps en degrés, sens horaire vu du dessus, 0 = nord (−z).
+def _dir(cap_):
+    a = math.radians(cap_)
+    return math.sin(a), -math.cos(a)
+
+
+def cap(p, q):
+    return math.degrees(math.atan2(q[0] - p[0], -(q[1] - p[1]))) % 360
+
+
+def droites_et_arcs(lignes, pas=3.0):
+    """lignes : [(point, cap, rayon)], chaque droite passe par son point dans la direction du cap ; deux droites
+    voisines sont raccordées par un arc du rayon donné avec la première. Renvoie les points de la première droite
+    (son point) jusqu'au point de la dernière."""
+    out, prec = [lignes[0][0]], lignes[0][0]
+
+    def segment(p, q):
+        n = max(1, int(math.dist(p, q) / pas))
+        return [(p[0] + (q[0] - p[0]) * k / n, p[1] + (q[1] - p[1]) * k / n) for k in range(1, n)]
+
+    for (P, t1, R), (Q, t2, _) in zip(lignes, lignes[1:]):
+        (ax, az), (bx, bz) = _dir(t1), _dir(t2)
+        det = -ax * bz + az * bx
+        t = (-(Q[0] - P[0]) * bz + (Q[1] - P[1]) * bx) / det
+        X = (P[0] + ax * t, P[1] + az * t)                       # croisement des deux droites
+        d = ((t2 - t1 + 180) % 360) - 180                         # > 0 : virage à droite
+        T = R * math.tan(math.radians(abs(d)) / 2)
+        T1, T2 = (X[0] - ax * T, X[1] - az * T), (X[0] + bx * T, X[1] + bz * T)
+        sgn = 1 if d > 0 else -1
+        cx, cz = T1[0] - sgn * az * R, T1[1] + sgn * ax * R         # centre de l'arc
+        n = max(2, int(abs(math.radians(d)) * R / pas))
+        arc = []
+        for k in range(1, n):
+            ux, uz = _dir(t1 + d * k / n)
+            arc.append((cx + sgn * uz * R, cz - sgn * ux * R))
+        out += segment(prec, T1) + [T1] + arc + [T2]
+        prec = T2
+    out += segment(prec, lignes[-1][0]) + [lignes[-1][0]]
+    return [[round(x, 2), round(z, 2)] for x, z in out]
+
+
+# pont de la route sud (sur la rivière du sud) : une droite d'environ 5 m de chaque côté du tablier, puis un
+# virage de 11 m de rayon vers l'est et de 14 m vers l'ouest. Avant, les virages commençaient sur le tablier (à
+# l'ouest) ou juste avant (à l'est) : une voiture lancée élargissait et frottait le garde-corps sud. Le virage ouest
+# ne peut pas être plus large : la route mordrait sur la grande dune, que terrain.py abaisserait (2,7 m au lieu de
+# 2,9 m ici ; 1,9 m avec un rayon de 16 m et la même droite) ; la droite suivante passe entre la dune et le
+# socle du gymnase (1,2 m du goudron)
+PONT_SUD = (45.84, 63.13), (32.68, 67.16)       # bouts du tablier (genere.json), d'est en ouest
+ROUTE_SUD_PONT = droites_et_arcs([((60, 44), cap((60, 44), (58, 54)), 11), (PONT_SUD[0], cap(*PONT_SUD), 14),
+                                  ((7.5, 52.8), 327, 26), ((-14, 46), cap((7.5, 52.8), (-14, 46)), 0)])
 
 PADDOCK_L = 2.75  # largeur d'une place de parking
 
@@ -121,11 +174,15 @@ L = {
  ],
  "roads": [
    {"id": "boucle-ouest", "w": 6, "closed": True, "pts": [
-      [4, -4], [-6, -20], [-12, -36], [-18, -48], [-32, -53], [-48, -50], [-62, -45], [-71, -30],
-      [-72, -12], [-64, -2], [-46, -5], [-26, -4], [-10, -3]]},
+      # sprint 6 (bords) : 1,5 m plus au sud devant le musée (son perron, ses statues et ses colonnes étaient à
+      # moins de 1 m du goudron), 0,5 m plus loin de la bibliothèque, 0,3 m plus au nord devant le bureau
+      [4, -4], [-6, -20], [-12, -36], [-18, -48], [-32, -51.5], [-48, -49.6], [-62.7, -44.2], [-71, -30],
+      [-72, -12], [-64, -2], [-46, -5.3], [-26, -4.3], [-10, -3]]},
    {"id": "route-sud", "w": 6, "pts": [
-      [4, -4], [20, -1], [36, 2], [54, 6], [61, 16], [59, 30], [60, 44], [58, 54], [48, 62],
-      [30, 67], [14, 60], [2, 50], [-14, 46], [-30, 42], [-48, 38], [-64, 32], [-72, 18], [-70, 4], [-64, -2]]},
+      # sprint 6 (bords) : 1,2 m plus à l'ouest devant le disquaire (sa caisse de disques était à 0,94 m du goudron
+      # et une voiture lancée qui élargissait dans le virage d'avant la touchait encore à 1,5 m)
+      [4, -4], [20, -1], [36, 2], [54, 6], [59.8, 16], [57.8, 30], *ROUTE_SUD_PONT,
+      [-30, 42], [-48, 38], [-64, 32], [-72, 18], [-70, 4], [-64, -2]]},
    {"id": "traverse", "w": 5, "pts": [[4, 16.5], [4, 22], [-4, 30], [-8, 40], [-12, 46]]},
    # les trois ponts de l'archipel : des routes droites qui croisent un bras d'eau (tablier = largeur + 1 m)
    {"id": "acces-circuit", "w": 6, "pts": [[36, 2], [38, -3], [40, -8], [44, -18], [47.2, -26]]},
