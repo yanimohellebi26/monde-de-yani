@@ -170,6 +170,7 @@ export class Phare
         {
             const p = this.joueur()
             return this.game.archipel?.etat === 'complet' && !!this.game.pieton?.actif && !!p && p.y > 9 && !this.panorama
+                && this.game.ticker.elapsed > (this.finPanorama ?? 0) + 1.5
         }
         this.points = [ ferme, monter, descendre ]
 
@@ -333,8 +334,12 @@ export class Phare
         if(!this.panorama)
             return
         this.panorama = null
+        // la caméra revient derrière le piéton en traversant le losange « Redescendre » : on ne le montre
+        // qu'une fois la caméra revenue
+        this.finPanorama = this.game.ticker.elapsed
         this.game.view.cinematic?.end()
         this.game.interactivePoints.needsTest = true
+        setTimeout(() => { this.game.interactivePoints.needsTest = true }, 1600)
         if(this.enHaut)
             this.game.pieton?.montrerIndice(t({ fr: 'La galerie fait le tour du phare', en: 'The gallery goes all the way round' }), 3)
     }
