@@ -247,6 +247,9 @@
     display: flex;
     align-items: center;
     gap: 12px;
+    /* left: 50% : sans largeur propre, la boîte ne prendrait que la moitié droite de l'écran (le texte passait
+       sur cinq lignes au téléphone) */
+    width: max-content;
     max-width: min(380px, calc(100vw - 32px));
     padding: 9px 18px 9px 10px;
     border: none;
@@ -294,12 +297,16 @@
    du piéton (jusqu'à 180 px), le bas par le joystick et les boutons (dès 670 px sur 844) ; entre les deux,
    au-dessus de la tête du personnage */
 @media (max-width: 620px) {
-    .yani-tampon-annonce { top: 36%; bottom: auto; }
+    .yani-tampon-annonce { top: 41%; bottom: auto; }
 }
 /* téléphone en paysage : l'indice du piéton descend jusqu'à 160 px sur 390 ; en bas au centre, entre le
    joystick et le bouton « Vue » */
+/* téléphone en paysage : en bas, les boutons « Interagir » / « Monter » prennent le centre ; l'annonce va dans
+   la colonne de gauche, sous la pilule et au-dessus du joystick */
 @media (max-height: 500px) {
-    .yani-tampon-annonce { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); max-width: min(340px, calc(100vw - 32px)); padding: 6px 14px 6px 8px; }
+    .yani-tampon-annonce { top: 114px; bottom: auto; left: max(10px, env(safe-area-inset-left)); max-width: 296px; padding: 6px 14px 6px 8px; transform: translate(0, -12px); }
+    .yani-tampon-annonce.visible { transform: none; }
+    html.yani-mouvements-reduits .yani-tampon-annonce { transform: none; }
     .yani-tampon-annonce .tampon { width: 56px; height: 56px; }
 }
 html.input-filter-menu .yani-tampon-annonce,
