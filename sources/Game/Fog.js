@@ -7,11 +7,12 @@ export class Fog
     static TPS_FIN = 1.1
     static LOIN_DEBUT = 60
     static LOIN_FIN = 255
-    // qualité basse (téléphones) : moins loin. Le coût vient des zones réveillées par le champ de la caméra
-    // (View.js, champ jusqu'au bout de la brume) : mesuré au belvédère, téléphone émulé, processeur ÷4,
-    // 40 i/s sans lointain, 37 avec une fin à 60 m, 27 à 150 m
-    static LOIN_DEBUT_LEGER = 35
-    static LOIN_FIN_LEGER = 75
+    // qualité basse (téléphones) : moins loin. Le coût vient des petits objets lointains, chacun un appel de
+    // dessin : Lointain.eclaircir() ne les dessine plus en dessous de quelques pixels. Téléphone émulé,
+    // processeur ÷4 : belvédère 40,7 i/s et galerie du phare 48,8 avec une fin à 150 m (avant le sprint,
+    // brume à 42 m : 41,1 et 47,0)
+    static LOIN_DEBUT_LEGER = 50
+    static LOIN_FIN_LEGER = 150
 
     constructor()
     {
