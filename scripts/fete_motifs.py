@@ -69,7 +69,7 @@ def soierie():
     for cx, cy in centres[: k * k]:
         d = dist_tore(x, y, cx, cy)
         v += 0.35 * np.exp(-((d - r * 0.48) / 0.006) ** 2)
-    return norm(flou(v, 2.2))
+    return norm(flou(v, 3.4))
 
 
 # ---------------------------------------------------------------- G : vitrail

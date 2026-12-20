@@ -78,7 +78,7 @@ const PROJECTEURS = [
     // la rosace du sol de la place, vue d'un projecteur haut placé : la grande rose tourne lentement
     { nom: 'rosace', sol: true, centre: new THREE.Vector3(R.x, 0, R.z), normale: HAUT.clone(), droite: new THREE.Vector3(1, 0, 0), haut: new THREE.Vector3(0, 0, - 1), demiL: R.r + 1.6, demiH: R.r + 1.6, avant: 2.2, arriere: 0.6, echelle: 1, phase: 0.35, force: 0.8, programme: [ 'lucioles' ] },
     // le cinéma, mur qui regarde la place
-    facade('cine', 'right', { hauteur: 6.2, echelle: 3.2, phase: 0.55, force: 1.0, programme: [ 'vitrail', 'lucioles', 'soierie', 'rubans' ] }),
+    facade('cine', 'right', { hauteur: 6.2, echelle: 3.2, phase: 0.55, force: 0.8, programme: [ 'vitrail', 'lucioles', 'soierie', 'rubans' ] }),
     // le musée : le portique (colonnes, entablement, fronton) comme la cathédrale Saint-Jean
     facade('musee', 'front', { hauteur: 8.6, avant: 3.4, arriere: 0.4, marge: 0.8, echelle: 2.6, phase: 0.2, force: 0.7, programme: [ 'soierie', 'vitrail', 'rubans', 'lucioles' ] }),
     // les écrits, façade
