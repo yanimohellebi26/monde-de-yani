@@ -206,7 +206,8 @@ export class Effets
         let j = this.nFixes
         const vv = this.game.world.visualVehicle
         const phares = this.phares(vv)
-        const nuit = this.allumage.value
+        // allumées avec les phares de la voiture conduite (Phares.js : tombée de la nuit, pas à pied ni en salle)
+        const nuit = this.game.phares ? this.game.phares.force.value : this.allumage.value
         const voiture = !this.game.pieton?.actif && !this.game.salle?.batiment
         for(let k = 0; k < 2; k++)
         {
