@@ -20,7 +20,7 @@ import layout from '../../blender/layout.json'
  *   lentement d'un bord à l'autre de la façade ;
  * - des motifs flous (scripts/fete_motifs.py : soierie de canut, vitrail, rubans, lucioles, rosace), un
  *   grain qui casse les aplats, des bords et un faisceau qui s'adoucissent ;
- * - des tableaux qui tiennent 14 s, puis un balayage de 4 s qui passe au suivant ;
+ * - des tableaux qui tiennent 10 s, puis un balayage de 3 s qui passe au suivant ;
  * - jamais au-dessus du seuil du bloom : la surface éclairée est plafonnée à PLAFOND.
  * Le jour, ou dans une salle, tout le calcul est sauté (force nulle).
  *
@@ -43,8 +43,9 @@ const TABLEAUX = {
     rubans: [ 0, 0, 1, 0.3 ],
     lucioles: [ 0, 0, 0.15, 1 ],
 }
-const TENUE = 14
-const BALAYAGE = 4
+// la nuit est courte (une minute environ) : quatre à cinq tableaux par nuit
+const TENUE = 10
+const BALAYAGE = 3
 
 const HAUT = new THREE.Vector3(0, 1, 0)
 
@@ -126,7 +127,7 @@ export class FeteLumieres
                 suivant: uniform(new THREE.Vector4(...TABLEAUX[p.programme[1 % p.programme.length]])),
                 bascule: uniform(- 1),
                 // chaque façade commence son programme à un moment différent
-                decalage: i * 5.3,
+                decalage: i * 3.7,
             }
         })
 
@@ -284,7 +285,8 @@ export class FeteLumieres
         const halos = this.game.halos
         // dans une salle, les projecteurs du dehors n'ont rien à éclairer
         const cible = halos && halos.salle === null ? halos.allumage.value : 0
-        // la fête s'allume un peu après les lampadaires et s'éteint avec eux
+        // la fête suit l'état « nuit » du cycle (intervalle « eclairage », Halos.js), pas une heure : elle
+        // apparaît en deux secondes environ après les lampadaires et s'éteint avec eux
         this.force.value = THREE.MathUtils.smoothstep(cible, 0.35, 1)
 
         if(this.force.value <= 0.001 || this.reduits)
