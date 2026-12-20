@@ -190,7 +190,8 @@ ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (7.4, LIGNE_Z)]
 BIOMES = [
     # sprint 5 : pinède reculée au coin nord-est de la promenade (elle était collée à la place 1 du paddock,
     # son petit sapin juste devant le 4×4 du départ)
-    {"id": "pinede", "x": 21.3, "z": 1.4, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
+    # sprint 6 : 2,3 m plus au sud. À z = 1,4, son poteau était sur la chaussée de la route sud, qui coupe ce coin
+    {"id": "pinede", "x": 21.3, "z": 3.7, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
     {"id": "sakura", "x": 15.3, "z": 15.2, "fr": "SAKURA & CULTURE", "en": "SAKURA & CULTURE", "col": "biomeSakura", "lueur": "rose", "sens": "gauche"},
     {"id": "automne", "x": LIGNE_X, "z": 1.9, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
     {"id": "crique", "x": LIGNE_X, "z": LIGNE_Z, "fr": "CRIQUE & SPORT", "en": "COVE & SPORT", "col": "biomeCrique", "lueur": "cyan", "sens": "haut"},
@@ -520,9 +521,9 @@ def place_centrale(Zone, GEN):
     entree = LAYOUT["portal"]["x"]
     zn = P["z"] - P["demiZ"]
     # (scripts/placements.py pose les bancs et les platanes entre eux)
-    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 0.9), (entree - 3.4, Z1 - b / 2), (entree + 3.4, Z1 - b / 2),
+    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 0.9), (entree - 4.0, Z1 - b / 2), (entree + 4.0, Z1 - b / 2),
                  ((PADDOCK["places"][1]["x"] + PADDOCK["places"][2]["x"]) / 2, Z1 - b / 2), (X1 - 0.9, Z1 - 0.9),
-                 (X1 - 0.9, zn + 3.4)):
+                 (X1 - 0.9, zn + 4.6)):   # sprint 6 : celui-ci était à 0,8 m de la route sud (zn + 3,4)
         lampadaire(Z, x, z)
     return Z.build(24)
 

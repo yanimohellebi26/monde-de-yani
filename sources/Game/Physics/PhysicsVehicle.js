@@ -619,7 +619,9 @@ export class PhysicsVehicle
         const roulis = Math.asin(Math.max(-1, Math.min(1, this.sideward.y)))
         let change = false
 
-        if(enLair)
+        // sprint 6 : en l'air, l'aide n'agit que si la voiture va retomber sur le toit ou sur le flanc. Un salto
+        // qui se finit sur les roues (saut de rampe, touche de saut) n'est pas touché et compte pour le succès.
+        if(enLair && this.retombeMal(W))
         {
             // amortir roulis et tangage, garder le lacet
             W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 3 * dt)))
@@ -668,6 +670,36 @@ export class PhysicsVehicle
 
         if(change)
             corps.setAngvel(W, true)
+    }
+
+    /**
+     * Yani (sprint 6) : la voiture, en l'air, va-t-elle retomber mal ? On mesure la hauteur au-dessus du sol (rayon
+     * vers le bas), on en tire le temps de chute, et on fait tourner le haut de la caisse à sa vitesse angulaire
+     * actuelle (constante en vol, aucune force ne la change) jusqu'à ce moment. Vrai si, à l'atterrissage, le haut
+     * de la caisse penche de plus de 63° : toit ou flanc. Un salto complet arrive à l'endroit et passe.
+     */
+    retombeMal(W)
+    {
+        const corps = this.chassis.physical.body
+        const R = this.game.RAPIER
+        const p = corps.translation()
+        const v = corps.linvel()
+        if(!this.rayonSol)
+            this.rayonSol = new R.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: - 1, z: 0 })
+        this.rayonSol.origin = { x: p.x, y: p.y, z: p.z }
+        const touche = this.game.physics.world.castRay(this.rayonSol, 40, true, R.QueryFilterFlags.EXCLUDE_SENSORS, undefined, undefined, corps)
+        // le centre de la caisse est à ~0,9 m du sol quand la voiture est sur ses roues
+        const chute = Math.max(0, (touche ? touche.timeOfImpact : 40) - 0.9)
+        const g = 9.81
+        const t = (v.y + Math.sqrt(v.y * v.y + 2 * g * chute)) / g
+        const w = W.length()
+        if(w * t < 0.05)
+            return this.upward.y < 0.45
+        const haut = this.hautPrevu ?? (this.hautPrevu = new THREE.Vector3())
+        const axe = this.axePrevu ?? (this.axePrevu = new THREE.Vector3())
+        axe.copy(W).divideScalar(w)
+        haut.copy(this.upward).applyAxisAngle(axe, w * t)
+        return haut.y < 0.45
     }
 
     updatePostPhysics()
