@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { references } from '../../yani/placements.js'
 import { Game } from '../Game.js'
 import { Floor } from './Floor.js'
+import { Lointain } from '../../yani/Lointain.js'
 import { Grid } from './Grid.js'
 import { Grass } from './Grass.js'
 import { color, float, Fn, instance, normalWorld, positionLocal, texture, vec3, vec4 } from 'three/tsl'
@@ -57,6 +58,7 @@ export class World
         {
             this.visualVehicle = new VisualVehicle(this.game.resources.vehicle.scene)
             this.floor = new Floor()
+            this.lointain = new Lointain() // Yani : le sol au-delà de la zone utile, vu d'une colline
             this.waterSurface = new WaterSurface()
             this.grass = new Grass()
             this.windLines = new WindLines()
