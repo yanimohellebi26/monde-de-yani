@@ -741,6 +741,19 @@ for bio_, (n_, genres) in DECOR_BIOMES.items():
         poses.append((x, z))
         decor.append([genre, round(x, 2), round(haut(x, z), 3), round(z, 2), round(t_angle * math.tau, 2),
                       round(0.8 + 0.45 * t_taille, 2)])
+# sprint 6 (bords) : petit décor de master hors des zones retouchées (scripts/ancre.py)
+import ancre  # noqa: E402
+
+_A = ancre.charger()
+if _A:
+    _Z = ancre.Zone(_A, ROUTES, GEN["ponts"], SIZE, PX)
+    _base = [[o[0], o[1], round(o[2] + haut(o[1], o[3]), 3), *o[3:]] for o in _A["decorBiomes"]]
+    decor, _r, _n = ancre.fusionner(
+        _base, _A["sols"]["decorBiomes"], decor, _Z, lambda o: (o[1], o[3]), 1.5, haut=haut,
+        valide=lambda o: (hors_route(o[1], o[3], False) and degagements.lire_champ(CHAMP, o[1], o[3]) >= 0.8
+                          and not near_building(o[1], o[3], 0.6) and not dans_spot(o[1], o[3], 0.3)
+                          and terrain_praticable(o[1], o[3], 0.2) and loin_eau(o[1], o[3], 0.8) and sample(o[1], o[3], 0) <= 0.1))
+    print(f"ancre du petit décor : {len(_base) - _r} repris de master, {_r} retirés, {_n} nouveaux")
 json.dump({"_doc": "Écrit par scripts/placements.py : petit décor des biomes, posé par blender/biomes.py.", "decor": decor},
           open(os.path.join(ROOT, "blender", "decor-biomes.json"), "w"), separators=(",", ":"))
 print("décor des biomes :", {g: sum(1 for d_ in decor if d_[0] == g) for g in sorted({d_[0] for d_ in decor})})
@@ -821,6 +834,124 @@ for g in _piles:
         o[0], o[2] = round(o[0] + dx, 2), round(o[2] + dz, 2)
         o[1] = round(0.53 + round((o[1] - min(q[1] for q in g)) / 1.07) * 1.07, 2)
     print(f"pile de caisses déplacée sur du plat : ({cx:.1f} ; {cz:.1f}) → ({x:.1f} ; {z:.1f})")
+
+# ---------- sprint 6 (bords) : décor de master hors des zones retouchées (scripts/ancre.py) ----------
+# Le tirage ci-dessus sert dans les zones où une route a bougé ; ailleurs, on reprend tel quel le décor de master
+# 7d547bb, vérifié par les agents précédents (sommets dégagés, cerisiers replantés, trajets du pilote auto).
+import ancre  # noqa: E402
+
+ANCRE = ancre.charger()
+if ANCRE:
+    ZONE = ancre.Zone(ANCRE, ROUTES, GEN["ponts"], SIZE, PX)
+    _xz = lambda o: (o[0], o[2])
+    _ECARTS = {"oak": 2.6, "birch": 2.6, "cherry": 2.6, "platane": 2.6, "pine": 2.6, "oakAutumn": 2.6, "bushes": 1.3,
+               "bushesAutumn": 1.3, "bushesSakura": 1.3, "lavender": 1.1, "flowers": 0.8, "poleLights": 8.0,
+               "lanterns": 1.0, "bricks": 3.0, "crates": 3.0}
+    _SOMMETS = [(b["x"], b["z"]) for b in (REL or {}).get("buttes", []) if b.get("plat", 0) <= 2]
+
+    def _valide(k):
+        """les règles de pose, avec les routes d'aujourd'hui, pour un objet de master dans une zone retouchée"""
+        if k == "lanterns":       # posées par bâtiment : gardée si le nouveau tirage en pose une au même endroit
+            return lambda o: any(math.dist(_xz(o), _xz(q)) < 0.3 for q in out["lanterns"])
+        if k == "poleLights":
+            return lambda o: (not dans_spot(o[0], o[2], 0.3) and degagements.lire_champ(CHAMP, o[0], o[2]) >= DEGAGEMENT + 0.6
+                              and not near_building(o[0], o[2], 1.5) and loin_eau(o[0], o[2], 1.5) and hors_route(o[0], o[2], False)
+                              and all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > SOLIDES[k] for rp in out["respawns"]))
+        if k == "bricks":
+            return None
+        if k == "crates":         # une pile reste si chacune de ses caisses est encore sur du plat, hors route et hors spot
+            return lambda o: (a_plat(o[0], o[2], 1.0) and hors_route(o[0], o[2]) and not near_building(o[0], o[2], 1.5)
+                              and not dans_spot(o[0], o[2], 1.0) and loin_eau(o[0], o[2], 2)
+                              and all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > SOLIDES[k] + 2 for rp in out["respawns"]))
+        petit = k == "flowers"
+        return lambda o: ((degagements.lire_champ(CHAMP, o[0], o[2]) >= (0.8 if petit else besoin(k, o)))
+                          and terrain_praticable(o[0], o[2], 0.2 if petit else 0.8) and hors_route(o[0], o[2], not petit)
+                          and loin_eau(o[0], o[2], 2.0) and not near_building(o[0], o[2], 1.0 if petit else 2.5)
+                          and not dans_spot(o[0], o[2], 0.3 if petit else 1.0)
+                          and all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > SOLIDES.get(k, 2.0) for rp in out["respawns"])
+                          and (petit or k.startswith("bushes") or k == "lavender"
+                               or all(math.hypot(o[0] - bx, o[2] - bz) >= 4.5 for bx, bz in _SOMMETS)))
+
+    _bilan, _ajouts = {}, {}
+    # piles de caisses : une pile de master qui gêne glisse au plus près (même pyramide, même angle), sinon elle part
+    _ok_caisse = _valide("crates")
+    _cm = [list(o) for o in ANCRE["placements"]["crates"]]
+    _sol_c = {id(o): s_ for o, s_ in zip(_cm, ANCRE["sols"]["crates"])}
+    _piles_m = ancre._groupes(_cm, _xz, 4.0)
+    _autres = [o for k2 in ("oak", "birch", "cherry", "pine", "oakAutumn", "platane", "poleLights", "lanterns", "benches",
+                            "fences", "bricks") for o in out[k2]]
+    _caisses, _glisses = [], []
+    for g in _piles_m:
+        if all(not ZONE.dedans(o[0], o[2]) and abs(haut(o[0], o[2]) - _sol_c[id(o)]) <= 0.05 for o in g) or all(
+                not ZONE.interdit(o[0], o[2]) and _ok_caisse(o) for o in g):
+            _caisses += g
+            continue
+        cx, cz = sum(o[0] for o in g) / len(g), sum(o[2] for o in g) / len(g)
+        for kk in range(0, 900):
+            a, d = kk * 2.4, 0.35 * kk ** 0.5
+            dx, dz = math.cos(a) * d, math.sin(a) * d
+            if d > 12:
+                break
+            if all(not ZONE.interdit(o[0] + dx, o[2] + dz) and _ok_caisse([o[0] + dx, o[1], o[2] + dz]) for o in g) and all(
+                    math.hypot(cx + dx - q[0], cz + dz - q[2]) > 4.0 for q in _autres + _caisses):
+                break
+        else:
+            continue
+        if d > 12:
+            continue
+        for o in g:
+            o[0], o[2] = round(o[0] + dx, 2), round(o[2] + dz, 2)
+        _caisses += g
+        _glisses.append(((round(cx, 1), round(cz, 1)), round(d, 1)))
+    _bilan["crates"] = (len(_caisses), len(ANCRE["placements"]["crates"]) - len(_caisses), 0)
+    _ajouts["crates"] = []
+    out["crates"] = _caisses
+    print("piles de caisses de master déplacées (centre, distance) :", _glisses)
+    # arbres, buissons et fleurs de master qui gênent : glissés au plus près (10 m au plus) là où les règles passent,
+    # comme le fait plus haut le dégagement des trajets ; ceux qui ne trouvent pas de place sont remplacés
+    _BASE = {k: [list(o) for o in v] for k, v in ANCRE["placements"].items()}
+    _glis = {}
+    for k in ("oak", "birch", "cherry", "platane", "pine", "oakAutumn", "bushes", "bushesAutumn", "bushesSakura", "lavender", "flowers"):
+        ok_ = _valide(k)
+        for o, s_ in zip(_BASE[k], ANCRE["sols"][k]):
+            if not ZONE.dedans(o[0], o[2]) and abs(haut(o[0], o[2]) - s_) <= 0.05:
+                continue
+            if not ZONE.interdit(o[0], o[2]) and ok_(o):
+                continue
+            r_ = 2.0 if k in SOLIDES else 1.0
+            voisins = [q for k2, v2 in _BASE.items() for q in v2 if q is not o]
+            for i in range(1, 21):
+                d = 0.5 * i
+                n_ = max(8, int(d * 6))
+                for j in range(n_):
+                    a = j / n_ * math.tau
+                    e = [round(o[0] + math.cos(a) * d, 2), o[1], round(o[2] + math.sin(a) * d, 2), *o[3:]]
+                    if (not ZONE.interdit(e[0], e[2]) and ok_(e)
+                            and all(math.hypot(e[0] - q[0], e[2] - q[2]) > r_ for q in voisins)):
+                        o[0], o[2] = e[0], e[2]
+                        _glis.setdefault(k, []).append(round(d, 1))
+                        break
+                else:
+                    continue
+                break
+    print("ancre : objets de master glissés (m) :", _glis)
+    for k, base in _BASE.items():
+        if k == "crates":
+            continue
+        neufs = out[k]
+        out[k], n_ret, n_aj = ancre.fusionner(base, ANCRE["sols"][k], neufs, ZONE, _xz, _ECARTS[k],
+                                              haut=haut, groupe=4.0 if k in ("bricks", "crates") else 0.0, valide=_valide(k))
+        _ajouts[k] = out[k][len(out[k]) - n_aj:]
+        _bilan[k] = (len(base) - n_ret, n_ret, n_aj)
+    # un nouvel objet ne se serre pas contre un objet solide repris de master (les deux tirages ne se voyaient pas)
+    _SOL_K = ("oak", "birch", "cherry", "pine", "oakAutumn", "platane", "poleLights", "lanterns", "bricks", "crates")
+    _repris = [o for k in _SOL_K for o in out[k] if not any(o is a for a in _ajouts[k])]
+    for k, aj in _ajouts.items():
+        r_ = 2.0 if k in _SOL_K else 1.0
+        trop = [o for o in aj if any(math.dist(_xz(o), _xz(q)) < r_ for q in _repris)]
+        out[k] = [o for o in out[k] if not any(o is t_ for t_ in trop)]
+        _bilan[k] = (_bilan[k][0], _bilan[k][1], _bilan[k][2] - len(trop))
+    print("ancre (repris de master, retirés, nouveaux) :", _bilan)
 
 # tout ce qui est posé au sol monte avec le relief (les briques et les caisses sont sur du plat)
 for k, v in out.items():

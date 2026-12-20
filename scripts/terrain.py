@@ -64,6 +64,12 @@ C = ile.calculer(PX)
 B = C["B"].copy()
 terre = C["terre"]
 ROUTES = C["routes"]
+# sprint 6 (bords) : rochers, blocs, palmiers et cyprès de master repris hors des zones où une route a bougé
+# (scripts/ancre.py) ; le tirage de ce script ne sert que dans ces zones
+import ancre  # noqa: E402
+
+ANCRE = ancre.charger()
+ZONE_ANCRE = ancre.Zone(ANCRE, ROUTES, C["ponts"], SIZE, PX) if ANCRE else None
 CIRCUIT = reseau.circuit()
 
 # ---------- routes ----------
@@ -505,6 +511,24 @@ if REL:
             rochers_relief.append(["bloc", round(x, 2), round(z, 2), round(y_ - 0.45 * t_, 2), round(1.25 * t_, 2),
                                    round(1.5 * t_, 2), round(1.3 * t_, 2), round(a_, 3), int(rnd_r.integers(0, 1000))])
             n_ -= 1
+    if ANCRE:
+        # dans une zone retouchée, un rocher de master reste si le sol n'a pas bougé sous lui ni à 1,5 m autour (sa pente)
+        _base = [list(o) for o in ANCRE["falaises"]]
+        _sol = {id(o): s_ for o, s_ in zip(_base, ANCRE["sols"]["falaises"])}
+        _h = lambda x, z: float(ile.echantillon(relief_q, x, z))
+        _hm = {id(o): _h(o[1], o[2]) for o in _base}
+
+        def _rocher_ok(o):
+            if abs(_hm[id(o)] - _sol[id(o)]) > 0.05 or ile.echantillon(routes_larges_ancre, o[1], o[2]) > 0.05:
+                return False
+            # la pente autour n'a pas changé : les quatre voisins à 1,5 m gardent le même écart au centre que chez master
+            # (approché : le centre n'a pas bougé et aucun voisin n'est sur la zone « dure » ni sur la route)
+            return all(ile.echantillon(routes_larges_ancre, o[1] + dx, o[2] + dz) < 0.05
+                       for dx, dz in ((1.5, 0), (-1.5, 0), (0, 1.5), (0, -1.5)))
+        routes_larges_ancre = ile.masque_routes(PX, ROUTES, CIRCUIT, marge=6.0)
+        rochers_relief, _r, _n = ancre.fusionner(_base, ANCRE["sols"]["falaises"], rochers_relief,
+                                                 ZONE_ANCRE, lambda o: (o[1], o[2]), 2.3, haut=_h, valide=_rocher_ok)
+        print(f"ancre des rochers du relief : {len(rochers_relief) - _n} repris de master, {_r} retirés, {_n} nouveaux")
     print(f"rochers du relief : {sum(1 for o in rochers_relief if o[0] == 'falaise')} de falaise, "
           f"{sum(1 for o in rochers_relief if o[0] == 'bloc')} blocs")
 
@@ -711,6 +735,13 @@ for rr, cc in cand:
     rochers.append((round(x, 2), round(z, 2), round(taille, 2), round(y, 3)))
     if len(rochers) >= 46:    # 34 avant l'archipel : il y a plus de rivage
         break
+if ANCRE:
+    # sur la rive, le sol du relief ne compte pas (le rocher est posé sur le fond) : seule la zone retouchée décide
+    _base = [tuple(o) for o in ANCRE["rochers"]
+             if not any(math.hypot(o[0] - e_[0], o[1] - e_[1]) < pt["w"] / 2 + 6 for pt in C["ponts"] for e_ in (pt["a"], pt["b"]))]
+    rochers, _r, _n = ancre.fusionner(_base, None, rochers, ZONE_ANCRE, lambda o: (o[0], o[1]), 9.0,
+                                      valide=lambda o: bool(ile.echantillon(libre, o[0], o[1])))
+    print(f"ancre des rochers de rive : {len(rochers) - _n} repris de master, {len(ANCRE['rochers']) - len(rochers) + _n} retirés, {_n} nouveaux")
 
 # ---------- arbres modelés dans Blender (blender/biomes.py) : palmiers et cyprès du biome « crique » ----------
 # [x, z, hauteur du sol, rotation, taille]. Les palmiers préfèrent le sable près de l'eau, les cyprès l'intérieur.
@@ -798,6 +829,13 @@ if BIO and "crique" in BIO["poids"]:
                  round(float(rv.uniform(*taille)), 2)]
             vegetation[nom].append(o)
             tous.append(o)
+    if ANCRE:
+        for nom in vegetation:
+            vegetation[nom], _r, _n = ancre.fusionner([list(o) for o in ANCRE["vegetation"][nom]], ANCRE["sols"][nom], vegetation[nom],
+                                                      ZONE_ANCRE, lambda o: (o[0], o[1]), 4.5,
+                                                      haut=(lambda x, z: float(ile.echantillon(relief_q, x, z))) if REL else None,
+                                                      valide=lambda o: plantable(o[0], o[1], 0, []))
+            print(f"ancre des {nom} : {len(vegetation[nom]) - _n} repris de master, {_r} retirés, {_n} nouveaux")
 
 # ---------- sprint 4 : panneaux d'entrée de biome, là où une route passe d'un biome à l'autre ----------
 # [x, z, y, tx, tz, biome d'avant, biome d'après] : (tx, tz) = sens de la route ; la face qui regarde ceux qui
