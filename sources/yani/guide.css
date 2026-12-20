@@ -139,7 +139,8 @@ html.input-filter-cinematic .yani-guide {
 
 @media (max-width: 560px) {
     .yani-guide { top: max(12px, env(safe-area-inset-top)); left: max(12px, env(safe-area-inset-left)); max-width: calc(100vw - 80px); }
-    html.yani-dans-salle .yani-guide { transform: translateY(86px); }
+    /* sous la ligne « Sortir » + nom (12 → 56 px) */
+    html.yani-dans-salle .yani-guide { transform: translateY(52px); }
     .yani-guide .carte-guide { padding: 11px 13px 12px; }
     .yani-guide .titre { font-size: 17px; }
     .yani-guide .texte { font-size: 13.5px; }
@@ -149,7 +150,8 @@ html.input-filter-cinematic .yani-guide {
    pour ne plus couvrir le présentoir ; un toucher sur la carte déplie le texte */
 @media (max-height: 500px) {
     .yani-guide { top: max(8px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); max-width: min(300px, calc(100vw - 96px)); }
-    html.yani-dans-salle .yani-guide { transform: translateY(64px); }
+    /* sous la ligne « Sortir » + nom (8 → 52 px) */
+    html.yani-dans-salle .yani-guide { transform: translateY(52px); }
     .yani-guide .carte-guide { padding: 7px 64px 8px 12px; border-radius: 11px; cursor: pointer; }
     .yani-guide .entete { margin: 0 0 2px; font-size: 10.5px; }
     .yani-guide .titre { margin: 0; font-size: 15px; }

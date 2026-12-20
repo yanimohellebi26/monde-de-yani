@@ -59,9 +59,20 @@ class Zone:
     def build(self, rayon_vue, rayon_zone=None):
         root = empty(self.nom, (self.gx, -self.gz, 0))
         tops = []
-        for k, o in enumerate(langues([self.dur, self.deco, self.plat])):
-            o.name = f"langue{o['langue']}{k}__{self.nom}"
-            tops.append(o)
+        # textes bilingues : une pièce par langue et par sorte (dur, déco, plat), et non plus une par texte,
+        # pour ne pas payer un appel de dessin par plaque ou par affiche (sprint 6, place)
+        k = 0
+        for liste in (self.dur, self.deco, self.plat):
+            sortis = langues([liste])
+            groupes = {lg: [o for o in sortis if o["langue"] == lg] for lg in ("Fr", "En")}  # avant toute fusion
+            for lg, groupe in groupes.items():
+                if not groupe:
+                    continue
+                o = merge(f"langue{lg}{k}__{self.nom}", groupe) if len(groupe) > 1 else groupe[0]
+                o.name = f"langue{lg}{k}__{self.nom}"
+                o["langue"] = lg
+                k += 1
+                tops.append(o)
         if self.dur:
             dur = merge(f"{self.nom}PhysicalFixed__{self.nom}", self.dur)
             for size, loc, rz in self.cols:

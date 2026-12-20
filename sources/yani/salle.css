@@ -64,9 +64,16 @@
 .yani-salle .sortir:hover { background: #ffe199; transform: translateX(-2px); }
 .yani-salle .sortir:focus-visible { outline: 2px solid #ffffff; outline-offset: 3px; }
 
+/* téléphone : « Sortir » et le nom sur une seule ligne de 44 px (en colonne, le nom descendait sur la pilule
+   du guide, et le succès du haut recouvrait les deux) */
 @media (max-width: 560px) {
-    .yani-salle { top: 12px; left: 12px; gap: 8px; }
-    .yani-salle .nom { font-size: 22px; }
+    .yani-salle { top: 12px; left: 12px; flex-direction: row; align-items: center; gap: 12px; max-width: calc(100vw - 72px); }
+    .yani-salle .nom { font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+}
+@media (max-height: 500px) {
+    .yani-salle { top: 8px; left: 10px; flex-direction: row; align-items: center; gap: 12px; max-width: 290px; }
+    .yani-salle .nom { font-size: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+    .yani-salle .sortir { flex: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

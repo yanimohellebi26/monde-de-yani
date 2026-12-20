@@ -27,11 +27,15 @@ import bpy
 
 from formes import tour, tuyau
 from lib import (LAYOUT, LUMINEUX, VERS_CAMERA, box, colorize, cyl, glow, image_plane, materiau_repli, put, sphere, texte, texte2, torus)
-import palette_placelabo  # noqa: F401 — couleurs des cases 128 à 159
+import palette_placelabo  # noqa: F401 — couleurs des cases 128 à 139
+import palette_place  # noqa: F401 — couleurs des cases 140 à 159 (sprint 6)
 import enseignes as EN  # enseignes modélisées (sprint 4)
 
 P = LAYOUT["place"]
 PADDOCK = LAYOUT["paddock"]
+# platanes de la promenade, posés par scripts/placements.py (relevés dans placements.json le 2026-12-20 : le
+# script tourne sur RunPod sans sources/) ; les feuilles tombées se rassemblent dessous
+PLATANES = [(-13.25, 4.0), (-13.25, 9.2), (-10.4, 15.25), (-5.0, 15.25), (21.6, 12.9), (-19.98, 13.03), (16.54, 20.65), (10.73, 22.85), (-17.29, 7.08)]
 H_SOL = 0.02       # niveau du sol de la place
 H_PEINT = 0.03     # marquages du paddock, par-dessus
 FER = "sombre"     # ferronnerie anthracite
@@ -121,13 +125,42 @@ def promenade(S, x0, x1, z_sud, z_nord):
             else:
                 S.rect(min(t0, t1), u0, max(t0, t1), u1, col, hors_route=True)
 
+    # sprint 6 : côté esplanade, une vraie bordure de granit (dalles de 1,1 m, joints sombres) à la place du
+    # simple rang de pierre claire ; elle tourne aux deux coins sud
+    cb = GRANIT
+    larg = (b - cb - rive) / rangs
     # côté sud : toute la largeur ; côtés ouest et est : du nord jusqu'à la bande du sud
     for le_long, a0, a1, t_int, sens in (("x", X0, X1, z_sud, 1), ("z", z_nord, z_sud, x0, -1), ("z", z_nord, z_sud, x1, 1)):
-        bande(le_long, a0, a1, t_int, sens, "pierre", rive)
+        if le_long == "x":
+            bordure_granit(S, "x", x0 - cb, x1 + cb, t_int, sens, cb)
+            for xa, xb in ((X0, x0 - cb), (x1 + cb, X1)):        # les coins, sous la bordure : des pavés
+                S.rect(xa, t_int, xb, t_int + cb, "pave2", hors_route=True)
+        else:
+            bordure_granit(S, "z", a0, a1, t_int, sens, cb)
         for r in range(rangs):
-            bande(le_long, a0, a1, t_int + sens * (rive + r * larg), sens, None, larg, decale=bool(r % 2))
+            bande(le_long, a0, a1, t_int + sens * (cb + r * larg), sens, None, larg, decale=bool(r % 2))
         bande(le_long, a0, a1, t_int + sens * (b - rive), sens, "pierreFonce", rive)
     return X0, X1, Z1
+
+
+GRANIT = 0.34      # largeur de la bordure de granit
+
+
+def bordure_granit(S, le_long, a0, a1, t0, sens, ep, pas=1.1, joint=0.035):
+    """bordure de granit à plat : dalles de « pas » mètres, deux tons qui alternent, joints sombres"""
+    n = max(1, int(round((a1 - a0) / pas)))
+    d = (a1 - a0) / n
+    t1 = t0 + sens * ep
+    ta, tb = min(t0, t1), max(t0, t1)
+    for k in range(n):
+        u0, u1 = a0 + k * d, a0 + (k + 1) * d
+        col = "granit" if k % 3 else "granitClair"
+        if le_long == "x":
+            S.rect(u0 + joint / 2, ta, u1 - joint / 2, tb, col, hors_route=True)
+            S.rect(u1 - joint / 2, ta, u1 + joint / 2, tb, "granitJoint", hors_route=True)
+        else:
+            S.rect(ta, u0 + joint / 2, tb, u1 - joint / 2, col, hors_route=True)
+            S.rect(ta, u1 - joint / 2, tb, u1 + joint / 2, "granitJoint", hors_route=True)
 
 
 def marquage_paddock(Z, S):
@@ -193,7 +226,7 @@ BIOMES = [
     # sprint 6 : 2,3 m plus au sud. À z = 1,4, son poteau était sur la chaussée de la route sud, qui coupe ce coin
     {"id": "pinede", "x": 21.3, "z": 3.7, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
     {"id": "sakura", "x": 15.3, "z": 15.2, "fr": "SAKURA & CULTURE", "en": "SAKURA & CULTURE", "col": "biomeSakura", "lueur": "rose", "sens": "gauche"},
-    {"id": "automne", "x": LIGNE_X, "z": 1.9, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
+    {"id": "automne", "x": -2.4, "z": 1.0, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
     {"id": "crique", "x": LIGNE_X, "z": LIGNE_Z, "fr": "CRIQUE & SPORT", "en": "COVE & SPORT", "col": "biomeCrique", "lueur": "cyan", "sens": "haut"},
 ]
 
@@ -504,6 +537,360 @@ def garniture(Z, S):
         Z.tubes.append((0.3, 3.1, (lx, ly, 1.55)))
 
 
+# ------------------------------------------------------------------ sprint 6 : la place en vie
+
+# où sont les nouvelles choses (coordonnées du jeu)
+MATS_GUIRLANDE = [(-10.1, 0.55), (-3.6, 0.6)]           # mâts de la guirlande de la terrasse
+CAFE = (-11.0, 1.7)                                      # la buvette, ouverte vers l'est
+GUERIDONS = [(-8.9, 1.5), (-7.0, 2.45), (-5.1, 1.5)]   # la terrasse, au bord de la route du nord
+MORRIS = (-13.15, 15.35)                                 # colonne Morris, au coin sud-ouest
+VELOS = (13.0, 15.25)                                    # station de vélos : premier vélo, les autres et la borne vers l'ouest
+REGARDS = [(9.0, 3.2), (-3.6, 9.6), (17.2, 15.4)]
+
+
+def bordure_route(S, routes, x0, x1):
+    """le long de la route du nord, une bordure de granit au ras du goudron : la limite entre la chaussée et le
+    stabilisé devient nette. Seulement au droit de l'esplanade (x0 → x1), côté place (sud)."""
+    ep, pas, joint = 0.3, 1.0, 0.03
+    for t in routes:
+        pts, w = t["pts"], t["w"]
+        acc = 0.0
+        for (ax, az), (bx, bz) in zip(pts, pts[1:]):
+            dx, dz = bx - ax, bz - az
+            L = math.hypot(dx, dz)
+            if L < 1e-6:
+                continue
+            nx, nz = -dz / L, dx / L
+            if nz < 0:
+                nx, nz = -nx, -nz
+            mx, mz = (ax + bx) / 2, (az + bz) / 2
+            # seulement la route qui longe le nord de la place, entre ses deux bords
+            if not (x0 <= mx <= x1 and P["z"] - P["demiZ"] - 6 < mz < P["z"] - P["demiZ"] + 1.5) or abs(nz) < 0.8:
+                acc += L
+                continue
+            r0, r1 = w / 2 - 0.02, w / 2 + ep
+            q = [(ax + nx * r0, az + nz * r0), (bx + nx * r0, bz + nz * r0), (bx + nx * r1, bz + nz * r1), (ax + nx * r1, az + nz * r1)]
+            col = "granit" if int(acc / pas) % 3 else "granitClair"
+            S.poly(q, col, H_PEINT)
+            acc += L
+            if int(acc / pas) != int((acc - L) / pas):
+                jx, jz = bx - dx / L * joint, bz - dz / L * joint
+                S.poly([(jx + nx * r0, jz + nz * r0), (bx + nx * r0, bz + nz * r0), (bx + nx * r1, bz + nz * r1), (jx + nx * r1, jz + nz * r1)],
+                       "granitJoint", H_PEINT + 0.001)
+
+
+def regard(S, x, z, r=0.34):
+    """plaque d'égout ronde en fonte, à plat, avec son cadre et des stries"""
+    def disque(rr, col, h):
+        S.poly([(x + rr * math.cos(k * math.tau / 16), z + rr * math.sin(k * math.tau / 16)) for k in range(16)], col, h)
+    disque(r + 0.06, "granitJoint", H_PEINT)
+    disque(r, "fonteRegard", H_PEINT + 0.001)
+    for k in range(-2, 3):
+        S.rect(x - r * 0.62, z + k * 0.11 - 0.018, x + r * 0.62, z + k * 0.11 + 0.018, "granitJoint", H_PEINT + 0.002)
+
+
+def feuilles_au_sol(S, rnd, platanes, x0, x1, z0, z1):
+    """des feuilles de platane tombées : petites étoiles à cinq pointes, en tas lâches sous les arbres et
+    poussées contre les bordures"""
+    cols = ["feuilleMorte", "feuilleMorte2", "feuilleMorte3", "feuilleMorte"]
+    for (px, pz) in platanes:
+        for k in range(16):
+            a, r = rnd.uniform(0, math.tau), rnd.uniform(0.3, 3.0) ** 1.1
+            x, z = px + math.cos(a) * r, pz + math.sin(a) * r
+            if not (x0 < x < x1 and z0 < z < z1):
+                continue
+            t, rot = rnd.uniform(0.09, 0.15), rnd.uniform(0, math.tau)
+            pts = []
+            for j in range(10):
+                rr = t if j % 2 == 0 else t * 0.45
+                aa = rot + j * math.tau / 10
+                pts.append((x + rr * math.cos(aa), z + rr * math.sin(aa)))
+            # étoile non convexe : en triangles depuis le centre
+            for j in range(10):
+                S.poly([(x, z), pts[j], pts[(j + 1) % 10]], cols[k % 4], H_PEINT + 0.003)
+
+
+def plaque_rue(fr, en, gauche, droite):
+    """plaque de rue en émail bleu, filet et lettres crème, comme celles des rues de Lyon et de Paris ; dessous,
+    deux villes reliées par une double flèche. Lisible des deux côtés, centrée sur l'origine."""
+    larg, haut, ep = 1.86, 0.72, 0.05
+    p = EN.plaque("", "", 0.24, larg=larg, haut=haut, fond="emailRue", filet="enseigneCreme", encre="enseigneCreme", dos=True, ep=ep)
+    for s_, rot in ((-1, EN.FACE), (1, (math.pi / 2, 0, math.pi))):
+        y = s_ * (ep / 2 + 0.007)
+        p += EN.mots("plaqueTitre", fr, en, 0.25, (0, y, 0.09), "enseigneCreme", depth=0.01, rot=rot)
+        # vue de dos, la gauche et la droite s'échangent : la ville de gauche reste à gauche pour le lecteur
+        p += EN.mots("plaqueVille", gauche, gauche, 0.12, (-s_ * 0.44, y, -0.17), "enseigneCreme", depth=0.008, rot=rot)
+        p += EN.mots("plaqueVille", droite, droite, 0.12, (s_ * 0.47, y, -0.17), "enseigneCreme", depth=0.008, rot=rot)
+        p.append(fleche_double(0.3, 0.032, y, -0.17, "enseigneCreme"))
+    return p
+
+
+def fleche_double(larg, ep, y, z, col):
+    """flèche ↔ à plat dans le plan xz, visible des deux côtés"""
+    t = ep
+    pts = [(-larg / 2, 0), (-larg / 2 + t * 1.8, t * 1.3), (-larg / 2 + t * 1.8, t * 0.45), (larg / 2 - t * 1.8, t * 0.45),
+           (larg / 2 - t * 1.8, t * 1.3), (larg / 2, 0), (larg / 2 - t * 1.8, -t * 1.3), (larg / 2 - t * 1.8, -t * 0.45),
+           (-larg / 2 + t * 1.8, -t * 0.45), (-larg / 2 + t * 1.8, -t * 1.3)]
+    bm = bmesh.new()
+    for ordre in (pts, list(reversed(pts))):
+        f = bm.faces.new([bm.verts.new((x, 0, zz)) for x, zz in ordre])
+        bmesh.ops.triangulate(bm, faces=[f])
+    me = bpy.data.meshes.new("fleche")
+    bm.to_mesh(me)
+    bm.free()
+    ob = bpy.data.objects.new("fleche", me)
+    bpy.context.scene.collection.objects.link(ob)
+    colorize(ob, col)
+    ob.location = (0, y, z)
+    return ob
+
+
+def poteau_plaque():
+    """poteau de fonte à pied mouluré, la plaque bleue en haut, de face vers -y (et lisible des deux côtés)"""
+    p = [cyl("pied", 0.13, 0.3, (0, 0, 0.15), "noir", verts=8, r2=0.09),
+         cyl("bague", 0.1, 0.05, (0, 0, 0.32), "or", verts=8),
+         cyl("fut", 0.05, 3.1, (0, 0, 0.3 + 1.55), "noir", verts=8, r2=0.04),
+         sphere("pomme", 0.07, (0, 0, 3.46), "or", subdiv=1)]
+    plaque = plaque_rue("PLACE YANI", "YANI SQUARE", "LYON", "PARIS")
+    put(plaque, (0, -0.07, 2.85))
+    for zz in (2.62, 3.08):
+        p.append(box("collier", (0.14, 0.14, 0.05), (0, -0.02, zz), "noir"))
+    return p + plaque
+
+
+def colonne_morris():
+    """colonne Morris : fût à huit pans vert sombre, socle, corniche, dôme à écailles et lanternon doré ; quatre
+    affiches en lettres imprimées, qui annoncent les lieux de l'île (rien sur Yani)"""
+    r, h0, h1 = 0.56, 0.42, 2.75
+    p = [tour("socle", [(r + 0.16, 0.0), (r + 0.16, 0.18), (r + 0.08, 0.26), (r + 0.06, h0)], col="vertMorris", seg=8, bouts=(True, False)),
+         cyl("bagueSocle", r + 0.09, 0.05, (0, 0, h0), "or", verts=8),
+         cyl("fut", r, h1 - h0, (0, 0, (h0 + h1) / 2), "vertMorris", verts=8),
+         tour("corniche", [(r + 0.02, h1), (r + 0.2, h1 + 0.12), (r + 0.22, h1 + 0.2), (r + 0.08, h1 + 0.24)], col="vertMorris", seg=8, bouts=(False, True)),
+         cyl("frise", r + 0.21, 0.05, (0, 0, h1 + 0.16), "or", verts=8),
+         tour("dome", [(r + 0.06, h1 + 0.24), (r * 0.82, h1 + 0.5), (r * 0.45, h1 + 0.74), (0.12, h1 + 0.86)], col="zinc", seg=8, bouts=(False, True)),
+         cyl("lanternon", 0.12, 0.2, (0, 0, h1 + 0.96), "vertMorris", verts=8),
+         sphere("epi", 0.08, (0, 0, h1 + 1.12), "or", subdiv=1),
+         cyl("pointe", 0.018, 0.25, (0, 0, h1 + 1.28), "or", verts=5)]
+    for k in range(8):                    # écailles du dôme : des côtes dorées
+        a = k * math.tau / 8 + math.pi / 8
+        p.append(tuyau("cote", [(math.cos(a) * (r + 0.06), math.sin(a) * (r + 0.06), h1 + 0.24), (math.cos(a) * r * 0.82, math.sin(a) * r * 0.82, h1 + 0.5),
+                                (math.cos(a) * 0.14, math.sin(a) * 0.14, h1 + 0.86)], 0.018, col="or", seg=4))
+    affiches = [
+        ("CIRCUIT", "RACE TRACK", "afficheBleu", "papierAffiche", "TOUR CHRONO", "TIME TRIAL"),
+        ("CAR-FOOT", "CAR-FOOT", "afficheMoutarde", "encre", "BUTS EN VOITURE", "GOALS BY CAR"),
+        ("CINÉ", "CINEMA", "afficheRouge", "papierAffiche", "CE SOIR", "TONIGHT"),
+        ("FÊTE DES", "FESTIVAL OF", "encre", "afficheMoutarde", "LUMIÈRES", "LIGHTS"),
+    ]
+    ap = r * math.cos(math.pi / 8)                # distance du centre au milieu d'un pan
+    lp = 2 * r * math.sin(math.pi / 8) - 0.02     # largeur d'un pan
+    for k, (fr, en, fond, encre, fr2, en2) in enumerate(affiches):
+        a = k * math.pi / 2                        # une affiche sur un pan sur deux
+        q = [box("affiche", (lp, 0.012, 1.55), (0, 0, 0), fond),
+             box("bordAffiche", (lp, 0.006, 0.06), (0, -0.009, 0.68), "papierAffiche"),
+             box("bordAffiche", (lp, 0.006, 0.06), (0, -0.009, -0.68), "papierAffiche")]
+        q += EN.mots("afficheTitre", fr, en, 0.1 if max(len(fr), len(en)) > 8 else 0.12, (0, -0.012, 0.3), encre, depth=0.004, fonte="pally")
+        q += EN.mots("afficheSous", fr2, en2, 0.07 if max(len(fr2), len(en2)) > 9 else 0.085, (0, -0.012, 0.08), encre, depth=0.004, fonte="pally")
+        q.append(box("dessin", (lp * 0.62, 0.006, 0.5), (0, -0.009, -0.32), encre if fond != "encre" else "afficheMoutarde"))
+        put(q, (0, -(ap + 0.006), h0 + 0.18 + 0.78))
+        put(q, (0, 0, 0), a)
+        p += q
+    return p
+
+
+def chaise_bistrot(rz=0.0):
+    """chaise de bistrot : pieds de fer, assise et dossier de rotin"""
+    p = [box("assise", (0.4, 0.4, 0.05), (0, 0, 0.46), "rotin", bevel=0.012),
+         box("dossier", (0.4, 0.04, 0.34), (0, 0.19, 0.74), "rotin", bevel=0.012, rot=(-0.12, 0, 0))]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.append(cyl("pied", 0.014, 0.46, (sx * 0.16, sy * 0.16, 0.23), "noir", verts=5))
+        p.append(cyl("montant", 0.013, 0.42, (sx * 0.17, 0.2, 0.66), "noir", verts=5))
+    put(p, (0, 0, 0), rz)
+    return p
+
+
+def gueridon(parasol=True):
+    """guéridon de marbre sur pied de fonte, deux chaises, un parasol de toile à rayures"""
+    p = [cyl("plateau", 0.34, 0.03, (0, 0, 0.74), "marbre", verts=14),
+         cyl("fut", 0.03, 0.72, (0, 0, 0.37), "noir", verts=6),
+         cyl("pied", 0.2, 0.04, (0, 0, 0.02), "noir", verts=8, r2=0.12)]
+    for k, a in enumerate((0.0, math.pi)):
+        c = chaise_bistrot(a + math.pi / 2)
+        put(c, (math.cos(a) * 0.62, math.sin(a) * 0.62, 0))
+        p += c
+    p.append(cyl("tasse", 0.035, 0.05, (0.1, 0.05, 0.78), "blanc", verts=8))
+    p.append(cyl("tasse", 0.035, 0.05, (-0.12, -0.06, 0.78), "blanc", verts=8))
+    if parasol:
+        p.append(cyl("mat", 0.025, 2.3, (0, 0, 0.76 + 1.1), "boisClair", verts=6))
+        n = 8
+        for k in range(n):
+            a0, a1 = k * math.tau / n, (k + 1) * math.tau / n
+            col = "toileParasol" if k % 2 else "toileCreme"
+            bm = bmesh.new()
+            vs = [bm.verts.new((0, 0, 2.45)), bm.verts.new((math.cos(a0) * 1.25, math.sin(a0) * 1.25, 2.05)),
+                  bm.verts.new((math.cos(a1) * 1.25, math.sin(a1) * 1.25, 2.05))]
+            bm.faces.new(vs)
+            bm.faces.new(list(reversed([bm.verts.new(v.co) for v in vs])))
+            me = bpy.data.meshes.new("toile")
+            bm.to_mesh(me)
+            bm.free()
+            ob = bpy.data.objects.new("toile", me)
+            bpy.context.scene.collection.objects.link(ob)
+            colorize(ob, col)
+            p.append(ob)
+            am = (a0 + a1) / 2
+            p.append(box("lambrequin", (2 * 1.25 * math.sin(math.pi / n), 0.01, 0.12), (math.cos(am) * 1.2, math.sin(am) * 1.2, 1.99), col if k % 2 == 0 else "toileParasol",
+                         rot=(0, 0, am + math.pi / 2)))
+        p.append(sphere("bout", 0.04, (0, 0, 2.5), "or", subdiv=1))
+    return p
+
+
+def buvette():
+    """buvette de la terrasse : petit kiosque de bois peint, comptoir, auvent rayé « CAFÉ », machine et tasses.
+    Face avant (le comptoir) vers -y."""
+    L, l, H = 2.1, 1.3, 2.35
+    p = [box("caisse", (L, l, 1.0), (0, 0, 0.5), "peintureBleu", bevel=0.02),
+         box("plinthe", (L + 0.04, l + 0.04, 0.12), (0, 0, 0.06), "noir"),
+         box("comptoir", (L + 0.14, l + 0.12, 0.06), (0, -0.04, 1.03), "boisClair", bevel=0.01),
+         box("fond", (L, 0.1, H - 1.0), (0, l / 2 - 0.05, 1.0 + (H - 1.0) / 2), "peintureBleu"),
+         box("toit", (L + 0.3, l + 0.5, 0.1), (0, -0.12, H + 0.05), "zinc", bevel=0.02),
+         box("corniche", (L + 0.34, l + 0.54, 0.05), (0, -0.12, H - 0.02), "or"),
+         # le dos, vu de la promenade ouest : une ardoise dans un cadre doré et deux affichettes
+         box("cadreArdoise", (1.04, 0.03, 0.74), (-0.3, l / 2 + 0.015, 1.55), "or"),
+         box("ardoise", (0.96, 0.03, 0.66), (-0.3, l / 2 + 0.03, 1.55), "noir"),
+         box("affichette", (0.36, 0.02, 0.5), (0.62, l / 2 + 0.012, 1.62), "afficheMoutarde"),
+         box("affichette", (0.36, 0.02, 0.22), (0.62, l / 2 + 0.012, 1.18), "afficheBleu")]
+    # craie : quelques traits clairs sur l'ardoise
+    for k, (lg, dz) in enumerate(((0.6, 0.18), (0.45, 0.05), (0.66, -0.08), (0.38, -0.21))):
+        p.append(box("craie", (lg, 0.01, 0.035), (-0.3 - (0.66 - lg) / 2 + 0.05, l / 2 + 0.05, 1.55 + dz), "enseigneCreme"))
+    for sx in (-1, 1):
+        p.append(box("montant", (0.08, 0.08, H - 1.0), (sx * (L / 2 - 0.04), -l / 2 + 0.04, 1.0 + (H - 1.0) / 2), "peintureBleu"))
+        p.append(box("joue", (0.06, l, H - 1.0), (sx * (L / 2 - 0.03), 0, 1.0 + (H - 1.0) / 2), "peintureBleu"))
+    for k in range(3):                                         # panneaux moulurés du bas
+        p.append(box("panneau", (L / 3 - 0.16, 0.02, 0.6), ((k - 1) * L / 3, -l / 2 - 0.005, 0.52), "peintureVert"))
+    aw = EN.auvent("CAFÉ", "CAFÉ", 0.2, L + 0.1, prof=0.7, chute=0.35, rayures=("toileParasol", "toileCreme"))
+    put(aw, (0, -l / 2 - 0.02, H - 0.08))
+    p += aw
+    # sur le comptoir : machine à café, tasses, sucrier ; derrière, une étagère
+    p += [box("machine", (0.42, 0.3, 0.34), (-0.45, 0.25, 1.23), "zinc", bevel=0.02),
+          box("machineHaut", (0.44, 0.32, 0.04), (-0.45, 0.25, 1.42), "or"),
+          cyl("sucrier", 0.05, 0.08, (0.35, -0.15, 1.1), "blanc", verts=8),
+          box("etagere", (L - 0.2, 0.18, 0.03), (0, l / 2 - 0.16, 1.75), "boisClair")]
+    for k in range(6):
+        p.append(cyl("tasse", 0.035, 0.06, (-0.6 + k * 0.24, l / 2 - 0.16, 1.8), "blanc", verts=8))
+    p.append(glow("lampe", (0.18, 0.18, 0.14), (0.3, 0, H - 0.18), LAMPE))
+    return p
+
+
+def velo_libre(cadre="veloGris"):
+    """vélo de ville en libre-service, le long de y (roue avant vers -y) : cadre bas, garde-boue rouges, panier"""
+    p = []
+    for y in (-0.52, 0.52):
+        p.append(torus("roue", 0.3, 0.025, (0, y, 0.33), "noir", rot=(0, math.pi / 2, 0), major=14, minor=4))
+        p.append(cyl("moyeu", 0.04, 0.08, (0, y, 0.33), "veloGris", axis="X", verts=6))
+        p.append(tuyau("gardeBoue", [(0, y - 0.24, 0.52), (0, y, 0.66), (0, y + 0.24, 0.52)], 0.035, col="veloRouge", seg=4))
+    p += [tuyau("cadre", [(0, -0.52, 0.33), (0, -0.36, 0.82), (0, -0.05, 0.42), (0, 0.18, 0.4), (0, 0.52, 0.33)], 0.03, col=cadre, seg=5),
+          tuyau("tigeSelle", [(0, 0.18, 0.4), (0, 0.24, 0.86)], 0.022, col=cadre, seg=5),
+          box("selle", (0.12, 0.24, 0.05), (0, 0.25, 0.9), "noir", bevel=0.015),
+          tuyau("guidon", [(-0.26, -0.32, 0.98), (0, -0.36, 0.92), (0.26, -0.32, 0.98)], 0.017, col="noir", seg=4),
+          box("panier", (0.34, 0.24, 0.2), (0, -0.62, 0.86), "veloGris", bevel=0.01),
+          box("plaque", (0.3, 0.02, 0.12), (0, -0.75, 0.86), "veloRouge")]
+    return p
+
+
+def station_velos(n=4):
+    """station de vélos en libre-service : une borne à écran, des bornettes, n vélos rangés côte à côte (le long
+    de +x), roue avant vers -y"""
+    p = []
+    ecart = 0.78
+    for k in range(n):
+        x = k * ecart
+        p.append(box("bornette", (0.14, 0.16, 0.72), (x, -0.95, 0.36), "veloGris", bevel=0.02))
+        p.append(box("bornetteTete", (0.16, 0.2, 0.08), (x, -0.95, 0.74), "veloRouge", bevel=0.015))
+        v = velo_libre()
+        put(v, (x, 0.05, 0))
+        p += v
+    xb = n * ecart + 0.1
+    p += [box("borne", (0.5, 0.32, 1.7), (xb, -0.7, 0.85), "veloGris", bevel=0.03),
+          box("borneHaut", (0.56, 0.38, 0.1), (xb, -0.7, 1.75), "veloRouge", bevel=0.02),
+          box("ecran", (0.3, 0.02, 0.22), (xb, -0.87, 1.3), "nuit"),
+          box("carte", (0.4, 0.02, 0.5), (xb, -0.87, 0.75), "papierAffiche")]
+    return p
+
+
+def guirlande_lampions(Z, a, b, h, n=11, fleche_=0.45):
+    """guirlande d'ampoules chaudes (éteintes le jour) et de fanions crème, rouge et bleu, entre deux mâts"""
+    (ax, ay), (bx, by) = a, b
+    pts = []
+    for k in range(n + 1):
+        f = k / n
+        pts.append((ax + (bx - ax) * f, ay + (by - ay) * f, h - fleche_ * 4 * f * (1 - f)))
+    p = [tuyau("fil", pts, 0.008, col="noir", seg=3)]
+    ang = math.atan2(by - ay, bx - ax)
+    cols = ["enseigneCreme", "peintureRouge", "peintureBleu"]
+    for k in range(1, n):
+        x, y, z = pts[k]
+        if k % 2:
+            p.append(sphere("ampoule", 0.055, (x, y, z - 0.08), mat=LAMPE, subdiv=1))
+        else:
+            tri = bmesh.new()
+            vs = [tri.verts.new((-0.13, 0, 0)), tri.verts.new((0.13, 0, 0)), tri.verts.new((0, 0, -0.26))]
+            tri.faces.new(vs)
+            tri.faces.new([tri.verts.new(v.co) for v in reversed(vs)])
+            me = bpy.data.meshes.new("fanion")
+            tri.to_mesh(me)
+            tri.free()
+            ob = bpy.data.objects.new("fanion", me)
+            bpy.context.scene.collection.objects.link(ob)
+            colorize(ob, cols[(k // 2) % 3])
+            ob.location = (x, y, z - 0.01)
+            ob.rotation_euler = (0, 0, ang)
+            p.append(ob)
+    Z.deco += p
+
+
+def vie(Z, S):
+    """sprint 6 : terrasse et buvette, plaques de rue, colonne Morris, vélos, guirlande de l'entrée, regards,
+    bordure le long de la route, feuilles au sol"""
+    def poser(pieces, x, z, rz=0.0, dur=False):
+        lx, ly, _ = Z.loc(x, z)
+        put(pieces, (lx, ly, 0), rz)
+        (Z.dur if dur else Z.deco).extend(pieces)
+        return lx, ly
+
+    # buvette, comptoir vers l'est (vers la terrasse)
+    lx, ly = poser(buvette(), *CAFE, math.pi / 2)
+    Z.solide((1.4, 2.3, 2.4), (lx, ly, 1.2), math.pi / 2)
+    Z.lum(lx + 0.9, ly, "or", 4.0, 0.7)
+    for k, (x, z) in enumerate(GUERIDONS):
+        lx, ly = poser(gueridon(), x, z, 0.35 * k - 0.3)
+        Z.tubes.append((0.75, 1.0, (lx, ly, 0.5)))      # table et chaises ; le parasol est au-dessus des têtes
+        Z.tubes.append((0.05, 2.4, (lx, ly, 1.2)))
+    # plaques de rue bleues : au coin nord-est (vers la route et le départ) et au coin nord-ouest
+    for (x, z, rz) in ((P["x"] + P["demiX"] - 0.55, P["z"] - P["demiZ"] + 0.45, VERS_CAMERA), (P["x"] - P["demiX"] + 0.55, P["z"] - P["demiZ"] + 0.45, VERS_CAMERA)):
+        lx, ly = poser(poteau_plaque(), x, z, rz)
+        Z.tubes.append((0.12, 3.5, (lx, ly, 1.75)))
+    # colonne Morris
+    lx, ly = poser(colonne_morris(), *MORRIS, 0.4)
+    Z.tubes.append((0.72, 4.0, (lx, ly, 2.0)))
+    # station de vélos, sur la promenade sud, derrière le paddock
+    lx, ly = poser(station_velos(), *VELOS, math.pi)
+    Z.solide((3.5, 1.6, 1.1), (lx - 1.66, ly + 0.17, 0.55))
+    # guirlande le long de la terrasse, côté route, entre deux mâts de bois, au-dessus des parasols
+    # (essayée d'abord sous l'arche : vue à pied, elle barrait le panneau du CV)
+    bouts = []
+    for mx, mz in MATS_GUIRLANDE:
+        lx, ly = poser([cyl("mat", 0.045, 3.6, (0, 0, 1.8), "boisFonce", verts=8),
+                        cyl("socle", 0.12, 0.08, (0, 0, 0.04), "noir", verts=8),
+                        sphere("pommeau", 0.07, (0, 0, 3.64), "or", subdiv=1)], mx, mz)
+        Z.tubes.append((0.1, 3.6, (lx, ly, 1.8)))
+        bouts.append((lx, ly))
+    guirlande_lampions(Z, bouts[0], bouts[1], 3.45, n=13, fleche_=0.3)
+    # au sol
+    for x, z in REGARDS:
+        regard(S, x, z)
+
+
 # ------------------------------------------------------------------ la place
 
 def place_centrale(Zone, GEN):
@@ -513,6 +900,9 @@ def place_centrale(Zone, GEN):
     X0, X1, Z1 = promenade(S, x0, x1, z_sud, z_nord)
     marquage_paddock(Z, S)
     motif_sol(S)
+    bordure_route(S, GEN["routes"], x0, x1)
+    feuilles_au_sol(S, random.Random(5), PLATANES, X0, X1, P["z"] - P["demiZ"] + 0.4, Z1)
+    vie(Z, S)
     Z.plat += S.objets("solPlace")
     garniture(Z, S)
 
@@ -521,7 +911,7 @@ def place_centrale(Zone, GEN):
     entree = LAYOUT["portal"]["x"]
     zn = P["z"] - P["demiZ"]
     # (scripts/placements.py pose les bancs et les platanes entre eux)
-    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 0.9), (entree - 4.0, Z1 - b / 2), (entree + 4.0, Z1 - b / 2),
+    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 3.0), (entree - 4.0, Z1 - b / 2), (entree + 4.0, Z1 - b / 2),
                  ((PADDOCK["places"][1]["x"] + PADDOCK["places"][2]["x"]) / 2, Z1 - b / 2), (X1 - 0.9, Z1 - 0.9),
                  (X1 - 0.9, zn + 4.6)):   # sprint 6 : celui-ci était à 0,8 m de la route sud (zn + 3,4)
         lampadaire(Z, x, z)

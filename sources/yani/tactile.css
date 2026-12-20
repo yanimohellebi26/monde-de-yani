@@ -179,6 +179,21 @@ html.is-mode-touch .yani-indice {
     text-align: center;
 }
 
+/* Le haut de l'écran au téléphone, sans rien qui se chevauche (sprint 6, HUD) :
+   portrait : la pilule (et, dans une salle, « Sortir » + le nom au-dessus) à gauche, les boutons à droite ;
+   le succès dessous, puis l'indication du piéton, puis l'annonce du tampon (passeport.css, 41 %).
+   paysage : la colonne de gauche (salle, pilule, tampon), le succès et l'indication au centre droit. */
+@media (max-width: 560px) {
+    html.is-mode-touch .notifications { top: calc(env(safe-area-inset-top, 0px) + 66px); }
+    html.is-mode-touch.yani-dans-salle .notifications { top: calc(env(safe-area-inset-top, 0px) + 118px); }
+    html.is-mode-touch .yani-indice { top: calc(env(safe-area-inset-top, 0px) + 192px); }
+    html.is-mode-touch.yani-dans-salle .yani-indice { top: calc(env(safe-area-inset-top, 0px) + 244px); }
+}
+@media (max-height: 500px) {
+    html.is-mode-touch .notifications { left: max(310px, calc(50% - var(--max-width) / 2 + 70px)); top: 12px; }
+    html.is-mode-touch .yani-indice { top: calc(env(safe-area-inset-top, 0px) + 122px); left: calc(50% + 128px); max-width: min(460px, calc(100vw - 400px)); }
+}
+
 /* pêche : « Ferrer » au-dessus des boutons d'action */
 html.is-mode-touch .yani-peche {
     bottom: calc(env(safe-area-inset-bottom, 0px) + 190px);
