@@ -1,6 +1,6 @@
 // Succès du monde de Yani (sprint 5 : « cataclysm » retiré, la tornade n'est jamais lancée hors débogage) : [ clé, titre, description, total, unique ]
 // Les clés gardées du moteur (honk, flips, météo…) sont déclenchées par son code ;
-// les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike) par sources/yani.
+// les nôtres (areas, contenu, pieton, patins, nage, tourDePiste, tourDeCircuit, strike, phare) par sources/yani.
 
 import { anglais } from '../yani/langue.js'
 import placements from '../yani/placements.json'
@@ -128,6 +128,13 @@ const donnees =
         7
     ],
     [
+        // sprint 6 : le passeport plein ouvre la porte du phare (sources/yani/Passeport.js, Phare.js)
+        'phare',
+        'Gardien du phare',
+        'Remplis le passeport de Lyon (<strong>dix</strong> tampons) et monte en haut du phare.',
+        1
+    ],
+    [
         'fullDay',
         'Une journée entière',
         'Reste ici le temps d\'un jour complet.',
@@ -205,6 +212,7 @@ const EN =
     [ 'honk', 'Beep beep', 'Honk <strong>10</strong> times.' ],
     [ 'explosiveCrates', 'Demolition', 'Blow up all the explosive crates.' ],
     [ 'goHigh', 'Altitude', 'Climb to <strong>7 metres</strong>, at the top of the lookout.' ],
+    [ 'phare', 'Lighthouse keeper', 'Fill the Lyon passport (<strong>ten</strong> stamps) and climb to the top of the lighthouse.' ],
     [ 'fullDay', 'A whole day', 'Stay for a full day.' ],
     [ 'distanceDriven', 'First kilometre', 'Drive <strong>1 km</strong>.' ],
     [ 'distanceDriven', 'Round the island', 'Drive <strong>10 km</strong>.' ],

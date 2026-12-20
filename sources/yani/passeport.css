@@ -1,0 +1,312 @@
+/*
+ * Le passeport de Lyon (Passeport.js) : un carnet à couverture bleu nuit, deux pages crème. À gauche, la
+ * page de garde (titre, compte, le phare) ; à droite, les dix emplacements de tampons. Sur téléphone, une
+ * seule colonne qui défile.
+ * Plus bas : le tampon qui s'imprime en haut de l'écran à la première visite d'un bâtiment.
+ */
+
+.yani-passeport {
+    --nuit: #0e1a33;
+    --couverture: #16264d;
+    --papier: #f3ecdb;
+    --papier-2: #ebe2cc;
+    --encre: #1d2a44;
+    --encre-2: #5a6378;
+    --or: #d8b25a;
+    --survol: cubic-bezier(0.55, 0, 1, 0.45);
+    --sortie: cubic-bezier(0.22, 0.8, 0.24, 1);
+
+    position: fixed;
+    inset: 0;
+    z-index: 62;
+    display: grid;
+    place-items: center;
+    padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background: rgba(6, 11, 26, 0.55);
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.3s ease-in, visibility 0s 0.3s;
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+}
+.yani-passeport.visible {
+    opacity: 1;
+    visibility: visible;
+    transition: opacity 0.3s ease-in, visibility 0s;
+}
+.yani-passeport * { box-sizing: border-box; }
+
+.yani-passeport .carnet {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(240px, 0.82fr) 1.5fr;
+    width: min(920px, 100%);
+    max-height: min(620px, 100%);
+    padding: 12px;
+    border-radius: 18px;
+    background:
+        linear-gradient(90deg, transparent calc(35.3% - 2px), rgba(0, 0, 0, 0.35) 35.3%, transparent calc(35.3% + 3px)),
+        var(--couverture);
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.7), inset 0 0 0 1px rgba(216, 178, 90, 0.35), inset 0 0 0 5px var(--couverture), inset 0 0 0 6px rgba(216, 178, 90, 0.25);
+    transform: translateY(18px) scale(0.98);
+    transition: transform 0.45s var(--sortie);
+}
+.yani-passeport.visible .carnet { transform: none; }
+
+.yani-passeport .page {
+    position: relative;
+    min-height: 0;
+    overflow: auto;
+    padding: 30px 28px 26px;
+    background: var(--img-papier, none) center / 420px, var(--papier);
+    background-blend-mode: multiply;
+    color: var(--encre);
+    scrollbar-width: thin;
+}
+.yani-passeport .garde {
+    border-radius: 9px 2px 2px 9px;
+    box-shadow: inset -14px 0 18px -14px rgba(60, 40, 10, 0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+}
+.yani-passeport .tampons {
+    border-radius: 2px 9px 9px 2px;
+    box-shadow: inset 14px 0 18px -14px rgba(60, 40, 10, 0.35);
+    /* un fin quadrillage de sécurité, comme sur les pages d'un vrai passeport */
+    background:
+        repeating-linear-gradient(45deg, transparent 0 9px, rgba(40, 74, 143, 0.045) 9px 10px),
+        repeating-linear-gradient(-45deg, transparent 0 9px, rgba(40, 74, 143, 0.045) 9px 10px),
+        var(--img-papier, none) center / 420px,
+        var(--papier);
+    background-blend-mode: normal, normal, multiply, normal;
+}
+
+/* page de garde */
+.yani-passeport .emetteur {
+    margin: 0;
+    font: 400 0.95rem/1 'Bebas Neue', Impact, sans-serif;
+    letter-spacing: 0.2em;
+    color: var(--encre-2);
+}
+.yani-passeport h2 {
+    margin: 0.4rem 0 0;
+    font: 400 2.25rem/1.02 'Fraunces', Georgia, serif;
+    letter-spacing: -0.01em;
+    color: #1f3a74;
+    text-wrap: balance;
+}
+.yani-passeport .consigne { margin: 0.7rem 0 0; line-height: 1.4; color: var(--encre-2); }
+.yani-passeport .compte {
+    margin: 1.3rem 0 0;
+    font: 700 1.1rem/1 'Caveat', cursive;
+    color: var(--encre-2);
+}
+.yani-passeport .compte strong { font-size: 3.1rem; color: #1f3a74; }
+.yani-passeport .jauge { display: flex; gap: 5px; margin-top: 0.7rem; }
+.yani-passeport .jauge i {
+    width: 15px;
+    height: 15px;
+    border: 1.5px dashed rgba(29, 42, 68, 0.4);
+    border-radius: 50%;
+}
+.yani-passeport .jauge i.plein { border: none; background: #1f3a74; }
+.yani-passeport .phare {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: auto;
+    padding-top: 1.4rem;
+}
+.yani-passeport .phare .tampon,
+.yani-passeport .phare-ferme { flex: none; width: 96px; height: 96px; }
+.yani-passeport .phare-ferme { opacity: 0.18; filter: grayscale(1); }
+.yani-passeport .phare-ferme.ouvert { opacity: 0.45; filter: none; }
+.yani-passeport .etat { margin: 0; font: 600 1.25rem/1.2 'Caveat', cursive; color: var(--encre); }
+
+/* les dix emplacements */
+.yani-passeport .tampons ul {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 22px 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+/* les tampons au milieu de la page, pas collés en haut */
+.yani-passeport .tampons { display: flex; flex-direction: column; justify-content: center; }
+.yani-passeport .case { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.yani-passeport .tampon,
+.yani-passeport .emplacement { display: block; width: 100%; max-width: 132px; aspect-ratio: 1; }
+.yani-passeport .tampon { transform: rotate(var(--penche, 0deg)); mix-blend-mode: multiply; opacity: 0.92; }
+.yani-passeport .tampon svg,
+.yani-passeport .phare-ferme svg { display: block; width: 100%; height: 100%; }
+.yani-passeport .emplacement {
+    display: grid;
+    place-items: center;
+    border: 1.5px dashed rgba(29, 42, 68, 0.28);
+    border-radius: 50%;
+    color: rgba(29, 42, 68, 0.34);
+    font: 400 0.82rem/1.05 'Bebas Neue', Impact, sans-serif;
+    letter-spacing: 0.08em;
+    text-align: center;
+    padding: 0 8px;
+}
+.yani-passeport .legende {
+    font: 600 1.15rem/1.05 'Caveat', cursive;
+    color: var(--encre);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.yani-passeport .vide .legende { color: var(--encre-2); opacity: 0.75; }
+
+.yani-passeport .fermer {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    z-index: 2;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid rgba(232, 238, 249, 0.28);
+    border-radius: 12px;
+    background: var(--nuit);
+    color: #e8eef9;
+    font: 400 1.1rem/1 'Bricolage Grotesque', system-ui, sans-serif;
+    cursor: pointer;
+    box-shadow: 0 4px 14px -6px rgba(0, 0, 0, 0.7);
+    transition: background 0.2s var(--survol), border-color 0.2s var(--survol);
+}
+.yani-passeport .fermer:hover { background: #20386b; border-color: rgba(232, 238, 249, 0.6); }
+.yani-passeport .fermer:focus-visible { outline: 2px solid #ffd76a; box-shadow: 0 0 0 4px var(--nuit); }
+
+.yani-passeport .sr,
+.yani-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* tablette et petit écran : les tampons sur quatre puis trois colonnes */
+@media (max-width: 820px) {
+    .yani-passeport .tampons ul { grid-template-columns: repeat(4, 1fr); }
+}
+/* téléphone en portrait : une seule colonne, la page de garde en haut, le tout défile */
+@media (max-width: 620px) {
+    .yani-passeport { place-items: stretch; }
+    .yani-passeport .carnet {
+        display: flex;
+        flex-direction: column;
+        overflow: auto;
+        max-height: 100%;
+        padding: 8px;
+        background: var(--couverture);
+    }
+    .yani-passeport .page { overflow: visible; padding: 22px 18px 18px; }
+    .yani-passeport .garde { border-radius: 9px 9px 2px 2px; box-shadow: inset 0 -14px 18px -14px rgba(60, 40, 10, 0.35); }
+    .yani-passeport .tampons { border-radius: 2px 2px 9px 9px; box-shadow: none; }
+    .yani-passeport h2 { font-size: 1.8rem; padding-right: 48px; }
+    .yani-passeport .compte { margin-top: 0.8rem; }
+    .yani-passeport .compte strong { font-size: 2.4rem; }
+    .yani-passeport .phare { padding-top: 1rem; }
+    .yani-passeport .phare .tampon, .yani-passeport .phare-ferme { width: 76px; height: 76px; }
+    .yani-passeport .tampons ul { grid-template-columns: repeat(3, 1fr); gap: 14px 8px; }
+    .yani-passeport .fermer { top: 14px; right: 14px; }
+}
+/* téléphone en paysage : deux pages côte à côte, plus serrées */
+@media (max-height: 500px) and (min-width: 621px) {
+    .yani-passeport .carnet { max-height: 100%; grid-template-columns: minmax(200px, 0.7fr) 1.6fr; }
+    .yani-passeport .page { padding: 16px 16px 14px; }
+    .yani-passeport h2 { font-size: 1.6rem; }
+    .yani-passeport .consigne { font-size: 0.9rem; }
+    .yani-passeport .compte { margin-top: 0.6rem; }
+    .yani-passeport .compte strong { font-size: 2.2rem; }
+    .yani-passeport .phare .tampon, .yani-passeport .phare-ferme { width: 64px; height: 64px; }
+    .yani-passeport .etat { font-size: 1.05rem; }
+    .yani-passeport .tampons ul { grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .yani-passeport .legende { font-size: 1rem; }
+}
+
+/* l'entrée du menu : même bouton que les onglets, l'icône en trait doré */
+.menu .navigation .yani-passeport-menu svg { width: 24px; height: 24px; }
+
+/* ------------------------------------------------------------------ le tampon à l'écran */
+
+.yani-tampon-annonce {
+    position: fixed;
+    /* sous les succès (en haut au centre) */
+    top: max(96px, calc(env(safe-area-inset-top) + 80px));
+    left: 50%;
+    z-index: 9;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(380px, calc(100vw - 32px));
+    padding: 9px 18px 9px 10px;
+    border: none;
+    border-radius: 14px;
+    background: #f3ecdb;
+    color: #1d2a44;
+    font-family: 'Bricolage Grotesque', system-ui, sans-serif;
+    text-align: left;
+    box-shadow: 0 14px 34px -12px rgba(3, 7, 20, 0.6), inset 0 0 0 1px rgba(29, 42, 68, 0.12);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate(-50%, -16px);
+    transition: opacity 0.3s ease-in, transform 0.35s ease-in, visibility 0s 0.35s;
+}
+.yani-tampon-annonce.visible {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(-50%, 0);
+    transition: opacity 0.25s ease-in, transform 0.3s ease-in, visibility 0s;
+}
+.yani-tampon-annonce .tampon {
+    flex: none;
+    width: 74px;
+    height: 74px;
+    mix-blend-mode: multiply;
+    opacity: 0;
+    transform: rotate(var(--penche, 0deg)) scale(1.9);
+}
+.yani-tampon-annonce .tampon svg { display: block; width: 100%; height: 100%; }
+/* le tampon s'abat : il tombe, s'écrase un peu, puis se pose */
+.yani-tampon-annonce.pose .tampon { animation: yani-tampon-pose 0.42s cubic-bezier(0.5, 0, 0.75, 0) forwards; }
+@keyframes yani-tampon-pose {
+    0% { opacity: 0; transform: rotate(calc(var(--penche, 0deg) - 10deg)) scale(1.9); }
+    70% { opacity: 0.95; transform: rotate(var(--penche, 0deg)) scale(0.92); }
+    100% { opacity: 0.9; transform: rotate(var(--penche, 0deg)) scale(1); }
+}
+.yani-tampon-annonce .texte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.yani-tampon-annonce strong { font: 400 1.15rem/1 'Bebas Neue', Impact, sans-serif; letter-spacing: 0.1em; color: #1f3a74; }
+.yani-tampon-annonce .texte span { font: 600 1.2rem/1.1 'Caveat', cursive; }
+.yani-tampon-annonce .texte .suite { font-size: 1.05rem; color: #5a6378; }
+.yani-tampon-annonce:hover { box-shadow: 0 14px 34px -12px rgba(3, 7, 20, 0.6), inset 0 0 0 2px rgba(31, 58, 116, 0.45); }
+
+/* dans une salle, le nom de la pièce prend le coin haut gauche ; sur téléphone, les boutons du HUD prennent le haut */
+@media (max-width: 620px) {
+    /* au téléphone, le haut est pris par les succès et les indices du piéton */
+    .yani-tampon-annonce { top: 36%; }
+}
+@media (max-height: 500px) {
+    .yani-tampon-annonce { top: 30%; padding: 6px 14px 6px 8px; }
+    .yani-tampon-annonce .tampon { width: 56px; height: 56px; }
+}
+html.input-filter-menu .yani-tampon-annonce,
+html.input-filter-passeport .yani-tampon-annonce { visibility: hidden; opacity: 0; }
+
+/* mouvements réduits (réglage du jeu ou du système) : pas de chute du tampon ni de glissement */
+html.yani-mouvements-reduits .yani-tampon-annonce { transition: none; transform: translateX(-50%); }
+html.yani-mouvements-reduits .yani-passeport,
+html.yani-mouvements-reduits .yani-passeport .carnet { transition: none; transform: none; }
+html.yani-mouvements-reduits .yani-tampon-annonce.pose .tampon { animation: none; opacity: 0.9; transform: rotate(var(--penche, 0deg)); }
+@media (prefers-reduced-motion: reduce) {
+    .yani-tampon-annonce, .yani-passeport, .yani-passeport .carnet { transition: none; }
+    .yani-tampon-annonce.pose .tampon { animation: none; opacity: 0.9; transform: rotate(var(--penche, 0deg)); }
+}

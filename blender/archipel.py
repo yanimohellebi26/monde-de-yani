@@ -31,7 +31,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
-from mathutils import Vector  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
 from formes import lisser, tour, tuyau  # noqa: E402
 from lib import (LUMINEUX, ROOT, IDX, PALETTE, PALETTE_SALLES, PALETTE_PERSO, PALETTE_ARCHIPEL, PALETTE_SUITE, box, ceinture, collider, cyl,  # noqa: E402
@@ -55,6 +55,7 @@ class Zone:
     def __init__(self, nom, gx, gz):
         self.nom, self.gx, self.gz = nom, gx, gz
         self.dur, self.deco, self.haut, self.cols, self.tubes, self.points = [], [], [], [], [], []
+        self.separes = []    # maillages gardés à part (déjà nommés), par exemple la porte du phare qui s'ouvre
 
     def solide(self, size, loc, rz=0.0):
         self.cols.append((size, loc, rz))
@@ -87,6 +88,7 @@ class Zone:
         tops.append(empty(f"refZoneFrustum__{self.nom}", (0, 0, 0), (rayon_vue,) * 3))
         for nom, loc in self.points:
             tops.append(empty(f"ref{nom}__{self.nom}", loc))
+        tops += self.separes
         for o in tops:
             o.parent = root
             o.matrix_parent_inverse.identity()
@@ -159,6 +161,7 @@ def rocher(nom, taille, loc, col):
 
 H_FUT = 11.0      # hauteur de la galerie
 R_BAS, R_HAUT = 2.3, 1.55
+R_GALERIE, R_LISSE = 2.75, 2.62   # plancher de la galerie, garde-corps
 
 
 def rayon_fut(z):
@@ -183,16 +186,17 @@ def phare():
         z1 = 0.5 + (H_FUT - 0.9 - 0.5) * (k + 1) / n
         dur.append(tour("fut", [(rayon_fut(z0), z0), (rayon_fut(z1), z1)], col="phareBleu" if k % 2 else "blanc",
                         seg=18, bouts=(False, False), lisse=40))
-    # encorbellement sous la galerie, galerie, garde-corps
+    # encorbellement sous la galerie, galerie, garde-corps. Sprint 6 : la galerie s'élargit (2,75 m au lieu de 2,34)
+    # pour qu'on y marche : à dix tampons du passeport, la porte s'ouvre et on monte (sources/yani/Phare.js)
     zg = H_FUT
-    dur.append(tour("encorbellement", [(rayon_fut(zg - 0.9), zg - 0.9), (1.75, zg - 0.45), (2.3, zg - 0.12), (2.3, zg)],
+    dur.append(tour("encorbellement", [(rayon_fut(zg - 0.9), zg - 0.9), (1.95, zg - 0.5), (2.7, zg - 0.12), (2.7, zg)],
                     col="blanc", seg=18, bouts=(False, True), lisse=40))
-    deco.append(cyl("galerie", 2.34, 0.1, (0, 0, zg + 0.05), "pierreFonce", verts=18))
+    deco.append(cyl("galerie", R_GALERIE, 0.1, (0, 0, zg + 0.05), "pierreFonce", verts=24))
     for zz, rr in ((zg + 1.0, 0.045), (zg + 0.55, 0.03)):
-        deco.append(torus("lisse", 2.2, rr, (0, 0, zz), "noir", major=18, minor=5))
-    for k in range(12):
-        a = k * math.tau / 12
-        deco.append(cyl("barreau", 0.035, 0.95, (math.cos(a) * 2.2, math.sin(a) * 2.2, zg + 0.52), "noir", verts=5))
+        deco.append(torus("lisse", R_LISSE, rr, (0, 0, zz), "noir", major=24, minor=5))
+    for k in range(16):
+        a = k * math.tau / 16
+        deco.append(cyl("barreau", 0.035, 0.95, (math.cos(a) * R_LISSE, math.sin(a) * R_LISSE, zg + 0.52), "noir", verts=5))
     # lanterne : socle, verre allumé la nuit, montants, toit rouge, boule dorée
     deco.append(cyl("socleLanterne", 1.42, 0.5, (0, 0, zg + 0.35), "blanc", verts=14))
     deco.append(cyl("verre", 1.22, 1.75, (0, 0, zg + 1.45), mat="emissiveLanterne", verts=14))
@@ -207,8 +211,13 @@ def phare():
     # porte, marche, lampe, petites fenêtres dans l'axe de la porte et sur le côté
     yp = -rayon_fut(1.4) + 0.06
     deco.append(box("encadrement", (1.42, 0.3, 2.3), (0, yp - 0.05, 1.5), "pierre", bevel=0.04))
-    deco.append(box("porte", (1.0, 0.12, 1.95), (0, yp - 0.2, 1.42), "boisFonce", bevel=0.02))
-    deco.append(box("poignee", (0.06, 0.06, 0.16), (0.32, yp - 0.28, 1.4), "or"))
+    # le battant est un maillage à part, pivot sur la charnière : le jeu l'ouvre à dix tampons (sources/yani/Phare.js).
+    # Derrière, une embrasure sombre, cachée dans l'épaisseur du battant tant qu'il est fermé.
+    battant = [box("porte", (1.0, 0.12, 1.95), (0, yp - 0.2, 1.42), "boisFonce", bevel=0.02),
+               box("poignee", (0.06, 0.06, 0.16), (0.32, yp - 0.28, 1.4), "or")]
+    for zz in (0.95, 1.9):
+        battant.append(box("penture", (0.62, 0.02, 0.06), (-0.17, yp - 0.265, zz), "noir"))
+    deco.append(box("embrasure", (0.94, 0.04, 1.9), (0, yp - 0.21, 1.42), "noir"))
     dur.append(box("marche", (1.7, 0.7, 0.2), (0, yp - 0.55, 0.3), "pierreFonce", bevel=0.03))
     deco.append(glow("lampePorte", (0.3, 0.12, 0.22), (0, yp - 0.26, 2.9), "emissiveLanterne"))
     for zf in (4.3, 7.0, 9.3):
@@ -243,10 +252,28 @@ def phare():
     deco.append(box("maisonFenetre", (0.66, 0.16, 0.66), (mx + 0.2, my - 1.3, 1.35), mat="emissiveVitre"))
     deco.append(box("cheminee", (0.4, 0.4, 0.9), (mx + 0.8, my + 0.5, 2.9), "brique"))
 
-    put(dur + deco, (0, 0, 0), rz)
+    put(dur + deco + battant, (0, 0, 0), rz)
     Z.dur += dur
     Z.deco += deco
-    Z.tubes.append((R_BAS + 0.12, H_FUT + 4, (0, 0, (H_FUT + 4) / 2)))
+    porte = merge("refPorteBattant__phare", battant)
+    charniere = Vector((*tourne(-0.5, yp - 0.2, rz), 0.0))
+    porte.data.transform(Matrix.Translation(-charniere))
+    porte.location = charniere
+    Z.separes.append(porte)
+    # collisions : le fût jusqu'au plancher de la galerie (11,1 m), le plancher, la lanterne, et un garde-corps
+    # invisible plus haut que la rambarde (1,8 m) pour qu'on ne tombe pas en sautant
+    sol_g = H_FUT + 0.1
+    Z.tubes.append((R_BAS + 0.12, sol_g, (0, 0, sol_g / 2)))
+    Z.tubes.append((R_GALERIE, 0.4, (0, 0, sol_g - 0.2)))
+    Z.tubes.append((1.45, 0.5, (0, 0, sol_g + 0.25)))
+    Z.tubes.append((1.3, 3.4, (0, 0, sol_g + 0.5 + 1.7)))
+    for k in range(16):
+        a = k * math.tau / 16
+        r = R_LISSE + 0.04
+        Z.solide((1.1, 0.12, 1.8), (math.cos(a) * r, math.sin(a) * r, sol_g + 0.9), a + math.pi / 2)
+    # repères : devant la porte (point « Monter au phare », retour au sol) et sur la galerie, côté porte (arrivée)
+    Z.points.append(("PortePhare", (*tourne(0, yp - 1.25, rz), 0.3)))
+    Z.points.append(("SommetPhare", (*tourne(0, -2.05, rz), sol_g + 0.3)))
     Z.solide((3.0, 2.6, 2.6), (*tourne(mx, my, rz), 1.3), rz)
 
     # rochers côté mer (derrière le phare, vu de l'esplanade)
@@ -594,7 +621,7 @@ def silhouette():
         z0 = 0.5 + (H_FUT - 0.5) * k / n
         z1 = 0.5 + (H_FUT - 0.5) * (k + 1) / n
         parts.append(tour("fut", [(rayon_fut(z0), z0), (rayon_fut(z1), z1)], (px, py, 0), col="phareBleu" if k % 2 else "blanc", seg=8, bouts=(k == 0, False)))
-    parts.append(cyl("galerie", 2.3, 0.2, (px, py, H_FUT + 0.05), "pierreFonce", verts=8))
+    parts.append(cyl("galerie", R_GALERIE - 0.05, 0.2, (px, py, H_FUT + 0.05), "pierreFonce", verts=8))
     parts.append(cyl("verre", 1.25, 2.2, (px, py, H_FUT + 1.25), mat="emissiveLanterne", verts=8, caps=False))
     parts.append(cyl("toit", 1.62, 1.55, (px, py, H_FUT + 3.2), "phareRouge", verts=8, r2=0.0, caps=False))
     bx, by = B["x"], -B["z"]

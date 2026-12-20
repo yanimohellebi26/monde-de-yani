@@ -6,7 +6,7 @@ import './guide.css'
 /**
  * Premiers pas : au premier lancement, trois étapes validées par le geste lui-même
  * (rouler, entrer dans un bâtiment, pêcher un projet), puis un rappel discret de ce qui reste
- * à voir (« 3 bâtiments sur 10 visités »). La fiche complète reste derrière le bouton « ? ».
+ * à voir (« 3 bâtiments sur 10 visités », qui ouvre le passeport de Lyon). La fiche complète reste derrière le bouton « ? ».
  *
  * Ne décrit que des commandes qui existent : clavier (Player.js, Pieton.js) et, sur écran tactile,
  * les boutons « Descendre » et « Interagir ».
@@ -106,7 +106,14 @@ export class Guide
         this.carte = this.element.querySelector('.carte-guide')
         this.rappel = this.element.querySelector('.rappel')
         this.element.querySelector('.passer').addEventListener('click', () => this.finir(false))
-        this.rappel.addEventListener('click', () => this.game.modals.open('map'))
+        // la pilule des bâtiments ouvre le passeport de Lyon (Passeport.js) ; celle des projets, la carte (l'étang)
+        this.rappel.addEventListener('click', () =>
+        {
+            if(this.rappelPasseport && this.game.passeport)
+                this.game.passeport.ouvrir()
+            else
+                this.game.modals.open('map')
+        })
         // téléphone en paysage : la carte est repliée sur son titre, un toucher déplie le texte (guide.css)
         this.carte.addEventListener('click', (event) =>
         {
@@ -198,20 +205,32 @@ export class Guide
         const tous = this.batiments()
         const vus = tous.filter((id) => this.visites.has(id)).length
         const pris = this.game.peche?.pris?.size ?? 0
+        // passeport plein, phare pas encore gravi : la pilule le rappelle
+        const phare = !!this.game.achievements?.groups.get('phare')?.progress
         let texte = ''
+        this.rappelPasseport = false
         if(tous.length && vus < tous.length)
+        {
             texte = t({
                 fr: `${vus} bâtiment${vus > 1 ? 's' : ''} sur ${tous.length} visité${vus > 1 ? 's' : ''}`,
                 en: `${vus} of ${tous.length} buildings visited`,
             })
+            this.rappelPasseport = true
+        }
+        else if(tous.length && this.game.passeport && !phare)
+        {
+            texte = t({ fr: 'Passeport complet : le phare est ouvert', en: 'Passport full: the lighthouse is open' })
+            this.rappelPasseport = true
+        }
         else if(projets.length && pris < projets.length)
             texte = t({ fr: `${pris} projet${pris > 1 ? 's' : ''} sur ${projets.length} pêché${pris > 1 ? 's' : ''}`, en: `${pris} of ${projets.length} projects caught` })
         if(texte !== this.texteRappel)
         {
             this.texteRappel = texte
             this.rappel.textContent = texte
-            this.rappel.setAttribute('aria-label', texte ? t({ fr: `${texte}. Ouvrir la carte`, en: `${texte}. Open the map` }) : '')
-            this.rappel.title = t({ fr: 'Ouvrir la carte', en: 'Open the map' })
+            const action = this.rappelPasseport ? t({ fr: 'Ouvrir le passeport', en: 'Open the passport' }) : t({ fr: 'Ouvrir la carte', en: 'Open the map' })
+            this.rappel.setAttribute('aria-label', texte ? `${texte}. ${action}` : '')
+            this.rappel.title = action
         }
         this.rappel.hidden = !texte
     }
@@ -252,13 +271,15 @@ export class Guide
         {
             this.visites.add(ici)
             ecrire(CLE_VISITES, [ ...this.visites ])
+            // un tampon de plus au passeport de Lyon (et, au dixième, la porte du phare)
+            this.game.passeport?.visite(ici)
         }
 
         if(this.pause)
         {
             // caché sous un panneau (la prise d'un poisson), le menu ou la carte : le temps
             // d'affichage attend qu'on revienne au jeu, sinon le dernier message passait sans être vu
-            if([ 'menu', 'modal', 'aide', 'panneau', 'intro', 'cinematic' ].some((f) => this.game.inputs.filters.has(f)))
+            if([ 'menu', 'modal', 'aide', 'panneau', 'intro', 'cinematic', 'passeport' ].some((f) => this.game.inputs.filters.has(f)))
                 this.pause += this.game.ticker.delta
             if(this.game.ticker.elapsed < this.pause)
                 return
