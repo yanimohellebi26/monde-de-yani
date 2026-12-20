@@ -836,14 +836,16 @@ def disques():
         B.haut.append(torus("sillon", 1.05 + k * 0.17 * 1, 0.012, (-0.6, 0, top + 1.08 + 0.12), "sombre", major=40, minor=3))
     for k in range(2):
         B.haut.append(cyl("bouton", 0.18, 0.15, (1.9 + k * 0.5, -1.6, top + 0.9), "creme", verts=12))
-    # caisses dehors
+    # caisses dehors. Sprint 6 (bords) : contre le socle et plus près de la porte (±2,3 m au lieu de ±3 m) : la route
+    # sud tourne juste avant le disquaire, une voiture lancée qui élargissait touchait la caisse du sud
+    cx_, cy_ = 2.3, -hd - 0.68
     for sx in (-1, 1):
-        B.dehors.append(box("caisse", (0.9, 0.55, 0.5), (sx * 3.0, -hd - 0.75, F + 0.25), "bois", bevel=0.02))
+        B.dehors.append(box("caisse", (0.9, 0.55, 0.5), (sx * cx_, cy_, F + 0.25), "bois", bevel=0.02))
         for k in range(6):
-            o = box("pochette", (0.8, 0.02, 0.32), (sx * 3.0, -hd - 0.95 + k * 0.07, F + 0.6), R.choice(M.LIVRES))
+            o = box("pochette", (0.8, 0.02, 0.32), (sx * cx_, cy_ - 0.2 + k * 0.07, F + 0.6), R.choice(M.LIVRES))
             o.rotation_euler.x = -0.3
             B.dehors.append(o)
-        B.solid((0.9, 0.55, 0.8), (sx * 3.0, -hd - 0.75, F + 0.4))
+        B.solid((0.9, 0.55, 0.8), (sx * cx_, cy_, F + 0.4))
     # intérieur
     for x, y in ((-2.6, 1.1), (0.2, 1.1)):
         B.add(M.table_bacs(), (x, y))
