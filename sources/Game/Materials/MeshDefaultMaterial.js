@@ -39,6 +39,8 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
         this.hasFog = parameters.hasFog ?? true
         this.hasWater = parameters.hasWater ?? true
         this.hasReveal = parameters.hasReveal ?? true
+        // Yani : décor écarté en trame entre la caméra basse et le joueur (sources/yani/Transparence.js)
+        this.hasTransparence = parameters.hasTransparence ?? true
 
         this._colorNode = parameters.colorNode ?? color(0xffffff)
         this._normalNode = parameters.normalNode ?? normalWorld
@@ -133,6 +135,10 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
 
             // Alpha test discard
             this._alphaNode.lessThan(this.alphaTest).discard()
+
+            // Yani : le décor qui masquerait le joueur en vue basse (sources/yani/Transparence.js)
+            if(this.hasTransparence && this.game.view?.transparence)
+                this.game.view.transparence.ecarte(positionWorld).discard()
 
             // Reveal
             if(this.hasReveal)

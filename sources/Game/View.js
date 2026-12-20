@@ -8,6 +8,7 @@ import { Pointer } from './Inputs/Pointer.js'
 import { Inputs } from './Inputs/Inputs.js'
 import { alea } from 'seedrandom'
 import { t } from '../yani/langue.js'
+import { Transparence } from '../yani/Transparence.js'
 import { LineGeometry } from 'three/examples/jsm/lines/LineGeometry.js'
 import { Line2 } from 'three/examples/jsm/lines/webgpu/Line2.js'
 
@@ -66,6 +67,8 @@ export class View
         this.setMapControls()
         this.setOrbite()
         this.setTroisieme()
+        // le décor sans collision entre la caméra basse et le joueur s'écarte en trame (MeshDefaultMaterial)
+        this.transparence = new Transparence()
 
         // Yani : la distance de la caméra dépend du mode d'entrée (souris ou tactile) : la zone
         // couverte par l'herbe, le sol et les ombres se recalcule quand il change
@@ -1334,8 +1337,8 @@ export class View
         this.loin = (this.loin ?? 0) + (voulu - (this.loin ?? 0)) * (1 - Math.exp(- 2.5 * dt))
         if(this.loin < 0.002 && voulu === 0)
             this.loin = 0
-        // qualité basse (téléphones) : la brume se ferme avant 100 m (Fog.js), 200 m suffisent
-        const far = Math.round(lerp(200, this.game.quality.level === 0 ? 340 : 200, this.loin))
+        // qualité basse (téléphones) : la brume se ferme vers 180 m (Fog.js)
+        const far = Math.round(lerp(200, this.game.quality.level === 0 ? 340 : 220, this.loin))
         if(this.camera.far !== far)
         {
             this.camera.far = far
@@ -1554,6 +1557,7 @@ export class View
         // campus, galerie du phare, jumelles) : 0 au ras du sol, 1 dès 5 m au-dessus des routes. Le brouillard (Fog.js), la distance
         // de rendu et le lointain (sources/yani/Lointain.js) suivent ; la molette recule aussi plus loin.
         this.majLoin()
+        this.transparence.update(this)
 
         // Cameras matrices
         this.camera.updateMatrixWorld()

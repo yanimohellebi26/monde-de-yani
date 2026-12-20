@@ -79,6 +79,7 @@ export class Floor
             shadowNode: terrainData.g,
             hasWater: false,
             hasLightBounce: false,
+            hasTransparence: false,
             wireframe: false
         })
         // Displacement
