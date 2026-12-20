@@ -57,7 +57,7 @@ export class Autopilote
             this.game.inputs.events.on(nom, (action) =>
             {
                 if(action.active && this.actif)
-                    this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }))
+                    this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }), 'joueur')
             })
 
         // R (revenir sur la route) et G (rappel au paddock) : arrêt immédiat, avant même le fondu (bug 16 de
@@ -66,7 +66,7 @@ export class Autopilote
             this.game.inputs.events.on(nom, (action) =>
             {
                 if(action.active && this.actif)
-                    this.arreter(t({ fr: 'Pilote auto arrêté', en: 'Autopilot stopped' }))
+                    this.arreter(t({ fr: 'Pilote auto arrêté', en: 'Autopilot stopped' }), 'joueur')
             })
     }
 
@@ -84,7 +84,7 @@ export class Autopilote
         const montrer = overlay.show.bind(overlay)
         overlay.show = (...args) =>
         {
-            this.arreter()
+            this.arreter(null, 'fondu')
             return montrer(...args)
         }
     }
@@ -466,7 +466,7 @@ export class Autopilote
         const respawn = g.respawns.getByName(nomRespawn)
         if(!respawn)
             return false
-        this.arreter()
+        this.arreter(null, 'fondu')
         g.overlay.show(() =>
         {
             const pose = this.poseArrivee(nomRespawn, respawn)
@@ -568,11 +568,18 @@ export class Autopilote
         return { position: new THREE.Vector3(px, y, pz), rotation }
     }
 
-    partir(x, z, nom = '')
+    /**
+     * discret (la visite express, Visite.js) : ni bandeau ni message ; la visite affiche les siens et lit
+     * this.raison quand le pilote s'arrête ('arrive', 'joueur', 'bloque', 'fondu', 'saut', 'indispo').
+     */
+    partir(x, z, nom = '', { discret = false } = {})
     {
         if(!this.planifier(x, z))
             return false
+        this.discret = discret
+        this.raison = null
         this.dest = { x, z }
+        this.dernierePos = null
         this.nomRespawn = null
         this.volantLisse = 0
         this.approche = false
@@ -580,14 +587,70 @@ export class Autopilote
         this.actif = true
         this.bloque = { essais: 0, marcheArriere: 0, record: - Infinity, depuis: this.game.ticker.elapsed, replanifier: false }
         this.demiTour = { teste: false, jusqua: 0 }
-        this.annonce(t({ fr: `Pilote auto vers ${nom} · une commande pour reprendre la main`, en: `Autopilot to ${nom} · any control to take over` }))
+        if(!discret)
+            this.annonce(t({ fr: `Pilote auto vers ${nom} · une commande pour reprendre la main`, en: `Autopilot to ${nom} · any control to take over` }))
         return true
     }
 
-    /** calcule le chemin de la voiture jusqu'à (x, z) ; false s'il n'y en a pas */
-    planifier(x, z)
+    /**
+     * Pour la visite express : le point du chemin vers (x, z) situé `reste` mètres avant la fin, avec le cap de
+     * la route à cet endroit ({ x, z, dx, dz }). null si le trajet est court (moins de `reste` + `marge` m) ou
+     * impossible. Ne lance rien : le chemin calculé est oublié.
+     */
+    pointAvant(x, z, reste, marge = 15)
     {
-        const v = this.game.physicalVehicle
+        if(this.actif || !this.planifier(x, z))
+            return null
+        const chemin = this.chemin
+        const abscisses = this.abscisses
+        this.chemin = null
+        const total = abscisses.at(-1)
+        if(!(total > reste + marge))
+            return null
+        // le dernier bout peut couper à travers champs (jusqu'à 40 m, lieu hors route : la pêche) : le point
+        // reste sur la route, avant ce dernier bout
+        const finRoute = chemin.length > 2 && chemin.at(-1).distanceTo(chemin.at(-2)) > 6 ? abscisses.at(-2) : total
+        const point = (d) =>
+        {
+            const cible = Math.min(total - d, finRoute)
+            let i = 0
+            while(i < chemin.length - 2 && abscisses[i + 1] < cible)
+                i++
+            const a = chemin[i]
+            const b = chemin[i + 1]
+            const l = a.distanceTo(b) || 1
+            const k = Math.max(0, Math.min(1, (cible - abscisses[i]) / l))
+            return { x: a.x + (b.x - a.x) * k, z: a.y + (b.y - a.y) * k, dx: (b.x - a.x) / l, dz: (b.y - a.y) / l, total, reste: total - cible }
+        }
+        // de ce point, le chemin recalculé doit rester court : sinon on recule le point le long de la route
+        // (de l'autre côté de l'étang, le pilote faisait le tour par la place)
+        let premier = null
+        for(const d of [ reste, reste + 10, reste + 22, reste + 36 ])
+        {
+            if(d > total - 5)
+                break
+            const p = point(d)
+            premier ??= p
+            if(this.planifier(x, z, { x: p.x, z: p.z, cap: { x: p.dx, z: p.dz } }))
+            {
+                p.trajet = this.abscisses.at(-1)
+                this.chemin = null
+                if(p.trajet < p.reste * 1.5 + 8)
+                    return p
+            }
+        }
+        this.chemin = null
+        return premier
+    }
+
+    /**
+     * calcule le chemin de la voiture jusqu'à (x, z) ; false s'il n'y en a pas. `depart` ({ x, z, cap: { x, z } }) :
+     * un autre point de départ que la voiture (essai de la visite express)
+     */
+    planifier(x, z, depart = null)
+    {
+        const vehicule = this.game.physicalVehicle
+        const v = depart ? { position: { x: depart.x, z: depart.z }, forward: depart.cap } : vehicule
         const cap = { x: v.forward.x, z: v.forward.z }
         const n = Math.hypot(cap.x, cap.z) || 1
         cap.x /= n
@@ -701,15 +764,16 @@ export class Autopilote
         return true
     }
 
-    arreter(message = null)
+    arreter(message = null, raison = 'autre')
     {
         if(!this.actif)
             return
         this.actif = false
+        this.raison = raison
         this.chemin = null
         this.dernierePos = null
         this.annonce(null)
-        if(message)
+        if(message && !this.discret)
             this.game.pieton?.montrerIndice?.(message, 2.5)
     }
 
@@ -725,7 +789,7 @@ export class Autopilote
 
         if(!this.disponible())
         {
-            this.arreter()
+            this.arreter(null, 'indispo')
             return
         }
         // la voiture a été déplacée d'un coup (moveTo, quel qu'en soit l'auteur) : le chemin ne vaut plus rien
@@ -734,14 +798,14 @@ export class Autopilote
         this.dernierePos = { x: p.x, z: p.z }
         if(saut > 4)
         {
-            this.arreter()
+            this.arreter(null, 'saut')
             return
         }
         // le joueur touche une commande : il reprend la main
         const tactile = g.inputs.tactile
         if(joueur.accelerating !== 0 || joueur.steering !== 0 || joueur.braking || joueur.boosting || g.inputs.actions.get('drift')?.active || tactile?.actif)
         {
-            this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }))
+            this.arreter(t({ fr: 'Tu reprends le volant', en: 'You have the wheel' }), 'joueur')
             return
         }
 
@@ -757,7 +821,7 @@ export class Autopilote
             joueur.braking = 1
             joueur.steering = this.volantLisse = (this.volantLisse ?? 0) * 0.8
             if(vitesse < 0.4)
-                this.arreter(t({ fr: `Arrivé : ${this.nom}`, en: `Arrived: ${this.nom}` }))
+                this.arreter(t({ fr: `Arrivé : ${this.nom}`, en: `Arrived: ${this.nom}` }), 'arrive')
             return
         }
 
@@ -808,7 +872,7 @@ export class Autopilote
             b.replanifier = false
             if(!this.planifier(this.dest.x, this.dest.z))
             {
-                this.arreter(t({ fr: 'Le pilote auto est bloqué : à toi de jouer', en: 'The autopilot is stuck: your turn' }))
+                this.arreter(t({ fr: 'Le pilote auto est bloqué : à toi de jouer', en: 'The autopilot is stuck: your turn' }), 'bloque')
                 return
             }
             b.record = - Infinity
@@ -831,7 +895,11 @@ export class Autopilote
                 // cinq dégagements ratés : plutôt que de laisser le joueur coincé, un fondu court jusqu'au lieu
                 const nom = this.nom
                 const respawn = this.nomRespawn
-                this.arreter()
+                const discret = this.discret
+                this.arreter(null, 'bloque')
+                // la visite express pose elle-même la voiture au lieu
+                if(discret)
+                    return
                 if(respawn)
                 {
                     this.teleporter(respawn)
