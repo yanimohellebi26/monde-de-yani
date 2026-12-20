@@ -650,6 +650,17 @@ export class PhysicsVehicle
                 W.addScaledVector(this.forward, - roulisV * (1 - Math.exp(- 8 * dt)))
                 change = true
             }
+            // sprint 6 : au-delà de 35° sur deux roues (F1 en dévers au turbo, est des cerisiers : 69°), on la
+            // ramène sur ses quatre roues à 1,5 rad/s
+            if(Math.abs(roulis) > 0.6)
+            {
+                const cible = Math.sign(roulis) * 1.5
+                if((cible - roulisV) * Math.sign(roulis) > 0)
+                {
+                    W.addScaledVector(this.forward, (cible - roulisV) * Math.min(1, dt * 6))
+                    change = true
+                }
+            }
             // au bord d'une falaise ou d'une crête, l'avant dans le vide : la voiture piquait du nez et
             // retombait sur le toit. Même frein sur le tangage qui aggrave (positif = le nez monte).
             const tangage = Math.asin(Math.max(-1, Math.min(1, this.forward.y)))

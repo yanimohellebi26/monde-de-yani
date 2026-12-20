@@ -676,6 +676,10 @@ export class InteractivePoints
 
             let distance = Infinity
             let activeItem = null
+            // Yani (sprint 6) : une voiture lancée (plus de 6 m/s) n'ouvre pas de point en passant. Le long du
+            // bureau, au bord du rayon, le point s'ouvrait puis se refermait 0,25 s plus tard : l'étiquette restait
+            // coupée en « ENT » (capture 15 de l'audit). Un point déjà ouvert le reste ; à pied, rien ne change.
+            const lancee = !this.game.pieton?.actif && (this.game.physicalVehicle?.xzSpeed ?? 0) > 6
             for(const item of this.items)
             {
                 // Yani : « proche » force le point (voiture arrêtée contre la façade, Batiments.js)
@@ -687,7 +691,7 @@ export class InteractivePoints
                 const disponible = typeof item.disponible !== 'function' || item.disponible()
                 // Yani : 0,6 m de marge pour refermer un point ouvert. Sans elle, une voiture qui dérape au bord du
                 // rayon l'ouvre et le referme sans cesse, et l'étiquette reste figée à mi-glissement (« ENT », bug 10)
-                const isIn = disponible && itemDistance < (item.rayon ?? 2.5) + (item.isIn ? 0.6 : 0)
+                const isIn = disponible && (item.isIn || force || !lancee) && itemDistance < (item.rayon ?? 2.5) + (item.isIn ? 0.6 : 0)
                 
                 if(isIn)
                 {
