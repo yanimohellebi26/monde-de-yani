@@ -1,0 +1,66 @@
+/* Bouton « Caméra » (CameraBouton.js) : en voiture, sur ordinateur, sous « CV » dans la colonne de droite */
+
+.yani-camera-bouton {
+    display: none;
+    position: absolute;
+    right: 0;
+    top: 220px;
+    height: 44px;
+    z-index: 9;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    user-select: none;
+    color: #ffffff;
+}
+html.is-started .yani-camera-bouton.visible { display: block; }
+html.is-mode-touch .yani-camera-bouton { display: none !important; }
+
+.yani-camera-bouton .interieur {
+    position: relative;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-right: -4px;
+    padding: 0 16px 0 13px;
+    background: radial-gradient(ellipse at top right, #3d7bff, #15296e);
+    font: 800 15px/1 "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    white-space: nowrap;
+    transition: transform 0.15s ease-in;
+}
+.yani-camera-bouton .interieur::after {
+    content: '';
+    position: absolute;
+    inset: 3px 0 3px 3px;
+    border: 1px solid #ffffff;
+    border-right: none;
+    opacity: 0.35;
+    pointer-events: none;
+    transition: opacity 0.15s ease-in;
+}
+.yani-camera-bouton svg { flex: none; opacity: 0.9; }
+.yani-camera-bouton .touche {
+    min-width: 22px;
+    padding: 3px 6px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    color: #ffd36b;
+    font: 800 12px/1 "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+    text-align: center;
+}
+html:not(.is-mode-touch) .yani-camera-bouton:hover .interieur { transform: translateX(-4px); }
+html:not(.is-mode-touch) .yani-camera-bouton:hover .interieur::after { opacity: 0.8; }
+.yani-camera-bouton:focus-visible { outline: 2px solid #ffd36b; outline-offset: -4px; }
+
+/* menu, carte, panneau : la tuile rentre dans le bord comme les autres */
+html.input-filter-menu .yani-camera-bouton,
+html.input-filter-modal .yani-camera-bouton,
+html.input-filter-cinematic .yani-camera-bouton { pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+    .yani-camera-bouton .interieur, .yani-camera-bouton .interieur::after { transition: none; }
+}
+html.yani-mouvements-reduits .yani-camera-bouton .interieur { transition: none; }

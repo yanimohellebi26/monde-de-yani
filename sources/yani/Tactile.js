@@ -208,6 +208,21 @@ export class Tactile
         bouton.element.setAttribute('aria-label', texte)
     }
 
+    /** au volant : une petite caméra et le nom court de la caméra en cours */
+    texteCamera(bouton)
+    {
+        const view = this.game.view
+        const court = view.nomCamera(true)
+        if(bouton.texte === '📷' + court)
+            return
+        bouton.texte = '📷' + court
+        bouton.element.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" d="M3 8.5A1.5 1.5 0 0 1 4.5 7h2.2l1.5-2h7.6l1.5 2h2.2A1.5 1.5 0 0 1 21 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5z"/><circle cx="12" cy="12.8" r="3.6" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>'
+        const nom = document.createElement('span')
+        nom.textContent = court
+        bouton.element.appendChild(nom)
+        bouton.element.setAttribute('aria-label', t({ fr: `Caméra : ${view.nomCamera(false)}. Changer de caméra`, en: `Camera: ${view.nomCamera(false)}. Switch camera` }))
+    }
+
     montrer(bouton, visible)
     {
         if(bouton.visible === visible)
@@ -487,10 +502,15 @@ export class Tactile
         this.montrer(b.course, !pieton.nage)
         this.montrer(b.frein, !aPied || pieton.patins)
         this.montrer(b.patins, aPied && !pieton.nage)
-        // Vue : à pied (derrière le personnage ou du dessus) et au volant (dessus ou poursuite), au-dessus du Klaxon
+        // Vue : à pied (derrière le personnage ou du dessus) et au volant, au-dessus du Klaxon ; au volant, il
+        // nomme la caméra en cours (Proche, Loin, Capot, Dessus) et passe à la suivante (sprint 7)
         const auVolant = !aPied && !!game.view?.peutPoursuivre?.()
         this.montrer(b.vue, aPied || auVolant)
         b.vue.element.classList.toggle('en-voiture', !aPied)
+        if(auVolant)
+            this.texteCamera(b.vue)
+        else if(aPied)
+            this.texte(b.vue, { fr: 'Vue', en: 'View' })
         this.montrer(b.derive, !aPied)
         this.montrer(b.klaxon, !aPied)
         b.derive.element.classList.toggle('allume', !!game.conduite?.derive.actif)
