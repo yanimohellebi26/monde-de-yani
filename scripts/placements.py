@@ -846,7 +846,7 @@ if ANCRE:
     _xz = lambda o: (o[0], o[2])
     _ECARTS = {"oak": 2.6, "birch": 2.6, "cherry": 2.6, "platane": 2.6, "pine": 2.6, "oakAutumn": 2.6, "bushes": 1.3,
                "bushesAutumn": 1.3, "bushesSakura": 1.3, "lavender": 1.1, "flowers": 0.8, "poleLights": 8.0,
-               "lanterns": 1.0, "bricks": 3.0, "crates": 3.0}
+               "lanterns": 1.0, "bricks": 3.0, "crates": 3.0, "benches": 2.0}
     _SOMMETS = [(b["x"], b["z"]) for b in (REL or {}).get("buttes", []) if b.get("plat", 0) <= 2]
 
     def _valide(k):
@@ -859,6 +859,9 @@ if ANCRE:
                               and all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > SOLIDES[k] for rp in out["respawns"]))
         if k == "bricks":
             return None
+        if k == "benches":        # bancs : posés par des règles fixes ; celui de master reste s'il n'est sur rien
+            return lambda o: (hors_route(o[0], o[2], False) and not dans_spot(o[0], o[2], 0.3)
+                              and all(math.hypot(o[0] - rp[1], o[2] - rp[3]) > SOLIDES[k] for rp in out["respawns"]))
         if k == "crates":         # une pile reste si chacune de ses caisses est encore sur du plat, hors route et hors spot
             return lambda o: (a_plat(o[0], o[2], 1.0) and hors_route(o[0], o[2]) and not near_building(o[0], o[2], 1.5)
                               and not dans_spot(o[0], o[2], 1.0) and loin_eau(o[0], o[2], 2)
