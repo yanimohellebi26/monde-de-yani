@@ -239,8 +239,9 @@
 
 .yani-tampon-annonce {
     position: fixed;
-    /* sous les succès (en haut au centre) */
-    top: max(96px, calc(env(safe-area-inset-top) + 80px));
+    /* ordinateur : en bas au centre, au-dessus de l'indice du piéton (le haut est aux succès, qui peuvent
+       s'empiler, au nom de la salle et à la pilule) */
+    bottom: max(96px, calc(env(safe-area-inset-bottom) + 96px));
     left: 50%;
     z-index: 9;
     display: flex;
@@ -258,7 +259,7 @@
     cursor: pointer;
     opacity: 0;
     visibility: hidden;
-    transform: translate(-50%, -16px);
+    transform: translate(-50%, 16px);
     transition: opacity 0.3s ease-in, transform 0.35s ease-in, visibility 0s 0.35s;
 }
 .yani-tampon-annonce.visible {
@@ -289,13 +290,16 @@
 .yani-tampon-annonce .texte .suite { font-size: 1.05rem; color: #5a6378; }
 .yani-tampon-annonce:hover { box-shadow: 0 14px 34px -12px rgba(3, 7, 20, 0.6), inset 0 0 0 2px rgba(31, 58, 116, 0.45); }
 
-/* dans une salle, le nom de la pièce prend le coin haut gauche ; sur téléphone, les boutons du HUD prennent le haut */
+/* téléphone en portrait : le haut est pris par le nom de la salle, Sortir, la pilule, les succès et l'indice
+   du piéton (jusqu'à 180 px), le bas par le joystick et les boutons (dès 670 px sur 844) ; entre les deux,
+   au-dessus de la tête du personnage */
 @media (max-width: 620px) {
-    /* au téléphone, le haut est pris par les succès et les indices du piéton */
-    .yani-tampon-annonce { top: 36%; }
+    .yani-tampon-annonce { top: 36%; bottom: auto; }
 }
+/* téléphone en paysage : l'indice du piéton descend jusqu'à 160 px sur 390 ; en bas au centre, entre le
+   joystick et le bouton « Vue » */
 @media (max-height: 500px) {
-    .yani-tampon-annonce { top: 30%; padding: 6px 14px 6px 8px; }
+    .yani-tampon-annonce { top: auto; bottom: max(12px, env(safe-area-inset-bottom)); max-width: min(340px, calc(100vw - 32px)); padding: 6px 14px 6px 8px; }
     .yani-tampon-annonce .tampon { width: 56px; height: 56px; }
 }
 html.input-filter-menu .yani-tampon-annonce,
