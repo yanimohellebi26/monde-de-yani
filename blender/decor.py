@@ -688,6 +688,17 @@ def circuit():
 
 # ------------------------------------------------------------------ ponts
 
+# sprint 6 (bords) : garde-corps écartés de 1 m de plus de chaque côté (1,5 m au pont de la boucle ouest), et bouts
+# de tablier évasés là où un virage serré colle au pont. Une voiture qui louvoie jusqu'au bord de la chaussée
+# frôlait les garde-corps de tous les ponts (ils étaient à 1,1 m du goudron). Au bout sud du pont de la boucle
+# ouest, la route tourne de 80° en 10 m (le canal, le moulin et le bureau ne laissent pas de place pour plus
+# large) : une voiture qui vient de l'est vite élargit, passe à l'ouest de l'axe et entre en biais.
+ELARGIS = {"pont-boucle-ouest-0": 1.5}       # de combien chaque garde-corps s'écarte (1 m ailleurs)
+# {id du pont: {bout: (de combien chaque garde-corps s'écarte encore au bout, sur quelle longueur)}}, bout « a »
+# ou « b » comme dans genere.json
+EVASEMENTS = {"pont-boucle-ouest-0": {"b": (1.0, 3.0)}}
+
+
 def ponts():
     zones = []
     for k, pt in enumerate(GEN["ponts"]):
@@ -701,29 +712,51 @@ def ponts():
         # garde-corps sont à 1 m du bord de la chaussée. Une voiture qui entrait de biais les touchait, surtout au
         # pont de la boucle ouest, suivi d'un virage serré. genere.json ne change pas (son tirage décide des
         # rochers, du relief et des plantations de toute l'île)
-        w = pt["w"] + 1.5
+        w = pt["w"] + 1.5 + 2 * ELARGIS.get(pt["id"], 1.0)
+        ev = EVASEMENTS.get(pt["id"], {})
+        # x local : de -L_/2 (bout a) à +L_/2 (bout b). ouv(x) : de combien le garde-corps s'écarte en x
+        bouts = [(-1, ev["a"]) if "a" in ev else None, (1, ev["b"]) if "b" in ev else None]
+        bouts = [b_ for b_ in bouts if b_]
+
+        def ouv(x):
+            o = 0.0
+            for sb, (e_, l_) in bouts:
+                f = (x * sb - (L_ / 2 - l_)) / l_
+                o = max(o, e_ * min(1.0, max(0.0, f)))
+            return o
+
+        # garde-corps : ligne brisée (x, écart) de a vers b, droite au milieu, en biais sur les bouts évasés
+        xs_ = [-L_ / 2] + [sb * (L_ / 2 - l_) for sb, (e_, l_) in sorted(bouts)] + [L_ / 2]
+        xs_ = sorted(set(round(x, 4) for x in xs_))
         parts, lumieres, culees = [], [], []
-        # tablier : poutres et planches en travers
+        # tablier : poutres et planches en travers (plus larges là où le garde-corps s'écarte)
         for s_ in (-1, 1):
             parts.append(box("longeron", (L_, 0.35, 0.4), (0, s_ * (w / 2 - 0.3), -0.18), "boisFonce"))
         nb = int(L_ / 0.55)
         for i in range(nb):
             x = -L_ / 2 + (i + 0.5) * L_ / nb
-            parts.append(box("planche", (L_ / nb - 0.05, w, 0.1), (x, 0, 0.02), "planche" if i % 2 else "plancheClaire"))
-        # garde-corps : poteaux, lisse haute, lisse basse
-        np_ = max(2, int(L_ / 2.2) + 1)
+            parts.append(box("planche", (L_ / nb - 0.05, w + 2 * ouv(x), 0.1), (x, 0, 0.02), "planche" if i % 2 else "plancheClaire"))
+        # garde-corps : poteaux, lisse haute, lisse basse, segment par segment
         for s_ in (-1, 1):
-            y = s_ * (w / 2 - 0.15)
-            for i in range(np_):
-                x = -L_ / 2 + 0.2 + i * (L_ - 0.4) / (np_ - 1)
-                parts.append(box("poteau", (0.18, 0.18, 1.15), (x, y, 0.62), "boisFonce", bevel=0.02))
-            parts.append(box("lisse", (L_, 0.12, 0.12), (0, y, 1.12), "bois", bevel=0.02))
-            parts.append(box("lisseBasse", (L_, 0.08, 0.08), (0, y, 0.6), "bois"))
+            y0 = w / 2 - 0.15
+            for x0, x1 in zip(xs_, xs_[1:]):
+                ya, yb = s_ * (y0 + ouv(x0)), s_ * (y0 + ouv(x1))
+                lg = math.hypot(x1 - x0, yb - ya)
+                an = math.atan2(yb - ya, x1 - x0)
+                cx_, cy_ = (x0 + x1) / 2, (ya + yb) / 2
+                np_ = max(2, int(lg / 2.2) + 1)
+                for i in range(np_):
+                    f = (0.2 + i * (lg - 0.4) / (np_ - 1)) / lg
+                    parts.append(box("poteau", (0.18, 0.18, 1.15), (x0 + (x1 - x0) * f, ya + (yb - ya) * f, 0.62), "boisFonce", bevel=0.02, rot=(0, 0, an)))
+                parts.append(box("lisse", (lg, 0.12, 0.12), (cx_, cy_, 1.12), "bois", bevel=0.02, rot=(0, 0, an)))
+                parts.append(box("lisseBasse", (lg, 0.08, 0.08), (cx_, cy_, 0.6), "bois", rot=(0, 0, an)))
+                Z.solide((lg, 0.2, 1.3), (*tourne(cx_, cy_, rz), 0.65), rz + an)
             # culées de pierre aux quatre coins, une lanterne sur chacune. Sprint 6 : elles ne dépassent plus
             # le bout du tablier (elles avançaient d'un mètre sur la route, dans le virage qui suit le pont de la
-            # boucle ouest) et se posent dehors, dans le prolongement du garde-corps
+            # boucle ouest) et se posent dehors, dans le prolongement du garde-corps. Sprint 6 (bords) : 0,6 m
+            # plus loin du garde-corps (une voiture qui louvoyait au bout du pont touchait leur angle)
             for ex in (-1, 1):
-                cx_, cy_ = ex * (L_ / 2 - 0.8), s_ * (w / 2 + 0.35)
+                cx_, cy_ = ex * (L_ / 2 - 0.8), s_ * (w / 2 + 0.95 + ouv(ex * L_ / 2))
                 parts.append(box("culee", (1.6, 1.0, 1.5), (cx_, cy_, 0.2), "pierre", bevel=0.05))
                 parts.append(box("couronne", (1.8, 1.2, 0.14), (cx_, cy_, 1.0), "pierreFonce", bevel=0.03))
                 parts += lanterne(cx_, cy_, 1.07, 0.75)
@@ -734,18 +767,19 @@ def ponts():
                 culees.append((cx_, cy_))
         # seuil de pierre en travers à chaque bout : le goudron vient mourir contre lui, sous les planches
         for ex in (-1, 1):
-            parts.append(box("seuil", (0.6, w - 0.7, 0.16), (ex * (L_ / 2 + 0.2), 0, 0.0), "pierreFonce", bevel=0.02))
+            parts.append(box("seuil", (0.6, w - 0.7 + 2 * ouv(ex * L_ / 2), 0.16), (ex * (L_ / 2 + 0.2), 0, 0.0), "pierreFonce", bevel=0.02))
         # piles dans l'eau
         for ex in (-0.3, 0.3):
             for s_ in (-1, 1):
                 parts.append(cyl("pile", 0.16, 2.0, (ex * L_, s_ * (w / 2 - 0.3), -1.1), "boisFonce", verts=8))
         put(parts, (0, 0, 0), rz)
         Z.dur += parts
-        # le tablier tient la voiture ; garde-corps de chaque côté
+        # le tablier tient la voiture (par marches là où il s'évase)
         Z.solide((L_, w, 0.3), (0, 0, -0.1), rz)
-        for s_ in (-1, 1):
-            ly = s_ * (w / 2 - 0.15)
-            Z.solide((L_, 0.2, 1.3), (-math.sin(rz) * ly, math.cos(rz) * ly, 0.65), rz)
+        for sb, (e_, l_) in bouts:
+            for j in range(3):
+                xa, xb = sb * (L_ / 2 - l_ + l_ * j / 3), sb * (L_ / 2 - l_ + l_ * (j + 1) / 3)
+                Z.solide((abs(xb - xa), w + 2 * ouv(max(xa, xb, key=lambda v: v * sb)), 0.3), (*tourne((xa + xb) / 2, 0, rz), -0.1), rz)
         for cx_, cy_ in culees:
             Z.solide((1.6, 1.0, 1.5), (*tourne(cx_, cy_, rz), 0.35), rz)
         for cx_, cy_ in lumieres:

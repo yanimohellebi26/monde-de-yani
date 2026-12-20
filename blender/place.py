@@ -214,7 +214,8 @@ ROSACE = (4.0, 8.6, 3.6)                    # centre x, z et rayon : dans l'axe 
 LIGNE_X, LIGNE_Z = -11.35, 13.1             # la ligne de pavés longe la promenade à l'ouest et au sud
 KIOSQUE = (-9.4, 8.2)
 CHARRETTE = (-7.4, 11.5, 0.42)              # x, z, rotation
-ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (7.4, LIGNE_Z)]
+# sprint 6 (bords) : la caisse de l'est 1 m plus loin de la traverse (une voiture qui louvoyait la touchait)
+ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (8.4, LIGNE_Z)]
 # un panneau par biome, au coin de la place qui regarde ce biome. sens = direction de la flèche vue par la caméra
 # du jeu, qui regarde vers le sud-ouest (View.js : theta = 0,82 π) : le nord-ouest est à droite de l'écran, le
 # sud-est à gauche, le sud-ouest au fond, le nord-est vers soi. À l'est, les panneaux sont placés pour que, vus de
@@ -226,7 +227,8 @@ BIOMES = [
     # sprint 6 : 2,3 m plus au sud. À z = 1,4, son poteau était sur la chaussée de la route sud, qui coupe ce coin
     {"id": "pinede", "x": 21.3, "z": 3.7, "fr": "PINÈDE & ÉTOILES", "en": "PINES & STARS", "col": "biomePinede", "lueur": "vert", "sens": "bas"},
     {"id": "sakura", "x": 15.3, "z": 15.2, "fr": "SAKURA & CULTURE", "en": "SAKURA & CULTURE", "col": "biomeSakura", "lueur": "rose", "sens": "gauche"},
-    {"id": "automne", "x": -2.4, "z": 1.0, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
+    # sprint 6 (bords) : 1 m plus au sud (son poteau était à 0,2 m du goudron de la route du nord)
+    {"id": "automne", "x": -2.4, "z": 2.0, "fr": "CAMPUS D'AUTOMNE", "en": "AUTUMN CAMPUS", "col": "biomeAutomne", "lueur": "or", "sens": "droite"},
     {"id": "crique", "x": LIGNE_X, "z": LIGNE_Z, "fr": "CRIQUE & SPORT", "en": "COVE & SPORT", "col": "biomeCrique", "lueur": "cyan", "sens": "haut"},
 ]
 
