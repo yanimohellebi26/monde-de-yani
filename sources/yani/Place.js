@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { attribute, dot, floor, fract, Fn, fwidth, length, max, min, mix, positionWorld, sin, smoothstep, texture, uv, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraPosition, dot, float, floor, fract, Fn, fwidth, length, max, min, mix, normalWorld, positionWorld, sin, smoothstep, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { Game } from '../Game/Game.js'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
@@ -20,6 +20,8 @@ import layout from '../../blender/layout.json'
  *   près, ils s'envolent dans un battement d'ailes (bruit synthétisé, sons de Sons.js) et reviennent se
  *   poser une vingtaine de secondes plus tard, si on s'est éloigné.
  * - Des feuilles de platane qui tombent de temps en temps quand on est sur la place (Effets.js).
+ * - La nuit, les six projecteurs du panneau du CV dessinent un faisceau de lumière chaude sur l'affiche : un
+ *   cône très léger, additif, plus clair au cœur qu'aux bords, qui ne dépasse jamais le seuil du bloom.
  *
  * « Mouvements réduits » : les pigeons restent posés et ne s'envolent plus, aucune feuille ne tombe.
  */
@@ -78,6 +80,7 @@ export class Place
         this.setSol()
         this.setPigeons()
         this.setFeuilles()
+        this.setFaisceaux()
 
         this.game.ticker.events.on('tick', () => this.update(), 11)
     }
@@ -129,11 +132,11 @@ export class Place
 
             // usure : piste tassée (plus claire, plus lisse) là où passent les voitures
             const anneau = smoothstep(2.2, 0.6, length(p.sub(vec2(4.0, 8.6))).sub(5.6).abs())
-            const axe = bande(p, vec2(4.0, 16.5), vec2(4.0, 0.0), 1.6)
-            const sortie = bande(p, vec2(15.0, 7.5), vec2(15.0, 0.0), 3.4)
+            const axe = bande(p, vec2(4.0, 16.5), vec2(4.0, 0.0), float(1.6))
+            const sortie = bande(p, vec2(15.0, 7.5), vec2(15.0, 0.0), float(3.4))
             const piste = max(anneau, max(axe, sortie)).mul(bruit(p.mul(0.9)).mul(0.5).add(0.5))
             // poussière contre les bordures de la promenade
-            const dx = min(p.x.sub(X0 + BORD), - p.x.add(X1 - BORD))
+            const dx = min(p.x.sub(X0 + BORD), p.x.negate().add(X1 - BORD))
             const dz = p.y.negate().add(Z1 - BORD)
             const bordure = smoothstep(0.9, 0.0, min(dx, dz)).mul(0.6)
 
@@ -451,6 +454,65 @@ export class Place
         this.game.effets.morceau('feuille', pos, this.vFeuille, [ c.r, c.g, c.b ], 7 + Math.random() * 3, arbre.y + 0.04)
     }
 
+    // ------------------------------------------------------------------ faisceaux du panneau du CV
+
+    setFaisceaux()
+    {
+        // mêmes cotes que blender/place.py (panneau_cv) : repère du panneau, x le long de l'affiche, y vers sa
+        // face nord, z vers le haut ; puis tourné de l'angle du panneau et posé à sa place
+        const a = layout.affiches?.cv
+        if(!a)
+            return
+        const rz = a.angle * Math.PI / 180
+        const W = 7.5, zb = 1.34, H = 5.0
+        const z_proj = zb + H + 0.36 + 0.1 + 0.19
+        const versMonde = (x, y, z) => new THREE.Vector3(a.x + x * Math.cos(rz) - y * Math.sin(rz), z, a.z - (x * Math.sin(rz) + y * Math.cos(rz)))
+        const morceaux = []
+        for(const cote of [ -1, 1 ])
+            for(const xx of [ -W / 3, 0, W / 3 ])
+            {
+                const sommet = versMonde(xx, cote * 1.05, z_proj)
+                const cible = versMonde(xx, cote * 0.17, zb + H * 0.42)
+                const axe = cible.clone().sub(sommet)
+                const longueur = axe.length()
+                // cône ouvert, pointe au projecteur ; la tache sur l'affiche fait ~2,6 m de large
+                const g = new THREE.ConeGeometry(1.3, longueur, 18, 1, true)
+                g.translate(0, - longueur / 2, 0)        // pointe en (0, 0, 0), base vers -y
+                const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), axe.normalize())
+                g.applyQuaternion(q)
+                g.translate(sommet.x, sommet.y, sommet.z)
+                // distance relative à la pointe (0 → 1), pour faire naître le faisceau en douceur
+                const pos = g.attributes.position
+                const t = new Float32Array(pos.count)
+                for(let i = 0; i < pos.count; i++)
+                    t[i] = Math.min(1, new THREE.Vector3().fromBufferAttribute(pos, i).distanceTo(sommet) / longueur)
+                g.setAttribute('loin', new THREE.BufferAttribute(t, 1))
+                g.deleteAttribute('uv')
+                morceaux.push(g)
+            }
+        const geometrie = mergeGeometries(morceaux)
+        const allumage = this.game.halos?.allumage ?? uniform(0)
+        const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide })
+        m.blending = THREE.AdditiveBlending
+        m.outputNode = Fn(() =>
+        {
+            const loin = attribute('loin', 'float')
+            // bords du cône estompés : on regarde la surface de biais là où le faisceau est mince
+            const vue = cameraPosition.sub(positionWorld).normalize()
+            const face = dot(normalWorld, vue).abs()
+            const coeur = face.pow(1.5)
+            const naissance = smoothstep(0.0, 0.35, loin).mul(smoothstep(1.0, 0.8, loin))
+            const force = coeur.mul(naissance).mul(allumage).mul(0.075)
+            return vec4(vec3(1.0, 0.78, 0.5).mul(force), 1)
+        })()
+        m.userData.prevent = true
+        this.faisceaux = new THREE.Mesh(geometrie, m)
+        this.faisceaux.name = 'faisceauxCv'
+        this.faisceaux.frustumCulled = true
+        this.faisceaux.renderOrder = 5
+        this.game.scene.add(this.faisceaux)
+    }
+
     // ------------------------------------------------------------------ boucle
 
     update()
@@ -460,5 +522,7 @@ export class Place
         if(this.groupes)
             this.majPigeons(dt)
         this.majFeuilles(dt)
+        if(this.faisceaux)
+            this.faisceaux.visible = (this.game.halos?.allumage?.value ?? 0) > 0.01 && this.game.halos?.salle === null
     }
 }

@@ -30,6 +30,7 @@ import { Conduite } from '../yani/Conduite.js'
 import { Effets } from '../yani/Effets.js'
 import { Passeport } from '../yani/Passeport.js'
 import { Visite } from '../yani/Visite.js'
+import { Place } from '../yani/Place.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -272,6 +273,8 @@ export class Game
         this.degommables = new Degommables()
         // effets rendus dans Blender (sprint 4) : lueurs, fumée, onde, confettis, feuilles
         this.effets = new Effets()
+        // place centrale : sol en stabilisé, pigeons, feuilles de platane (sprint 6)
+        this.place = new Place()
         this.autopilote = new Autopilote()
         this.conduite = new Conduite()
         this.overlay = new Overlay()
