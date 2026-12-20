@@ -662,11 +662,11 @@ export class Autopilote
             .filter((f) => f !== this.game.garage.active && f.objet?.physical.body.isEnabled())
             .map((f) => f.objet.physical.body.translation())
         const presGaree = (n) => garees.some((p) => Math.hypot(n.x - p.x, n.z - p.z) < 3)
-        const a = this.plusProche(v.position.x, v.position.z, cap)
+        let a = this.plusProche(v.position.x, v.position.z, cap)
         this.interdits = new Set()
         this.noeuds.forEach((n, i) =>
         {
-            if(i !== a && presGaree(n))
+            if(presGaree(n))
                 this.interdits.add(i)
         })
         // et les liaisons qui passent contre elles : au paddock, la diagonale de la grille de la place passait
@@ -689,26 +689,67 @@ export class Autopilote
             })
         // le nœud d'arrivée : parmi ceux qu'on atteint sans frôler une voiture garée (la pêche ne se voyait que
         // d'un nœud derrière le paddock, relié par la seule place 1 : le pilote passait à travers le 4×4)
-        const atteints = new Set([ a ])
-        const file = [ a ]
-        while(file.length)
+        const atteindre = (depart) =>
         {
-            const i = file.pop()
-            for(const voisin of this.noeuds[i].voisins)
+            const atteints = new Set([ depart ])
+            const file = [ depart ]
+            while(file.length)
             {
-                const j = voisin.i
-                const cle = i < j ? `${i}-${j}` : `${j}-${i}`
-                if(!atteints.has(j) && !this.interdits.has(j) && !this.liensInterdits.has(cle))
+                const i = file.pop()
+                for(const voisin of this.noeuds[i].voisins)
                 {
-                    atteints.add(j)
-                    file.push(j)
+                    const j = voisin.i
+                    const cle = i < j ? `${i}-${j}` : `${j}-${i}`
+                    if(!atteints.has(j) && !this.interdits.has(j) && !this.liensInterdits.has(cle))
+                    {
+                        atteints.add(j)
+                        file.push(j)
+                    }
+                }
+            }
+            return atteints
+        }
+        const indexDe = new Map(this.noeuds.map((n, i) => [ n, i ]))
+        const versLieu = (i) => i < 0 ? Infinity : Math.hypot(this.noeuds[i].x - x, this.noeuds[i].z - z)
+        const arrivee = (atteints) => this.plusProche(x, z, null, true, (n) => !atteints.has(indexDe.get(n)))
+        let atteints = atteindre(a)
+        let b = arrivee(atteints)
+        // sprint 6 : le nœud de départ peut être un cul-de-sac dont la seule liaison frôle une voiture garée.
+        // Depuis le ponton de pêche, c'était le coin de la place derrière le 4×4 : le chemin vers l'arcade
+        // tenait en un seul point et la voiture restait sur place. On prend alors un autre nœud visible depuis
+        // la voiture, d'où l'on rejoint le lieu sans frôler les voitures garées.
+        const libre = this.plusProche(x, z, null, true)
+        if(versLieu(b) > versLieu(libre) + 10)
+        {
+            const pos = v.position
+            const candidats = this.noeuds
+                .map((n, i) => [ Math.hypot(n.x - pos.x, n.z - pos.z), i ])
+                .filter(([ d, i ]) => d < 40 && i !== a && !this.interdits.has(i) && this.noeuds[i].voisins.length)
+                .sort((p, q) => p[0] - q[0])
+            let essais = 0
+            for(const [ , i ] of candidats)
+            {
+                if(essais >= 12)
+                    break
+                if(!this.ligneLibre({ x: pos.x, z: pos.z }, this.noeuds[i]))
+                    continue
+                essais++
+                const autres = atteindre(i)
+                if(autres.size < 8)
+                    continue
+                const c = arrivee(autres)
+                if(versLieu(c) <= versLieu(libre) + 10)
+                {
+                    a = i
+                    atteints = autres
+                    b = c
+                    break
                 }
             }
         }
-        const indexDe = new Map(this.noeuds.map((n, i) => [ n, i ]))
-        let b = this.plusProche(x, z, null, true, (n) => !atteints.has(indexDe.get(n)))
+        this.interdits.delete(a)
         if(b < 0)
-            b = this.plusProche(x, z, null, true)
+            b = libre
         this.interdits.delete(b)
         let indices = this.astar(a, b)
         if(!indices && (this.interdits.size || this.liensInterdits.size))
