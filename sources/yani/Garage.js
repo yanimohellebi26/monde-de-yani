@@ -3,6 +3,7 @@ import { Game } from '../Game/Game.js'
 import { Player } from '../Game/Player.js'
 import layout from '../../blender/layout.json'
 import { t } from './langue.js'
+import { fusionnerParMateriau } from './Fusion.js'
 
 /**
  * Les quatre voitures du paddock (plan directeur, page 5) : le 4×4, la monoplace F1, le coupé drift et le
@@ -200,6 +201,8 @@ export class Garage
     {
         const { position, lacet } = this.pose(this.places[fiche.index])
         const visuel = fiche.gabarit
+        // copie garée : un appel de dessin par matériau (le dôme du LiDAR tourne, il reste à part)
+        fusionnerParMateriau(visuel, (o) => o.name === 'lidar')
         fiche.lidars = []
         visuel.traverse((o) =>
         {
