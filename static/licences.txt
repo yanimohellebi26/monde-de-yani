@@ -14,6 +14,9 @@ Code
   three.js (MIT, Copyright 2010-2026 three.js authors), Rapier (Apache-2.0, Dimforge),
   GSAP (licence standard gratuite de GreenSock, https://gsap.com/standard-license),
   camera-controls (MIT), normalize-wheel (BSD-3-Clause).
+- Outils de fabrication (ils préparent les fichiers du jeu, leur code n'est pas publié avec lui) :
+  meshoptimizer (MIT, Arseny Kapoulkine), Recast Navigation (Zlib, Mikko Mononen) avec
+  recast-navigation-js (MIT, Isaac Mason), FastNoise Lite (MIT, Jordan Peck et contributeurs).
 - Générateur pseudo-aléatoire Alea, de Johannes Baagøe (MIT), repris de seedrandom
   (David Bau) dans sources/Game/utilities/alea.js.
 - Décodeur Draco (/draco/) et transcodeur Basis Universal (/basis/), livrés avec three.js :

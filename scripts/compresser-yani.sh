@@ -11,3 +11,5 @@ for f in static/yani/*.glb; do
         --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12 --quantize-generic 12 >/dev/null
     printf '%-32s %8s -> %8s\n' "$f" "$(du -h "$f" | cut -f1)" "$(du -h "$out" | cut -f1)"
 done
+# puis on retire les triangles qui ne se voient pas (simplificateur de meshoptimizer, voir l'en-tête du script)
+node scripts/alleger.mjs

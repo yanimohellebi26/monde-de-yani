@@ -9,7 +9,7 @@ Peint le terrain de l'île au format du moteur, à partir de blender/layout.json
 - static/terrain/relief.png : même taille, R = hauteur du relief (255 = relief.hauteurMax de layout.json), G et B =
   pente vers l'est et vers le sud (128 = à plat, 1 et 255 = ∓ relief.penteMax) : le sol du jeu monte de R et
   s'éclaire selon G et B ;
-- static/terrain/biomes.png : 512×256, moitié gauche = couleur de l'herbe, moitié droite = couleur de la terre nue,
+- static/terrain/biomes.webp : 512×256, moitié gauche = couleur de l'herbe, moitié droite = couleur de la terre nue,
   toutes deux fondues d'un biome à l'autre ;
 - static/terrain/terrain.glb : grille à mailles de 1,5 m (177×177) aux mêmes hauteurs, pour la physique ;
 - concepts/terrain-apercu.png : un aperçu en couleurs pour vérifier d'un coup d'œil.
@@ -551,10 +551,24 @@ else:
 # ---------- biomes : couleurs de l'herbe et de la terre nue ----------
 BIO = C.get("biomes")
 if BIO:
-    def reduire(a, n=256):
-        return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").resize((n, n), Image.LANCZOS))
-    Image.fromarray(np.concatenate([reduire(BIO["herbe"]), reduire(BIO["sol"])], axis=1), "RGB").save(
-        os.path.join(ROOT, "static", "terrain", "biomes.png"))
+    # une prairie n'est pas d'un seul vert : nappes plus claires ou plus sombres, taches d'herbe sèche (scripts/bruit.mjs)
+    import subprocess
+    import tempfile
+    BPX = 512
+    with tempfile.TemporaryDirectory() as _tmp:
+        _f = os.path.join(_tmp, "bruit.f32")
+        subprocess.run(["node", os.path.join(ROOT, "scripts", "bruit.mjs"), str(BPX), str(SIZE), _f], check=True)
+        nappes, taches, secs = np.fromfile(_f, np.float32).reshape(3, BPX, BPX).astype(float)
+
+    def reduire(a, n=BPX):
+        return np.asarray(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGB").resize((n, n), Image.LANCZOS)).astype(float)
+    b_herbe, b_sol = reduire(BIO["herbe"]), reduire(BIO["sol"])
+    b_herbe = b_herbe * np.minimum(1 + 0.30 * nappes + 0.14 * taches, 1.05)[..., None]      # pas de vert pastel
+    _sec = ile.smooth(secs, 0.10, 0.50)[..., None] * 0.60
+    b_herbe = b_herbe * (1 - _sec) + (b_herbe * 0.55 + b_sol * 0.45) * _sec
+    b_sol = b_sol * (1 + 0.12 * nappes + 0.08 * taches)[..., None]
+    Image.fromarray(np.clip(np.concatenate([b_herbe, b_sol], axis=1), 0, 255).astype(np.uint8), "RGB").save(
+        os.path.join(ROOT, "static", "terrain", "biomes.webp"), quality=90, method=6)
 
 # ---------- aperçu ----------
 dirt = np.array([217, 178, 124])

@@ -108,7 +108,7 @@ export class Terrain
         })
         
         // Yani : relief et biomes (scripts/terrain.py). relief.png : R = hauteur (255 = hauteurMax), G et B = pente
-        // vers l'est et vers le sud (128 = à plat). biomes.png : moitié gauche = couleur de l'herbe, moitié
+        // vers l'est et vers le sud (128 = à plat). biomes.webp : moitié gauche = couleur de l'herbe, moitié
         // droite = couleur de la terre nue.
         const relief = layout.relief
         const reliefTexture = this.game.resources.reliefTexture

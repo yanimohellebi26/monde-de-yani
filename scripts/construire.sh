@@ -16,7 +16,7 @@ for f in static/behindTheScene/stars.png static/intro/sound.png \
          static/licences.txt static/yani/polices/polices.css \
          static/yani/batiments-draco.glb static/yani/decor-draco.glb static/yani/perso-draco.glb static/yani/voiture-draco.glb \
          static/yani/bellecour-draco.glb static/yani/ilot-no-draco.glb static/yani/ilot-no-silhouette-draco.glb static/yani/biomes-draco.glb \
-         static/yani/effets-draco.glb static/yani/effets/halo.webp static/yani/effets/fumee.webp \
+         static/yani/effets-draco.glb static/yani/passants-draco.glb static/yani/effets/halo.webp static/yani/effets/fumee.webp \
          static/yani/effets/onde.webp static/yani/effets/etincelle.webp static/yani/effets/lidar.webp; do
     if [ ! -f "$f" ]; then
         echo "deployer : fichier manquant : $f" >&2

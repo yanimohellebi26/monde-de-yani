@@ -31,6 +31,7 @@ import { Effets } from '../yani/Effets.js'
 import { Passeport } from '../yani/Passeport.js'
 import { Visite } from '../yani/Visite.js'
 import { Place } from '../yani/Place.js'
+import { Passants } from '../yani/Passants.js'
 import { View } from './View.js'
 import { Viewport } from './Viewport.js'
 import { World } from './World/World.js'
@@ -210,7 +211,7 @@ export class Game
                 [ 'terrainModel',                          `terrain/terrain${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 // Yani : relief et couleurs des biomes (scripts/terrain.py)
                 [ 'reliefTexture',                         `terrain/relief.png${cb}`,                                                           'texture', (resource) => { resource.flipY = false; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; } ],
-                [ 'biomesTexture',                         `terrain/biomes.png${cb}`,                                                           'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; } ],
+                [ 'biomesTexture',                         `terrain/biomes.webp${cb}`,                                                           'texture', (resource) => { resource.flipY = false; resource.colorSpace = THREE.SRGBColorSpace; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false; } ],
                 [ 'floorSlabsTexture',                     `floor/slabs.${compressedTextureExtension}${cb}`,                                   compressedTextureFormat, (resource) => { resource.wrapS = THREE.RepeatWrapping; resource.wrapT = THREE.RepeatWrapping; resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],
                 [ 'birchTreesVisualModel',                 `birchTrees/birchTreesVisual${compressedModelSuffix}.glb${cb}`,                       'gltf' ],
                 [ 'birchTreesReferencesModel',             `birchTrees/birchTreesReferences${compressedModelSuffix}.glb${cb}`,                   'gltf' ],
@@ -276,6 +277,10 @@ export class Game
         this.effets = new Effets()
         // place centrale : sol en stabilisé, pigeons, feuilles de platane (sprint 6)
         this.place = new Place()
+        // les passants arrivent après le premier affichage : le chargement n'attend pas leur modèle
+        this.resourcesLoader.load([ [ 'passants', `yani/passants-draco.glb${cb}`, 'gltf' ] ])
+            .then((r) => { this.passants = new Passants(r.passants) })
+            .catch((e) => console.warn('Passants > modèle introuvable', e))
         this.autopilote = new Autopilote()
         this.conduite = new Conduite()
         this.overlay = new Overlay()

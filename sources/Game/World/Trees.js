@@ -2,6 +2,7 @@ import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { Foliage } from './Foliage.js'
 import { color, uniform } from 'three/tsl'
+import { Proches } from '../../yani/Proches.js'
 
 export class Trees
 {
@@ -63,7 +64,9 @@ export class Trees
             i++
         }
 
+        this.bodies.frustumCulled = false
         this.game.scene.add(this.bodies)
+        Proches.ajouter(this.bodies, this.bodies.instanceMatrix)
     }
 
     setLeaves()

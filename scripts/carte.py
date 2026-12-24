@@ -76,9 +76,9 @@ def dessiner(nom):
     def c(nom_couleur):
         return np.array(pal[nom_couleur], np.float32).reshape(1, 1, 3)
 
-    # sprint 4 : chaque biome a sa couleur de terre et d'herbe (static/terrain/biomes.png, moitié gauche = herbe,
+    # sprint 4 : chaque biome a sa couleur de terre et d'herbe (static/terrain/biomes.webp, moitié gauche = herbe,
     # moitié droite = terre), assombrie la nuit ; le relief est ombré (lumière du nord-ouest)
-    bio = Image.open(os.path.join(ROOT, "static", "terrain", "biomes.png")).convert("RGB")
+    bio = Image.open(os.path.join(ROOT, "static", "terrain", "biomes.webp")).convert("RGB")
     hb, hs = bio.width // 2, bio.height
     b_herbe = np.asarray(bio.crop((0, 0, hb, hs)).resize((N, N), Image.BILINEAR)).astype(np.float32)
     b_sol = np.asarray(bio.crop((hb, 0, 2 * hb, hs)).resize((N, N), Image.BILINEAR)).astype(np.float32)

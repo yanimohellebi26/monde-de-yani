@@ -6,6 +6,7 @@ import { remap, smoothstep } from '../utilities/maths.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { alea } from 'seedrandom'
+import { Proches } from '../../yani/Proches.js'
 
 const rng = new alea('flowers')
 
@@ -178,5 +179,8 @@ export class Flowers
             _transformMatrix.toArray(this.instanceMatrix.array, i * 16)
             i++
         }
+
+        // Yani : seules les fleurs visibles sont envoyées au GPU
+        Proches.ajouter(this.mesh, this.instanceMatrix, [ this.instanceColorIndex ])
     }
 }

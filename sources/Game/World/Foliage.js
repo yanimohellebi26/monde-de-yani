@@ -4,6 +4,7 @@ import { cos, float, Fn, instance, instancedBufferAttribute, mix, normalLocal, n
 import * as THREE from 'three/webgpu'
 import { Game } from '../Game.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
+import { Proches } from '../../yani/Proches.js'
 
 const rng = new alea('foliage')
 
@@ -239,6 +240,9 @@ export class Foliage
             matrix.toArray(this.instanceMatrix.array, i * 16)
             i++
         }
+
+        // Yani : seuls les feuillages visibles sont envoyés au GPU
+        Proches.ajouter(this.mesh, this.instanceMatrix, [ this.anglesAttribute ])
     }
 
     update()

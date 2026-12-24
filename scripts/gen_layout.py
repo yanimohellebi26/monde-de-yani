@@ -198,7 +198,7 @@ L = {
  # fondues sur « fondu » mètres ; 5 m depuis le sprint 4, pour qu'on voie où l'on entre) ; le centre est une ellipse (rayon = demi-axes) autour de la place ; un îlot
  # prend en entier le biome qui le cite. sol = couleur de la terre nue, herbe = couleur de l'herbe,
  # seuil = décalage du seuil des taches d'herbe (positif : moins d'herbe), dalles = teinte des dalles.
- # Lus par scripts/ile.py (biomes()), terrain.py (static/terrain/biomes.png), placements.py (essences) et carte.py.
+ # Lus par scripts/ile.py (biomes()), terrain.py (static/terrain/biomes.webp), placements.py (essences) et carte.py.
  "biomes": {
    "fondu": 5, "ondulation": 7,
    "liste": [
