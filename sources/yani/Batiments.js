@@ -74,6 +74,7 @@ export class Batiment extends Area
 
         this.setPorte()
         this.setHaut()
+        this.setRangee()
         this.setPoints()
         this.setImagesAuBesoin()
     }
@@ -170,6 +171,38 @@ export class Batiment extends Area
         })
 
         this.setOcclusion(info)
+    }
+
+    /**
+     * Rangées de maisons de la place (blender/bellecour.py) : on n'y entre pas, mais leurs étages s'effacent
+     * comme ceux des bâtiments quand ils passent entre la caméra et le joueur.
+     */
+    setRangee()
+    {
+        const d = this.dimensions
+        const haut = this.references.items.get('haut')?.[0]
+        // leur ombre garde la couleur des crépis et du bronze (Materials.js)
+        if(d.facade)
+        {
+            const yani = this.game.materials.getFromName('yani')
+            const facade = this.game.materials.getFromName('yaniFacade')
+            for(const objet of [ haut, ...this.objects.items.map((o) => o.visual?.object3D) ])
+                objet?.traverse((child) => { if(child.isMesh && child.material === yani) child.material = facade })
+        }
+        if(!d.rangee || !haut)
+            return
+        this.haut = haut
+        const c = Math.cos(d.rotation), s = Math.sin(d.rotation)
+        // Blender (x, y) → jeu (x, -z) ; l'origine de la rangée est au milieu de sa façade
+        const axeX = new THREE.Vector3(c, 0, - s)
+        const axeZ = new THREE.Vector3(- s, 0, - c)
+        this.setOcclusion({
+            centre: this.centre.clone().setY(0).addScaledVector(axeZ, d.profondeur / 2),
+            axeX,
+            axeZ,
+            demiL: d.largeur / 2,
+            demiP: d.profondeur / 2
+        })
     }
 
     /**
@@ -421,7 +454,8 @@ export class Batiments
             this.items.set(id, new Batiment(child, id))
         }
         // fontaine, arche, piste et piscine : chargés de la même façon, sans compter comme bâtiments
-        for(const child of [ ...this.game.resources.yaniDecor.scene.children ])
+        // et le tour de la place, dans son propre fichier (blender/bellecour.py)
+        for(const child of [ ...this.game.resources.yaniDecor.scene.children, ...this.game.resources.yaniBellecour.scene.children ])
         {
             const id = child.name
             this.items.set(id, new Batiment(child, id, { decor: true }))

@@ -53,6 +53,11 @@ export class Materials
         this.save('yani', new MeshDefaultMaterial({
             colorNode: texture(this.game.resources.yaniPaletteTexture).rgb
         }))
+        // la même, pour les façades de la place : leur ombre garde la couleur des crépis (Batiments.js, setRangee)
+        this.save('yaniFacade', new MeshDefaultMaterial({
+            colorNode: texture(this.game.resources.yaniPaletteTexture).rgb,
+            rebondOmbre: 0.45
+        }))
 
     }
 

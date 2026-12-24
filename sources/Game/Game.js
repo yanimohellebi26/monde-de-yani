@@ -220,6 +220,7 @@ export class Game
                 [ 'cherryTreesReferencesModel',            `cherryTrees/cherryTreesReferences${compressedModelSuffix}.glb${cb}`,                 'gltf' ],
                 [ 'yaniBatiments',                         `yani/batiments-draco.glb${cb}`,                                                          'gltf' ],
                 [ 'yaniDecor',                             `yani/decor-draco.glb${cb}`,                                                              'gltf' ],
+                [ 'yaniBellecour',                         `yani/bellecour-draco.glb${cb}`,                                                         'gltf' ],
                 [ 'yaniBiomes',                            `yani/biomes-draco.glb${cb}`,                                                             'gltf' ],
                 [ 'yaniPerso',                             `yani/perso-draco.glb${cb}`,                                                              'gltf' ],
                 [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],

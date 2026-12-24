@@ -15,6 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import reseau
+from rangees import MAISONS  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
@@ -251,6 +252,17 @@ def dessiner(nom):
         r = 2.6 / SIZE * N
         d.ellipse((px - r + 6, pz - r + 8, px + r + 6, pz + r + 8), fill=pal["ombre"])
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=teinte("#7ba43c", pal["lumiere"]))
+
+    # rangées de maisons autour de la place (blender/bellecour.py) : quatre toits de zinc chacune, et la statue
+    for x0, z0, x1, z1 in MAISONS:
+        long_x = x1 - x0 > z1 - z0
+        (rx0, rz0), (rx1, rz1) = monde_vers_px(x0, z0), monde_vers_px(x1, z1)
+        d.rectangle((rx0 + 10, rz0 + 14, rx1 + 10, rz1 + 14), fill=pal["ombre"])
+        for k in range(4):
+            q = ((rx0 + (rx1 - rx0) * k / 4, rz0, rx0 + (rx1 - rx0) * (k + 1) / 4, rz1) if long_x
+                 else (rx0, rz0 + (rz1 - rz0) * k / 4, rx1, rz0 + (rz1 - rz0) * (k + 1) / 4))
+            d.rectangle(q, fill=teinte("#6f7c94" if k % 2 else "#7f8ca4", pal["lumiere"]), outline=teinte("#566078", pal["lumiere"]), width=4)
+    d.rectangle((*monde_vers_px(-6.0, 9.7), *monde_vers_px(-2.4, 12.3)), fill=teinte("#ece4d4", pal["lumiere"]), outline=teinte("#6d7a60", pal["lumiere"]), width=5)
 
     # bâtiments : ombre portée, toit, liseré
     for b in reseau.batiments():

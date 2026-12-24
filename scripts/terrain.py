@@ -212,6 +212,9 @@ _ob = L["observatoire"]
 clair = np.maximum(clair, np.hypot(X - _ob["x"], Z - (_ob["z"] - _ob["rive"] - 2.4)) < 3.3)
 clair = np.maximum(clair, (np.abs(X - _ob["x"]) < 1.9) & (Z > _ob["z"] - _ob["rive"] - 2.4) & (Z < _ob["z"] - _ob["rive"] + 1.0))
 clair = np.maximum(clair, (np.abs(X - P_["x"]) < P_["demiX"] + 0.6) & (np.abs(Z - P_["z"]) < P_["demiZ"] + 0.6))
+from rangees import RANGEES  # noqa: E402
+for _rx0, _rz0, _rx1, _rz1 in RANGEES:
+    clair = np.maximum(clair, (X > _rx0 - 0.3) & (X < _rx1 + 0.3) & (Z > _rz0) & (Z < _rz1 + 0.3))
 _bi = L["bivouac"]
 clair = np.maximum(clair, np.hypot(X - _bi["x"], Z - _bi["z"]) < 3.1)
 clair = np.maximum(clair, np.hypot(X - (_bi["x"] - 3.3), Z - (_bi["z"] + 3.1)) < 2.6)

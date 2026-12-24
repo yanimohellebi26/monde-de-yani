@@ -1,5 +1,5 @@
 import * as THREE from 'three/webgpu'
-import { color, Fn, mix, uniform, uv, vec4 } from 'three/tsl'
+import { color, Fn, mix, positionWorld, uniform, uv, vec4 } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Game/Materials/MeshDefaultMaterial.js'
 
 /**
@@ -45,6 +45,9 @@ export function creerLumieresJourNuit(materials)
         const material = new THREE.MeshBasicNodeMaterial()
         material.outputNode = Fn(() =>
         {
+            // le mur écarté en trame devant la caméra emporte ses fenêtres
+            if(game.view?.transparence)
+                game.view.transparence.ecarte(positionWorld).discard()
             const couleur = mix(jour, nuit, allumage).toVar()
             // le brouillard prend le verre comme les murs le jour ; la nuit, les fenêtres allumées percent un peu
             couleur.assign(game.fog.strength.mul(allumage.mul(- 0.5).add(1)).mix(couleur, game.fog.color))
@@ -71,6 +74,8 @@ export function creerLumieresJourNuit(materials)
     const lanterne = new THREE.MeshBasicNodeMaterial({ transparent: true })
     lanterne.outputNode = Fn(() =>
     {
+        if(game.view?.transparence)
+            game.view.transparence.ecarte(positionWorld).discard()
         const sortie = vec4(mix(color('#c8ad83'), allume, allumage), 1)
         sortie.assign(MeshDefaultMaterial.revealDiscardNodeBuilder(game, sortie))
         return sortie

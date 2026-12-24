@@ -42,6 +42,9 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
         // Yani : décor écarté en trame entre la caméra basse et le joueur (sources/yani/Transparence.js)
         this.hasTransparence = parameters.hasTransparence ?? true
 
+        // Yani : part de la lumière du jour renvoyée dans l'ombre (façades de la place, face au sol ocre en plein soleil)
+        this.rebondOmbre = parameters.rebondOmbre ?? 0
+
         this._colorNode = parameters.colorNode ?? color(0xffffff)
         this._normalNode = parameters.normalNode ?? normalWorld
         this._alphaNode = parameters.alphaNode ?? float(1)
@@ -118,7 +121,14 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
             {
                 const combinedShadowMix = max(coreShadowMix, dropShadowMix, this._shadowNode).clamp(0, 1)
                 
-                const shadowColor = baseColor.rgb.mul(this.game.lighting.shadowColor).rgb
+                let teinteOmbre = this.game.lighting.shadowColor
+                if(this.rebondOmbre > 0)
+                {
+                    const renvoi = this.game.lighting.colorUniform.mul(this.game.lighting.intensityUniform).mul(0.5)
+                    const jour = this.game.halos ? this.game.halos.allumage.oneMinus() : float(1)
+                    teinteOmbre = mix(vec3(teinteOmbre), renvoi, jour.mul(this.rebondOmbre))
+                }
+                const shadowColor = baseColor.rgb.mul(teinteOmbre).rgb
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             

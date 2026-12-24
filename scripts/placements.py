@@ -964,5 +964,11 @@ for k, v in out.items():
         o[1] = round(o[1] + haut(o[0], o[2]), 3)
 
 os.makedirs(os.path.join(ROOT, "sources", "yani"), exist_ok=True)
+
+# ---------- tour de la place (blender/bellecour.py) : rien ne pousse dans les maisons ni sur leur trottoir ----------
+from rangees import RANGEES  # noqa: E402
+for _k in ("platane", "cherry", "bushes", "flowers"):
+    out[_k] = [o for o in out.get(_k, []) if not any(a - 1 <= o[0] <= c + 1 and b + 0.4 <= o[2] <= d + 1 for a, b, c, d in RANGEES)]
+
 json.dump(out, open(os.path.join(ROOT, "sources", "yani", "placements.json"), "w"), separators=(",", ":"))
 print({k: len(v) for k, v in out.items()})

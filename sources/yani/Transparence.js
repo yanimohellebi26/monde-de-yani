@@ -29,7 +29,7 @@ export class Transparence
         // boîte protégée autour du joueur : demi-longueur (dans l'axe « avant »), demi-largeur, hauteur
         this.avant = uniform(new THREE.Vector3(1, 0, 0))
         this.boite = uniform(new THREE.Vector3(0.55, 0.55, 2))
-        this.rayonProche = uniform(0)
+        this.rayonProche = uniform(0.05)
         this.rayonAxe = uniform(0.85)
     }
 
@@ -103,6 +103,7 @@ export class Transparence
             this.boite.value.set(2.5, 1.25, 1.9)
         }
         const distance = camera.distanceTo(this.sujet.value)
-        this.rayonProche.value = THREE.MathUtils.clamp(distance - this.marge.value - 0.3, 0, 2.6)
+        // jamais 0 : le fondu diviserait par zéro et tout le décor partirait en trame, caméra serrée contre un mur
+        this.rayonProche.value = THREE.MathUtils.clamp(distance - this.marge.value - 0.3, 0.05, 2.6)
     }
 }

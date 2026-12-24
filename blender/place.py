@@ -870,8 +870,9 @@ def vie(Z, S):
         lx, ly = poser(gueridon(), x, z, 0.35 * k - 0.3)
         Z.tubes.append((0.75, 1.0, (lx, ly, 0.5)))      # table et chaises ; le parasol est au-dessus des têtes
         Z.tubes.append((0.05, 2.4, (lx, ly, 1.2)))
-    # plaques de rue bleues : au coin nord-est (vers la route et le départ) et au coin nord-ouest
-    for (x, z, rz) in ((19.0, P["z"] - P["demiZ"] + 3.4, VERS_CAMERA), (P["x"] - P["demiX"] + 0.55, P["z"] - P["demiZ"] + 1.6, VERS_CAMERA)):
+    # plaques de rue bleues : à côté de la place de départ, sur la promenade (elle était en (19 ; 3,4), droit devant
+    # la voiture : on la percutait en avançant), et au coin nord-ouest
+    for (x, z, rz) in ((20.9, P["z"] - P["demiZ"] + 7.6, VERS_CAMERA), (P["x"] - P["demiX"] + 0.55, P["z"] - P["demiZ"] + 1.6, VERS_CAMERA)):
         lx, ly = poser(poteau_plaque(), x, z, rz)
         Z.tubes.append((0.12, 3.5, (lx, ly, 1.75)))
     # colonne Morris
