@@ -45,8 +45,9 @@ const REGLAGES = {
     vitesseMaxChute: 30,
 }
 
-const ECHELLE = 1.2 // la figurine Blender fait 1,38 m ; un peu plus grande à l'écran
-const JAMBE = 0.53 // de la hanche à la cheville, à l'écran (mesuré en jeu)
+const ECHELLE = 1.2 // la figurine Blender fait 1,36 m ; un peu plus grande à l'écran
+const JAMBE = 0.403 // de la hanche au pied posé, à l'écran (réglé pour que le pied d'appui ne glisse pas)
+const ECART_BRAS = 0.2 // le sweat est large : les bras pendent un peu écartés du corps
 const TMP = new THREE.Vector3()
 const TMP2 = new THREE.Vector3()
 // textes relus à chaque image : un seul objet chacun
@@ -804,7 +805,7 @@ export class Pieton
             // Chaque jambe a un appui (pied posé, qui recule sous le corps exactement à la vitesse du
             // corps) puis un retour en l'air. Le pied posé avance en ligne droite au sol (angle de hanche en
             // arc sinus) et le bassin suit l'arc de la jambe d'appui (pendule inversé) : le pied ne flotte
-            // pas et ne s'enfonce pas. La longueur d'un cycle (deux pas) découle de la jambe (0,53 m), de
+            // pas et ne s'enfonce pas. La longueur d'un cycle (deux pas) découle de la jambe (JAMBE), de
             // l'amplitude et de la part d'appui : en marchant l'appui dure 60 % du cycle, en courant 30 %
             // (les deux pieds quittent le sol). Avant, le pied posé suivait le corps à 85 % de sa vitesse.
             const vr = vh * this.game.ticker.scale
@@ -932,7 +933,7 @@ export class Pieton
         {
             if(!this.nage)
                 r(`epaule${cote}`, 'x', c[`epaule${cote}X`])
-            r(`epaule${cote}`, 'z', c[`epaule${cote}Z`])
+            r(`epaule${cote}`, 'z', c[`epaule${cote}Z`] + (this.nage ? 0 : cote === 'G' ? ECART_BRAS : - ECART_BRAS))
             r(`coude${cote}`, 'x', c[`coude${cote}X`])
             j(`hanche${cote}`, 'x', c[`hanche${cote}X`])
             r(`hanche${cote}`, 'z', c[`hanche${cote}Z`])

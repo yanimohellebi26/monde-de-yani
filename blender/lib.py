@@ -79,9 +79,9 @@ def hex_rgb(h):
 # Couleurs du personnage (blender/perso.py) : rangées à la fin de la palette, à partir de la case 127 en
 # descendant, pour ne jamais décaler les cases du décor quand on en ajoute de ce côté-là.
 PALETTE_PERSO = [
-    ("sweatRoi", "#3f63c4"), ("sweatCote", "#385ab6"), ("jeanClair", "#8fb0d0"), ("jeanOmbre", "#7494b6"),
-    ("peauYani", "#e2ae88"), ("levre", "#a8594a"), ("oeilBrun", "#3b2417"), ("lin", "#d8c6a2"),
-    ("linOmbre", "#c2ae88"), ("daim", "#7b5237"), ("ecaille", "#6b4226"),
+    ("sweatRoi", "#3d65bf"), ("sweatCote", "#3155a6"), ("jeanClair", "#86a4ba"), ("jeanOmbre", "#6b89a1"),
+    ("peauYani", "#e3a981"), ("laine", "#e6dcc9"), ("oeilBrun", "#3b2417"), ("lin", "#c9b594"),
+    ("linOmbre", "#ad9673"), ("daim", "#8a5a3b"), ("ecaille", "#6b4226"),
 ]
 for _i, (_n, _) in enumerate(PALETTE_PERSO):
     IDX[_n] = 127 - _i
