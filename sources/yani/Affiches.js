@@ -26,7 +26,7 @@ const OR = '#f2c14e'
 const loader = new THREE.TextureLoader()
 const photos = new Map()
 
-/** une image de static/ posée telle quelle (affiches du CV et des projets) ; chargée une fois pour les deux faces */
+/** une image de static/ posée telle quelle (pages du livre du CV, affiches des projets) ; chargée une fois pour les deux faces */
 function photo(mesh, src, poser = materiauDehors)
 {
     if(!photos.has(src))
@@ -114,7 +114,7 @@ function materiauDehors(mesh, texture, eclairage = null)
         const teinte = game.lighting.colorUniform.mul(game.lighting.intensityUniform).mul(0.8).min(1)
         const eclaire = brut.mul(teinte)
         const couleur = mix(eclaire, brut, LISIBLE).toVar()
-        // lumière propre à l'affiche (projecteurs du panneau du CV), avant le brouillard
+        // lumière propre à l'affiche (lampes du livre du CV), avant le brouillard
         if(eclairage)
             couleur.assign(eclairage(couleur, brut))
         couleur.assign(game.fog.strength.mix(couleur, game.fog.color))
@@ -126,8 +126,8 @@ function materiauDehors(mesh, texture, eclairage = null)
 }
 
 /**
- * le grand panneau du CV, sur la place (blender/place.py) : comme les autres affiches du dehors, plus la
- * lumière de ses trois projecteurs. Ils s'allument avec les lampadaires (game.halos.allumage) et posent
+ * le livre du CV, au centre de la place (blender/bellecour.py) : comme les autres affiches du dehors, plus la
+ * lumière de ses deux lampes de lecture. Ils s'allument avec les lampadaires (game.halos.allumage) et posent
  * chacun une tache chaude qui descend du haut de l'affiche ; entre les taches, l'image reste dans la nuit.
  */
 function materiauPanneauCv(mesh, texture)
@@ -136,12 +136,12 @@ function materiauPanneauCv(mesh, texture)
     const allumage = game.halos?.allumage
     const tache = (centre) =>
     {
-        const d = uv().x.sub(centre).mul(6.5)
+        const d = uv().x.sub(centre).mul(3.4)
         return d.mul(d).negate().exp()
     }
     // v = 0 en haut de l'affiche (UV d'un glTF) : la lumière faiblit vers le bas
     const projecteurs = allumage
-        ? tache(1 / 6).add(tache(0.5)).add(tache(5 / 6)).min(1).mul(uv().y.mul(-0.5).add(1)).mul(allumage).mul(0.85)
+        ? tache(0.25).add(tache(0.75)).min(1).mul(uv().y.mul(-0.35).add(1)).mul(allumage).mul(0.95)
         : null
     materiauDehors(mesh, texture, projecteurs ? (couleur, brut) => mix(couleur, brut.mul(vec3(1.06, 0.93, 0.7)), projecteurs) : null)
     // lu de loin et de biais depuis la voiture : filtrage anisotrope plus fort que pour les petites affiches
@@ -773,7 +773,7 @@ const ECRANS_LABO = { Graphe: 'xai-graph', Hemicycle: 'hemicycle-12', Nuage: 'po
 export function remplirImage(piece, slot, mesh)
 {
     if(piece === 'cv')
-        return photo(mesh, `yani/affiches/cv-${langue}.webp`, materiauPanneauCv)
+        return photo(mesh, `yani/affiches/livre-${langue}.webp`, materiauPanneauCv)
     if(piece.startsWith('projet-'))
         return photo(mesh, `yani/affiches/${piece.slice(7)}-${langue}.webp`)
     // bornes du labo IA (blender/archipel.py) : la capture du projet, la même que sur sa fiche

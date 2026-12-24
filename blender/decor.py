@@ -5,7 +5,7 @@ piste et piscine, routes goudronnées, circuit automobile, ponts et rochers.
     python3 scripts/terrain.py          # écrit d'abord blender/genere.json
     blender -b --factory-startup --python blender/decor.py
 
-Écrit static/yani/decor.glb. Chaque racine (place, cv, portail, sport, routes, circuit, ponts,
+Écrit static/yani/decor.glb. Chaque racine (place, sport, routes, circuit, ponts,
 rochers) est une zone chargée comme un bâtiment par sources/yani/Batiments.js : un maillage
 physique fixe avec ses boîtes de collision, un maillage purement visuel, un maillage plat
 qui ne projette pas d'ombre, des points d'interaction.
@@ -188,46 +188,6 @@ def etoile(nom, r_ext, r_int, epaisseur, loc, mat):
     ob = new_object(nom, bm)
     colorize(ob, None, mat)
     return place(ob, loc)
-
-
-DX_ARCHE = 0.35
-
-
-def portail():
-    Z = Zone("portail", LAYOUT["portal"]["x"], LAYOUT["portal"]["z"])
-    # sprint 6 : piliers à ±4 m (avant ±3,4) : 1 m dégagé de chaque côté de la traverse (5 m), qui passe dessous
-    ecart, h = 4.0, 4.2
-    for s in (-1, 1):
-        x = s * ecart
-        Z.dur += [box("pilier", (0.7, 0.7, h), (x, 0, h / 2), "bleuPierre", bevel=0.06),
-                  box("base", (1.0, 1.0, 0.5), (x, 0, 0.25), "pierre", bevel=0.05),
-                  box("chapiteau", (0.95, 0.95, 0.25), (x, 0, h + 0.12), "pierre", bevel=0.04)]
-        Z.dur += lanterne(x + s * 0.9, -0.2, 0, 2.2)
-        Z.solide((0.8, 0.8, h + 0.3), (x, 0, (h + 0.3) / 2))
-    Z.dur.append(box("linteau", (ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55), "bleuNuit", bevel=0.06))
-    # sprint 4 : lettres crème découpées, détachées d'un bandeau émaillé bleu nuit et rétroéclairées la nuit
-    # (avant : lettres blanches lumineuses ; un premier essai en laiton sur pierre manquait de contraste).
-    # Des deux côtés : la caméra regarde vers le nord, mais on passe dans les deux sens.
-    # Sprint 5 : contour rétroéclairé ramené de 8 à 4,5 % de la hauteur des lettres (trop gras la nuit).
-    for sy_, rz_ in ((-1, 0.0), (1, math.pi)):
-        Z.dur += put(EN.relief("LE MONDE DE YANI", "YANI'S WORLD", 0.48, col="enseigneCreme", fond="emailBleu",
-                               larg=ecart * 2 + 1.0, haut=0.66, fonte="slab", depth=0.05, ecart=0.03, contour=0.045),
-                     (0, sy_ * 0.38, h + 0.55), rz_)
-    for s in (-1, 1):
-        Z.lum(s * (ecart + 0.9) + DX_ARCHE, -0.2, "chaud", 5.0, 1.0)
-    # étoile à cinq branches au sommet, debout et lumineuse (une boule à facettes passait pour une bestiole)
-    Z.dur.append(EN.peindre(etoile("etoile", 0.5, 0.21, 0.16, (0, 0, h + 1.3), LUMINEUX["or"]), "laitonMat", mat="enseigneLettre"))
-    Z.dur.append(box("etoilePied", (0.12, 0.12, 0.4), (0, 0, h + 0.95), "bleuNuit"))
-    Z.solide((ecart * 2 + 1.4, 0.7, 0.6), (0, 0, h + 0.55))
-    # la traverse passe sous l'arche 0,35 m à l'est de son axe : l'arche la suit (1,1 m de chaque côté)
-    put(Z.dur, (DX_ARCHE, 0, 0))
-    Z.cols = [(size, (x + DX_ARCHE, y, zz), r) for size, (x, y, zz), r in Z.cols]
-    rz = math.radians(LAYOUT["portal"].get("rot", 0))
-    if rz:
-        put(Z.dur, (0, 0, 0), -rz)
-        Z.cols = [(size, (math.cos(-rz) * x - math.sin(-rz) * y, math.sin(-rz) * x + math.cos(-rz) * y, zz), r - rz)
-                  for size, (x, y, zz), r in Z.cols]
-    return Z.build(9)
 
 
 # ------------------------------------------------------------------ piste et piscine
@@ -1527,7 +1487,7 @@ def put_image(nom, w, h, loc, rz):
 
 def main():
     reset()
-    roots = [*esplanade.zones(Zone, GEN), portail(), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
+    roots = [*esplanade.zones(Zone, GEN), sport(), routes(), circuit(), *ponts(), rochers(), bowling(), *affiches(), peche(),
              *panneaux_routiers(), observatoire(), bivouac()]
     roots.append(terrains.carfoot(Zone))
     export(os.path.join(ROOT, "static", "yani", "decor.glb"), roots)

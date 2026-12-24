@@ -130,7 +130,7 @@ L = {
  # lisible des deux côtés. L'esplanade reste libre, et il ne cache pas la place quand la caméra regarde au sud.
  # Affiches (CV et kiosques) : angle = rotation de Blender, sens antihoraire vu du dessus ; 0 = face au sud.
  # Pour les kiosques : 148 = face à la caméra par défaut (View.js : theta = 0,82 π), −32 = dos à la caméra
- "affiches": {"cv": {"x": 13, "z": -10.8, "angle": -10.6},
+ "affiches": {"cv": {"x": 4, "z": 8.6, "angle": 0},
               "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
                           {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 140},
                           {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -36},

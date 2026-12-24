@@ -88,7 +88,7 @@ export class Batiment extends Area
         if(!this.images.length)
             return
         const d = this.dimensions
-        // le grand panneau du CV se voit de loin : son image arrive plus tôt (elle est déjà là au départ)
+        // le livre du CV se voit de loin : son image arrive plus tôt (elle est déjà là au départ)
         const rayon = this.id === 'cv' ? 80 : Math.max(d.largeur ?? 10, d.profondeur ?? 10) * 0.5 + 30
         let compte = 0
         this.game.ticker.events.on('tick', () =>
@@ -398,7 +398,7 @@ export class Batiment extends Area
             for(const item of interieurs)
                 item.group.visible = dedans
         }, 15)
-        // un point par repère : le panneau du CV en a deux du même nom, un devant chaque face
+        // un point par repère : le livre du CV en a deux du même nom, un devant chaque face
         for(const [ cle, items ] of this.references.getStartingWith('point'))
         for(const repere of items)
         {
@@ -416,9 +416,14 @@ export class Batiment extends Area
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
                 () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
             )
-            // le panneau du CV fait 9 m de large : on peut le lire sans se coller au milieu
+            // le livre du CV fait 6 m de large : on peut le lire sans se coller au milieu
             if(this.id === 'cv')
+            {
                 item.rayon = 4.5
+                // en repartant vers le passage, la caméra frôle le point : le losange remplirait l'écran
+                item.disponible = () => this.game.view.camera.position.distanceTo(item.group.position) > 3
+                this.game.ticker.events.on('tick', () => { item.group.visible = item.disponible() }, 15)
+            }
             // pendant la pêche, c'est Peche.js qui écoute la touche : le point se retire tout à fait
             if(this.id === 'peche')
             {
@@ -453,7 +458,7 @@ export class Batiments
             const id = child.name
             this.items.set(id, new Batiment(child, id))
         }
-        // fontaine, arche, piste et piscine : chargés de la même façon, sans compter comme bâtiments
+        // place, piste et piscine : chargés de la même façon, sans compter comme bâtiments
         // et le tour de la place, dans son propre fichier (blender/bellecour.py)
         for(const child of [ ...this.game.resources.yaniDecor.scene.children, ...this.game.resources.yaniBellecour.scene.children ])
         {
@@ -466,7 +471,7 @@ export class Batiments
     }
 
     /**
-     * Lampes du décor (arche, ponts, ponton, kiosques des projets, belvédère) : elles partagent le
+     * Lampes du décor (ponts, ponton, kiosques des projets, belvédère) : elles partagent le
      * dégradé orange des fenêtres et des clignotants, toujours allumé. On leur donne le matériau
      * emissiveLanterne, éteint le jour et allumé avec les lampadaires (audit, chapitre 13, capture 28).
      * Le feu du bivouac et les fenêtres des bâtiments gardent leur lumière.
@@ -478,7 +483,7 @@ export class Batiments
         const lanterne = materials.list.get('emissiveLanterne')
         if(!lanterne)
             return
-        const lampes = /^(portail|pont|peche|projet-|observatoire|sport)/
+        const lampes = /^(pont|peche|projet-|observatoire|sport)/
         for(const [ id, batiment ] of this.items)
         {
             if(!lampes.test(id))

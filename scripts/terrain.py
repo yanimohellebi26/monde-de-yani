@@ -193,15 +193,10 @@ G = G * (1 - ile.smooth(chemins, 0.25, 0.6))
 G = G * (1 - ile.smooth(slabs, 0.2, 0.5))
 G = G * (1 - track.astype(float))
 G = G * (1 - piste_bowling.astype(float))
-# clairières : l'herbe ne pousse pas à travers les dalles basses du décor (panneau du CV, kiosques des projets,
+# clairières : l'herbe ne pousse pas à travers les dalles basses du décor (kiosques des projets,
 # poteaux indicateurs, parvis du belvédère) ni sur la terre battue du bivouac
 clair = np.zeros_like(G)
 _a = L["affiches"]
-_n = math.radians(_a["cv"]["angle"])
-for _f in (-1.6, 0, 1.6):
-    # le panneau est large : trois disques le long de sa face, plus le dégagement devant
-    clair = np.maximum(clair, np.hypot(X - (_a["cv"]["x"] + math.cos(_n) * _f), Z - (_a["cv"]["z"] - math.sin(_n) * _f)) < 2.3)
-clair = np.maximum(clair, np.hypot(X - (_a["cv"]["x"] + math.sin(_n) * 2.6), Z - (_a["cv"]["z"] + math.cos(_n) * 2.6)) < 2.0)
 for _p in _a["projets"]:
     _n = math.radians(_p["angle"])
     clair = np.maximum(clair, np.hypot(X - _p["x"], Z - _p["z"]) < 2.0)
@@ -266,8 +261,8 @@ if REL:
     a_plat |= (np.abs(X - P_["x"]) < P_["demiX"] + REL["marge"]) & (np.abs(Z - P_["z"]) < P_["demiZ"] + REL["marge"])
     a_plat |= np.hypot(X - po["x"], Z - po["z"]) < 6.5
     for _f in (-2.4, 0, 2.4):
-        _n = math.radians(_a["cv"]["angle"])
-        a_plat |= np.hypot(X - (_a["cv"]["x"] + math.cos(_n) * _f), Z - (_a["cv"]["z"] - math.sin(_n) * _f)) < 5.5
+        # la clairière de l'ancien panneau du CV, au nord de la route, reste à plat
+        a_plat |= np.hypot(X - (13 + math.cos(math.radians(-10.6)) * _f), Z - (-10.8 - math.sin(math.radians(-10.6)) * _f)) < 5.5
     for _p in _a["projets"]:
         a_plat |= np.hypot(X - _p["x"], Z - _p["z"]) < 4.6
     for _pn in L.get("panneaux", []):

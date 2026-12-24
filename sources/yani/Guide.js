@@ -56,8 +56,8 @@ const ETAPES = [
     {
         titre: { fr: 'Pêche un projet', en: 'Catch a project' },
         texte: () => tactile()
-            ? { fr: 'Mes projets sont dans l\'étang, après l\'arche. Au bout du ponton, touche « Interagir », puis « Ferrer » quand le bouchon plonge.', en: 'My projects are in the pond past the arch. At the end of the pier, tap "Interact", then "Strike" when the float goes under.' }
-            : { fr: 'Mes projets sont dans l\'étang, après l\'arche. Au bout du ponton, appuie sur E, puis encore sur E quand le bouchon plonge.', en: 'My projects are in the pond past the arch. At the end of the pier, press E, then E again when the float goes under.' },
+            ? { fr: 'Mes projets sont dans l\'étang, après le passage voûté. Au bout du ponton, touche « Interagir », puis « Ferrer » quand le bouchon plonge.', en: 'My projects are in the pond past the archway. At the end of the pier, tap "Interact", then "Strike" when the float goes under.' }
+            : { fr: 'Mes projets sont dans l\'étang, après le passage voûté. Au bout du ponton, appuie sur E, puis encore sur E quand le bouchon plonge.', en: 'My projects are in the pond past the archway. At the end of the pier, press E, then E again when the float goes under.' },
     },
 ]
 

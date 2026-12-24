@@ -580,8 +580,8 @@ export class Panneau
             return
         const corps = this.carteProjet(p)
         corps.append(h('p', { class: 'discret note' }, t({
-            fr: 'Mes autres projets sont dans l\'étang, après l\'arche. Il faut les pêcher.',
-            en: 'My other projects are in the pond past the arch. You\'ll have to fish them out.',
+            fr: 'Mes autres projets sont dans l\'étang, après le passage voûté. Il faut les pêcher.',
+            en: 'My other projects are in the pond past the archway. You\'ll have to fish them out.',
         })))
         this.afficher({ piece: 'cv', vue: 'projet', titre: p[langue].titre, sous: p[langue].sous, corps })
     }

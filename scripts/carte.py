@@ -15,7 +15,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 import reseau
-from rangees import MAISONS  # noqa: E402
+from rangees import MAISONS, PASSAGE  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 L = json.load(open(os.path.join(ROOT, "blender", "layout.json")))
@@ -226,7 +226,7 @@ def dessiner(nom):
         r = 0.9 / SIZE * N
         d.ellipse((px - r, pz - r, px + r, pz + r), fill=pal["arbre"])
 
-    # la place centrale : sol ocre, promenade pavée sur trois côtés, places du paddock, panneau du CV
+    # la place centrale : sol ocre, promenade pavée sur trois côtés, places du paddock, livre du CV
     # (dessinée après le goudron : la traverse s'arrête à son bord ; la route du nord la longe)
     pl = L["place"]
     (ax, az), (bx, bz) = monde_vers_px(pl["x"] - pl["demiX"], pl["z"] - pl["demiZ"]), monde_vers_px(pl["x"] + pl["demiX"], pl["z"] + pl["demiZ"])
@@ -239,8 +239,12 @@ def dessiner(nom):
                                   monde_vers_px(q["x"] + pk["largeur"] / 2, q["z"] + pk["longueur"] / 2))
         d.line([(cx0, cz0), (cx0, cz1), (cx1, cz1), (cx1, cz0)], fill=pal["ligne"], width=4)
     cv = L["affiches"]["cv"]
-    d.polygon(rectangle(cv["x"], cv["z"], 10.2, 2.6, -cv["angle"]), fill=teinte("#e3be7c", pal["lumiere"]))
-    d.polygon(rectangle(cv["x"], cv["z"], 9.2, 0.9, -cv["angle"]), fill=teinte("#2a3f7a", pal["lumiere"]), outline=teinte("#d9a63a", pal["lumiere"]), width=3)
+    d.rounded_rectangle((*monde_vers_px(cv["x"] - 3.26, cv["z"] - 1.36), *monde_vers_px(cv["x"] + 3.26, cv["z"] + 1.36)), 1.36 / SIZE * N,
+                        fill=teinte("#ece4d4", pal["lumiere"]))
+    d.rectangle((*monde_vers_px(cv["x"] - 2.95, cv["z"] - 0.95), *monde_vers_px(cv["x"] + 2.95, cv["z"] + 0.95)), fill=teinte("#2a3f7a", pal["lumiere"]))
+    for s in (0, 1):
+        d.rectangle((*monde_vers_px(cv["x"] - 2.7 + 2.75 * s, cv["z"] - 0.72), *monde_vers_px(cv["x"] - 0.05 + 2.75 * s, cv["z"] + 0.72)),
+                    fill=teinte("#f6eedb", pal["lumiere"]))
     # le goudron de la route du nord repasse par-dessus le bord de la place
     for t in GEN["routes"]:
         if t["route"] in ("boucle-ouest", "route-sud", "acces-circuit"):
@@ -262,7 +266,14 @@ def dessiner(nom):
             q = ((rx0 + (rx1 - rx0) * k / 4, rz0, rx0 + (rx1 - rx0) * (k + 1) / 4, rz1) if long_x
                  else (rx0, rz0 + (rz1 - rz0) * k / 4, rx1, rz0 + (rz1 - rz0) * (k + 1) / 4))
             d.rectangle(q, fill=teinte("#6f7c94" if k % 2 else "#7f8ca4", pal["lumiere"]), outline=teinte("#566078", pal["lumiere"]), width=4)
-    d.rectangle((*monde_vers_px(-6.0, 9.7), *monde_vers_px(-2.4, 12.3)), fill=teinte("#ece4d4", pal["lumiere"]), outline=teinte("#6d7a60", pal["lumiere"]), width=5)
+    # le passage voûté, à cheval sur la traverse : un seul toit, son étoile dorée au milieu
+    (rx0, rz0), (rx1, rz1) = monde_vers_px(*PASSAGE[:2]), monde_vers_px(*PASSAGE[2:])
+    d.rectangle((rx0 + 10, rz0 + 14, rx1 + 10, rz1 + 14), fill=pal["ombre"])
+    d.rectangle((rx0, rz0, rx1, rz1), fill=teinte("#64718a", pal["lumiere"]), outline=teinte("#d9a63a", pal["lumiere"]), width=6)
+    ex, ez, er = (rx0 + rx1) / 2, (rz0 + rz1) / 2, 1.7 / SIZE * N
+    d.polygon([(ex + er * (1 if k % 2 == 0 else 0.42) * math.sin(math.pi * k / 5), ez - er * (1 if k % 2 == 0 else 0.42) * math.cos(math.pi * k / 5)) for k in range(10)],
+              fill=teinte("#f0c04a", pal["lumiere"]))
+    d.rectangle((*monde_vers_px(-6.4, 9.2), *monde_vers_px(-3.8, 12.8)), fill=teinte("#ece4d4", pal["lumiere"]), outline=teinte("#6d7a60", pal["lumiere"]), width=5)
 
     # bâtiments : ombre portée, toit, liseré
     for b in reseau.batiments():

@@ -10,7 +10,7 @@ import layout from '../../blender/layout.json'
  * 5 m de la porte, hors du rayon du point « Entrer » (4 m), sans étiquette. « Place et CV » posait au
  * paddock, de l'autre côté de la route, le panneau dans le dos.
  *
- * Ici, pour chaque lieu, on vise son point d'interaction : la porte d'un bâtiment, la face du panneau du CV
+ * Ici, pour chaque lieu, on vise son point d'interaction : la porte d'un bâtiment, la page du livre du CV
  * tournée vers la place, le point du circuit, du bowling… La voiture est posée devant, nez vers lui, à une
  * place où elle tient (essais à plusieurs distances et de part et d'autre), sur le sol trouvé par un rayon.
  * À pied, le personnage est posé entre la voiture et le point. S'il n'y a pas de place, on garde l'ancienne
@@ -37,7 +37,7 @@ export class Arrivees
             return { x: p.x, z: p.z, dx: - batiment.axeZ.x, dz: - batiment.axeZ.z, rayon: batiment.pointEntrer.rayon ?? 2.5 }
         }
 
-        // la place : la face du panneau du CV tournée vers l'esplanade (le panneau a un point par face)
+        // la place : le livre du CV (un point par face)
         if(nom === 'landing')
         {
             const cv = items?.get('cv')

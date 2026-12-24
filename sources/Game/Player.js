@@ -472,7 +472,7 @@ export class Player
     }
 
     /**
-     * Yani : à l'arrivée sur l'île, la caméra cadre aussi le panneau du CV (audit du 19/12, priorité 2 : il était
+     * Yani : à l'arrivée sur l'île, la caméra cadre aussi le livre du CV (avant : le panneau) (audit du 19/12, priorité 2 : il était
      * coupé dans le coin de l'écran). Le point visé glisse de la voiture vers le panneau quand on clique sur
      * « Jouer », puis revient sur la voiture à mesure qu'elle s'éloigne du départ (10 m) ou qu'on descend.
      */

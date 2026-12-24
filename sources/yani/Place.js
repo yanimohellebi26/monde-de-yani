@@ -20,7 +20,7 @@ import layout from '../../blender/layout.json'
  *   près, ils s'envolent dans un battement d'ailes (bruit synthétisé, sons de Sons.js) et reviennent se
  *   poser une vingtaine de secondes plus tard, si on s'est éloigné.
  * - Des feuilles de platane qui tombent de temps en temps quand on est sur la place (Effets.js).
- * - La nuit, les six projecteurs du panneau du CV dessinent un faisceau de lumière chaude sur l'affiche : un
+ * - La nuit, les quatre lampes du livre du CV dessinent un faisceau de lumière chaude sur les pages : un
  *   cône très léger, additif, plus clair au cœur qu'aux bords, qui ne dépasse jamais le seuil du bloom.
  *
  * « Mouvements réduits » : les pigeons restent posés et ne s'envolent plus, aucune feuille ne tombe.
@@ -454,25 +454,22 @@ export class Place
         this.game.effets.morceau('feuille', pos, this.vFeuille, [ c.r, c.g, c.b ], 7 + Math.random() * 3, arbre.y + 0.04)
     }
 
-    // ------------------------------------------------------------------ faisceaux du panneau du CV
+    // ------------------------------------------------------------------ faisceaux du livre du CV
 
     setFaisceaux()
     {
-        // mêmes cotes que blender/place.py (panneau_cv) : repère du panneau, x le long de l'affiche, y vers sa
-        // face nord, z vers le haut ; puis tourné de l'angle du panneau et posé à sa place
+        // mêmes cotes que blender/bellecour.py, livre() : x le long des pages, y vers le nord, z vers le haut
         const a = layout.affiches?.cv
         if(!a)
             return
-        const rz = a.angle * Math.PI / 180
-        const W = 7.5, zb = 1.34, H = 5.0
-        const z_proj = zb + H + 0.36 + 0.1 + 0.19
-        const versMonde = (x, y, z) => new THREE.Vector3(a.x + x * Math.cos(rz) - y * Math.sin(rz), z, a.z - (x * Math.sin(rz) + y * Math.cos(rz)))
+        const zb = 0.86, H = 3.85, page = 2.75
+        const versMonde = (x, y, z) => new THREE.Vector3(a.x + x, z, a.z - y)
         const morceaux = []
         for(const cote of [ -1, 1 ])
-            for(const xx of [ -W / 3, 0, W / 3 ])
+            for(const xx of [ - page / 2, page / 2 ])
             {
-                const sommet = versMonde(xx, cote * 1.05, z_proj)
-                const cible = versMonde(xx, cote * 0.17, zb + H * 0.42)
+                const sommet = versMonde(xx, cote * 0.94, zb + H + 0.45)
+                const cible = versMonde(xx, cote * 0.5, zb + H * 0.35)
                 const axe = cible.clone().sub(sommet)
                 const longueur = axe.length()
                 // cône ouvert, pointe au projecteur ; la tache sur l'affiche fait ~2,6 m de large

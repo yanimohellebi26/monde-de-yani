@@ -74,8 +74,8 @@ function facade(id, face, { hauteur, bas = 0.3, avant = 2.4, arriere = 0.5, marg
 const P = layout.portal
 const R = { x: 4.0, z: 8.6, r: 3.6 } // ROSACE de blender/place.py
 const PROJECTEURS = [
-    // l'arche de la place, côté place (pierre bleue : il lui faut plus de lumière)
-    { nom: 'arche', centre: new THREE.Vector3(P.x, 2.9, P.z), normale: new THREE.Vector3(0, 0, - 1), droite: new THREE.Vector3(- 1, 0, 0), haut: HAUT.clone(), demiL: 5.0, demiH: 2.9, avant: 1.2, arriere: 0.5, echelle: 2.2, phase: 0.0, force: 1.25, programme: [ 'soierie', 'rubans', 'vitrail', 'lucioles' ] },
+    // le passage voûté de la place (blender/bellecour.py), côté place
+    { nom: 'arche', centre: new THREE.Vector3(P.x, 4.4, P.z - 0.3), normale: new THREE.Vector3(0, 0, - 1), droite: new THREE.Vector3(- 1, 0, 0), haut: HAUT.clone(), demiL: 5.8, demiH: 4.4, avant: 0.6, arriere: 0.6, echelle: 2.4, phase: 0.0, force: 0.7, programme: [ 'soierie', 'rubans', 'vitrail', 'lucioles' ] },
     // la rosace du sol de la place, vue d'un projecteur haut placé : la grande rose tourne lentement
     { nom: 'rosace', sol: true, centre: new THREE.Vector3(R.x, 0, R.z), normale: HAUT.clone(), droite: new THREE.Vector3(1, 0, 0), haut: new THREE.Vector3(0, 0, - 1), demiL: R.r + 1.6, demiH: R.r + 1.6, avant: 2.2, arriere: 0.6, echelle: 1, phase: 0.35, force: 0.8, programme: [ 'lucioles' ] },
     // le cinéma, mur qui regarde la place

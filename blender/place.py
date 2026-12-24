@@ -215,7 +215,8 @@ LIGNE_X, LIGNE_Z = -11.35, 13.1             # la ligne de pavés longe la promen
 KIOSQUE = (-9.4, 8.2)
 CHARRETTE = (-7.4, 11.5, 0.42)              # x, z, rotation
 # sprint 6 (bords) : la caisse de l'est 1 m plus loin de la traverse (une voiture qui louvoyait la touchait)
-ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (0.6, LIGNE_Z), (8.4, LIGNE_Z)]
+# les deux derniers sont contre les piles du passage voûté : la sortie reste libre autour du livre du CV
+ORANGERS = [(LIGNE_X, 5.0), (-6.0, LIGNE_Z), (-1.15, 16.85), (9.15, 16.85)]
 # un panneau par biome, au coin de la place qui regarde ce biome. sens = direction de la flèche vue par la caméra
 # du jeu, qui regarde vers le sud-ouest (View.js : theta = 0,82 π) : le nord-ouest est à droite de l'écran, le
 # sud-est à gauche, le sud-ouest au fond, le nord-est vers soi. À l'est, les panneaux sont placés pour que, vus de
@@ -911,217 +912,18 @@ def place_centrale(Zone, GEN):
     Z.plat += S.objets("solPlace")
     garniture(Z, S)
 
-    # lampadaires sur la promenade : aux angles, de part et d'autre de l'entrée sud, derrière le paddock
+    # lampadaires sur la promenade : aux angles, devant les piles du passage voûté, derrière le paddock
     b = P["bordure"]
     entree = LAYOUT["portal"]["x"]
     zn = P["z"] - P["demiZ"]
     # (scripts/placements.py pose les bancs et les platanes entre eux)
-    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 3.0), (entree - 4.0, Z1 - b / 2), (entree + 4.0, Z1 - b / 2),
+    for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 3.0), (entree - 5.15, 15.45), (entree + 5.15, 15.45),
                  ((PADDOCK["places"][1]["x"] + PADDOCK["places"][2]["x"]) / 2, Z1 - b / 2), (X1 - 0.9, Z1 - 0.9),
                  (X1 - 0.9, zn + 4.6)):   # sprint 6 : celui-ci était à 0,8 m de la route sud (zn + 3,4)
         lampadaire(Z, x, z)
     return Z.build(24)
 
 
-# ------------------------------------------------------------------ le lion
-
-def lion(sens=-1):
-    """lion stylisé, debout, de profil le long du panneau (sens = −1 : il regarde vers −x). Posé sur z = 0.
-    Sprint 5 : volumes arrondis (ellipsoïdes lissés, pattes en fuseaux, crinière en mèches) ; la version en
-    blocs biseautés ressemblait de près à un chien en voxels (audit, § 2.5). Mêmes dimensions qu'avant."""
-    s = sens
-    p = [
-        # corps, poitrail et arrière-train : trois ellipsoïdes qui se fondent
-        sphere("corps", 0.5, (s * -0.05, 0, 0.86), "or", subdiv=2, scale=(1.2, 0.46, 0.52)),
-        sphere("poitrail", 0.3, (s * 0.36, 0, 0.92), "or", subdiv=2, scale=(1.0, 0.75, 1.05)),
-        sphere("croupe", 0.3, (s * -0.52, 0, 0.88), "or", subdiv=2, scale=(1.0, 0.74, 0.95)),
-        # crinière : un volume plus sombre autour de la tête, et des mèches en couronne
-        sphere("criniere", 0.4, (s * 0.62, 0, 1.12), "orFonce", subdiv=2, scale=(0.8, 0.62, 1.0)),
-        # tête, museau, menton, truffe
-        sphere("tete", 0.2, (s * 0.86, 0, 1.19), "or", subdiv=2, scale=(1.05, 0.85, 0.95)),
-        sphere("museau", 0.11, (s * 1.03, 0, 1.11), "or", subdiv=2, scale=(1.15, 1.0, 0.8)),
-        sphere("menton", 0.07, (s * 0.98, 0, 1.03), "or", subdiv=1, scale=(1.0, 0.9, 0.7)),
-        sphere("truffe", 0.035, (s * 1.14, 0, 1.15), "orFonce", subdiv=1),
-        # queue relevée et son toupet
-        tuyau("queue", [(s * -0.72, 0, 0.92), (s * -0.95, 0, 0.98), (s * -1.12, 0, 1.2), (s * -1.1, 0, 1.46), (s * -0.95, 0, 1.6)],
-              [0.05, 0.045, 0.04, 0.035, 0.035], "or", seg=8),
-        sphere("toupet", 0.1, (s * -0.92, 0, 1.64), "orFonce", subdiv=2, scale=(1.0, 0.9, 1.2)),
-    ]
-    for k in range(9):
-        a = math.radians(-70 + k * 30)
-        p.append(sphere("meche", 0.12, (s * (0.62 - math.cos(a) * 0.3), 0, 1.12 + math.sin(a) * 0.38), "orFonce", subdiv=1,
-                        scale=(0.9, 1.6, 1.1)))
-    for sy in (-1, 1):
-        p.append(sphere("oreille", 0.06, (s * 0.78, sy * 0.13, 1.37), "or", subdiv=1, scale=(0.7, 0.9, 1.0)))
-        p.append(sphere("oeil", 0.022, (s * 0.98, sy * 0.1, 1.24), "orFonce", subdiv=1))
-        # pattes avant (l'une avancée : il marche) en fuseaux, pieds ronds
-        ax = 0.46 if sy > 0 else 0.3
-        p.append(tuyau("patteAvant", [(s * ax, sy * 0.13, 0.82), (s * (ax + 0.02), sy * 0.13, 0.42), (s * (ax + 0.03), sy * 0.13, 0.1)],
-                       [0.1, 0.075, 0.065], "or", seg=8))
-        p.append(sphere("piedAvant", 0.09, (s * (ax + 0.07), sy * 0.13, 0.06), "or", subdiv=2, scale=(1.4, 1.0, 0.6)))
-        # pattes arrière : cuisse ronde, jarret coudé, pied
-        bx = -0.48 if sy > 0 else -0.64
-        p.append(sphere("cuisse", 0.2, (s * bx, sy * 0.15, 0.68), "or", subdiv=2, scale=(1.0, 0.55, 1.25)))
-        p.append(tuyau("jarret", [(s * bx, sy * 0.15, 0.58), (s * (bx - 0.09), sy * 0.15, 0.3), (s * (bx - 0.02), sy * 0.15, 0.1)],
-                       [0.085, 0.065, 0.06], "or", seg=8))
-        p.append(sphere("piedArriere", 0.085, (s * (bx + 0.03), sy * 0.15, 0.06), "or", subdiv=2, scale=(1.4, 1.0, 0.6)))
-    return p
-
-
-# ------------------------------------------------------------------ le panneau du CV
-
-def bac_fleuri(x, y, long_):
-    """bac de pierre garni de feuillage et de fleurs, au pied du socle"""
-    p = [box("bac", (long_, 0.5, 0.42), (0, 0, 0.21), "pierreDoreeOmbre", bevel=0.03),
-         box("terre", (long_ - 0.12, 0.38, 0.04), (0, 0, 0.42), "ecorce")]
-    n = max(3, int(long_ / 0.34))
-    for k in range(n):
-        u = ((k + 0.5) / n - 0.5) * (long_ - 0.3)
-        p.append(sphere("touffe", 0.19 + 0.03 * (k % 2), (u, 0.03 * (-1) ** k, 0.54), "vert" if k % 2 else "vertFonce", subdiv=1, scale=(1, 0.9, 0.8)))
-        if k % 2 == 0:
-            p.append(sphere("fleur", 0.07, (u + 0.1, -0.11, 0.7), ["rose", "jaune", "lavande", "rouge"][(k // 2) % 4], subdiv=1))
-        else:
-            p.append(sphere("fleur", 0.06, (u - 0.06, 0.1, 0.72), ["jaune", "rose", "blanc"][(k // 2) % 3], subdiv=1))
-    put(p, (x, y, 0))
-    return p
-
-
-def pilier_ferronnerie(x, z0, z1, cote=0.5):
-    """montant ajouré en fer : quatre cornières, des ceintures, des croisillons sur les deux grandes faces
-    et une rosace dorée à chaque croisement"""
-    p = []
-    d = cote / 2
-    h = z1 - z0
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            p.append(box("corniere", (0.07, 0.07, h), (x + sx * d, sy * d, z0 + h / 2), FER))
-    n = 5
-    pas = h / n
-    for k in range(n + 1):
-        zz = z0 + k * pas
-        for sy in (-1, 1):
-            p.append(box("ceinture", (cote + 0.07, 0.05, 0.06), (x, sy * d, zz), FER))
-        for sx in (-1, 1):
-            p.append(box("ceinture", (0.05, cote + 0.07, 0.06), (x + sx * d, 0, zz), FER))
-    diag = math.hypot(cote, pas)
-    ang = math.atan2(pas, cote)
-    for k in range(n):
-        zz = z0 + (k + 0.5) * pas
-        for sy in (-1, 1):
-            for sens in (-1, 1):
-                p.append(box("croisillon", (diag, 0.03, 0.035), (x, sy * d, zz), FER, rot=(0, sens * ang, 0)))
-            p.append(box("rosace", (0.11, 0.05, 0.11), (x, sy * (d + 0.012), zz), "or", rot=(0, math.pi / 4, 0)))
-    return p
-
-
-def projecteur(x, cote, z):
-    """projecteur au bout d'un bras, au-dessus de l'affiche ; cote = −1 : face sud, +1 : face nord"""
-    y0, y1 = cote * 0.3, cote * 1.15
-    p = [tuyau("bras", [(x, y0, z), (x, cote * 0.7, z + 0.32), (x, y1, z + 0.36)], 0.03, FER, seg=6),
-         box("tete", (0.36, 0.26, 0.2), (x, y1, z + 0.26), "noir", bevel=0.03, rot=(cote * -0.5, 0, 0)),
-         box("visiere", (0.4, 0.1, 0.03), (x, y1 + cote * 0.13, z + 0.39), "or", rot=(cote * -0.5, 0, 0)),
-         glow("feu", (0.28, 0.05, 0.14), (x, y1 - cote * 0.1, z + 0.19), LAMPE, rot=(cote * -0.5, 0, 0))]
-    return p
-
-
-def panneau_cv(Zone):
-    """le CV en grand, lisible depuis la voiture, des deux côtés : face sud vers la route et l'esplanade, face
-    nord vers la plage. Il est au nord de la route : l'esplanade reste libre et il ne cache rien quand la
-    caméra regarde vers le sud. L'image garde le format de l'affiche d'origine (3:2) ; avec les montants, l'ensemble fait 9 m."""
-    a = LAYOUT["affiches"]["cv"]
-    Z = Zone("cv", a["x"], a["z"])
-    rz = math.radians(a["angle"])
-    W, H = 7.5, 5.0
-    z_marche, z_socle, z_corniche = 0.16, 0.98, 1.12
-    zb = z_corniche + 0.22          # bas de l'image
-    zc = zb + H / 2
-    zt = zb + H                     # haut de l'image
-    xp = W / 2 + 0.52               # axe des montants
-    dur, deco = [], []
-
-    # emmarchement et socle en pierre dorée : deux assises, des joints, une corniche claire
-    dur.append(box("marche", (W + 2.7, 2.6, z_marche), (0, 0, z_marche / 2), "pierreDoreeOmbre", bevel=0.03))
-    dur.append(box("socle", (W + 0.5, 1.2, z_socle - z_marche), (0, 0, (z_socle + z_marche) / 2), "pierreDoree", bevel=0.02))
-    deco.append(box("plinthe", (W + 0.62, 1.32, 0.2), (0, 0, z_marche + 0.1), "pierreDoreeOmbre", bevel=0.02))
-    deco.append(box("corniche", (W + 0.7, 1.4, z_corniche - z_socle), (0, 0, (z_socle + z_corniche) / 2), "creme", bevel=0.03))
-    zj = (z_marche + 0.2 + z_socle) / 2
-    deco.append(box("jointLit", (W + 0.52, 1.215, 0.025), (0, 0, zj), "pierreDoreeOmbre"))
-    n = 6
-    for assise, (za, zb_) in enumerate(((z_marche + 0.2, zj), (zj, z_socle))):
-        for k in range(n + assise):
-            u = ((k + (0.5 if not assise else 0.0)) / n - 0.5) * (W + 0.5)
-            if abs(u) < (W + 0.5) / 2 - 0.2:
-                deco.append(box("joint", (0.025, 1.215, zb_ - za), (u, 0, (za + zb_) / 2), "pierreDoreeOmbre"))
-    # dés de pierre sous les montants, coiffés d'une tablette
-    for sx in (-1, 1):
-        dur.append(box("de", (1.0, 1.5, z_corniche + 0.1 - z_marche), (sx * xp, 0, (z_corniche + 0.1 + z_marche) / 2), "pierreDoree", bevel=0.04))
-        deco.append(box("tablette", (1.14, 1.64, 0.1), (sx * xp, 0, z_corniche + 0.15), "creme", bevel=0.03))
-        deco.append(box("baseDe", (1.1, 1.6, 0.22), (sx * xp, 0, z_marche + 0.11), "pierreDoreeOmbre", bevel=0.02))
-    # bacs fleuris devant le socle, côté esplanade ; le milieu reste libre pour s'approcher
-    for sx in (-1, 1):
-        deco += bac_fleuri(sx * 2.25, -0.9, 2.4)
-
-    # montants en fer forgé, boules dorées au sommet
-    z_haut = zt + 0.5
-    for sx in (-1, 1):
-        deco += pilier_ferronnerie(sx * xp, z_corniche + 0.2, z_haut)
-        deco.append(box("sabot", (0.66, 0.66, 0.12), (sx * xp, 0, z_corniche + 0.26), "or", bevel=0.02))
-        deco.append(box("chapiteau", (0.7, 0.7, 0.12), (sx * xp, 0, z_haut + 0.06), FER, bevel=0.02))
-        deco.append(cyl("colBoule", 0.1, 0.14, (sx * xp, 0, z_haut + 0.19), "or", verts=8))
-        deco.append(sphere("boule", 0.2, (sx * xp, 0, z_haut + 0.42), "or", subdiv=2))
-    # cadre de l'affiche : fond anthracite, filet doré sur les deux faces
-    ep = 0.3
-    deco.append(box("cadre", (W + 0.34, ep, H + 0.34), (0, 0, zc), FER, bevel=0.03))
-    for sy in (-1, 1):
-        y = sy * (ep / 2 + 0.005)
-        for zz in (zb - 0.08, zt + 0.08):
-            deco.append(box("filet", (W + 0.26, 0.04, 0.07), (0, y, zz), "or"))
-        for xx in (-W / 2 - 0.08, W / 2 + 0.08):
-            deco.append(box("filet", (0.07, 0.04, H + 0.26), (xx, y, zc), "or"))
-    # traverse haute : une poutre, un filet d'or, des volutes simples aux angles
-    z_poutre = zt + 0.36
-    deco.append(box("poutre", (2 * xp + 0.9, 0.5, 0.3), (0, 0, z_poutre), FER, bevel=0.04))
-    deco.append(box("filetPoutre", (2 * xp + 0.94, 0.54, 0.05), (0, 0, z_poutre + 0.02), "or"))
-    for sx in (-1, 1):
-        for sy in (-1, 1):
-            deco.append(cyl("volute", 0.11, 0.05, (sx * xp, sy * 0.26, z_poutre), "or", axis="Y", verts=10))
-    # piédestal et lion doré
-    z_ped = z_poutre + 0.15
-    deco.append(box("piedestalBas", (2.9, 0.86, 0.14), (0, 0, z_ped + 0.07), "pierreDoreeOmbre", bevel=0.02))
-    deco.append(box("piedestal", (2.6, 0.7, 0.3), (0, 0, z_ped + 0.29), "pierreDoree", bevel=0.03))
-    deco.append(box("piedestalHaut", (2.74, 0.8, 0.08), (0, 0, z_ped + 0.48), "creme", bevel=0.02))
-    bete = lion(-1)
-    put(bete, (0.1, 0, z_ped + 0.52))
-    deco += bete
-    # trois projecteurs par face
-    for cote in (-1, 1):
-        for xx in (-W / 3, 0, W / 3):
-            deco += projecteur(xx, cote, z_poutre + 0.1)
-
-    images = [image_plane("imageAffiche__cv", W, H, (0, -ep / 2 - 0.012, zc)),
-              image_plane("imageDos__cv", W, H, (0, ep / 2 + 0.012, zc), rot=(0, 0, math.pi))]
-    put(dur + deco + images, (0, 0, 0), rz)
-    Z.dur += dur
-    Z.deco += deco
-    Z.images += images
-
-    def t(x, y):
-        return (math.cos(rz) * x - math.sin(rz) * y, math.sin(rz) * x + math.cos(rz) * y)
-
-    Z.solide((W + 2.7, 2.6, z_marche), (*t(0, 0), z_marche / 2), rz)
-    Z.solide((2 * xp + 1.0, 1.5, z_corniche + 0.1), (*t(0, 0), (z_corniche + 0.1) / 2), rz)
-    Z.solide((2 * xp + 0.7, 0.6, z_haut), (*t(0, 0), z_haut / 2), rz)
-    # la lumière des projecteurs au pied du panneau, des deux côtés
-    for cote in (-1, 1):
-        Z.lum(*t(0, cote * 2.6), "or", 7.5, 1.0)
-        for xx in (-3.2, 3.2):
-            Z.lum(*t(xx, cote * 2.2), "or", 5.0, 0.7)
-    # on lit le CV des deux côtés : un point devant chaque face
-    Z.points.append(("Cv", (*t(0, -2.9), 0.4)))
-    Z.points.append(("Cv", (*t(0, 2.3), 0.4)))
-    return Z.build(15, 9)
-
-
 def zones(Zone, GEN):
     materiau_repli(LAMPE)
-    return [place_centrale(Zone, GEN), panneau_cv(Zone)]
+    return [place_centrale(Zone, GEN)]

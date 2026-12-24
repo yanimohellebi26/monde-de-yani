@@ -160,13 +160,13 @@ taken.append((_t["x"] - 3.8, _t["z"] - _t["r"] - _t["w"] / 2 - 5.6, 2.8))
 bo = L["bowling"]
 for zz in range(int(bo["z0"]) - 2, int(bo["z1"]) + 3, 3):
     taken.append((bo["x"] + 0.8, zz, 4.2))
-# affiches (mon CV, cinq projets) et ponton de pêche : rien devant, rien dessus
+# cinq affiches de projets, clairière de l'ancien panneau du CV (vue dégagée vers la place) et ponton de pêche : rien devant, rien dessus
 _a = L["affiches"]
-taken.append((_a["cv"]["x"], _a["cv"]["z"], 5.0))
+taken.append((13, -10.8, 5.0))
 for _pn in L.get("panneaux", []):
     taken.append((_pn["x"], _pn["z"], 2.2))
-_n = math.radians(_a["cv"]["angle"])
-taken.append((_a["cv"]["x"] + math.sin(_n) * 4, _a["cv"]["z"] + math.cos(_n) * 4, 4))
+_n = math.radians(-10.6)
+taken.append((13 + math.sin(_n) * 4, -10.8 + math.cos(_n) * 4, 4))
 for _p in _a["projets"]:
     taken.append((_p["x"], _p["z"], 2.5))
     _n = math.radians(_p["angle"])

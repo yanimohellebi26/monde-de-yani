@@ -29,7 +29,7 @@ const fiche = (piece, cle) => () => window.dispatchEvent(new CustomEvent('yani:c
 const ETAPES = [
     {
         lieu: 'landing',
-        vers: { fr: 'Direction le panneau du CV', en: 'Heading for the CV board' },
+        vers: { fr: 'Direction le livre du CV', en: 'Heading for the CV book' },
         titre: { fr: 'Mon CV', en: 'My CV' },
         texte: {
             fr: 'Je suis ingénieur IA en alternance chez Siemens, à Lyon, et en master IASD à Paris Dauphine. Je serai disponible en septembre 2027.',
