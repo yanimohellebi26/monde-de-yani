@@ -1,309 +1,308 @@
 {
   "album/daft-punk-discovery": {
     "link": "https://music.apple.com/fr/album/discovery/697194953?uo=4",
-    "img": "/media/covers/album-daft-punk-discovery.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/fd/4a/77/fd4a77db-0ebc-d043-41a2-f32fa1bb0fb4/dj.qrikkdwj.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5d/93/d8/5d93d83f-ad1e-da4d-1d79-9937bdff24ec/mzaf_14396932211949300852.plus.aac.p.m4a"
   },
   "album/daft-punk-homework": {
     "link": "https://music.apple.com/fr/album/homework-25th-anniversary-edition/1609438391?uo=4",
-    "img": "/media/covers/album-daft-punk-homework.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/dc/68/45/dc684589-af57-6895-1177-4f2acbb93e47/190296240911.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/fe/0b/78/fe0b7883-1b8d-655a-4449-1aaed67d9828/mzaf_6610603733993040345.plus.aac.p.m4a"
   },
   "album/daft-punk-random-access-memories": {
     "link": "https://music.apple.com/fr/album/random-access-memories-10th-anniversary-edition/1673536063?uo=4",
-    "img": "/media/covers/album-daft-punk-random-access-memories.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music116/v4/86/b1/92/86b192cf-ceb6-6e51-9361-dc4a35e95d22/196589921154.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a6/7f/49/a67f4928-fa77-8bab-fbc1-64e0db29e890/mzaf_11570231507585519471.plus.aac.p.m4a"
   },
   "album/hans-zimmer-interstellar-original-motion-picture-soundtrack": {
     "link": "https://music.apple.com/fr/album/interstellar-original-motion-picture-soundtrack-expanded/1533983552?uo=4",
-    "img": "/media/covers/album-hans-zimmer-interstellar-original-motion-picture-soundtrack.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/f4/5b/73/f45b735a-8d7a-9713-b217-0f8e1593c28b/794043201943.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/dc/e4/a5/dce4a51d-b34a-8617-ef37-ca4380589a43/mzaf_3281451670746683599.plus.aac.p.m4a"
   },
   "album/iam-l-ecole-du-micro-d-argent": {
     "link": "https://music.apple.com/fr/album/lecole-du-micro-dargent-single/693461824?uo=4",
-    "img": "/media/covers/album-iam-l-ecole-du-micro-d-argent.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/d1/71/e3/d171e377-6ca7-ac80-9e8a-d31fab514f3c/724354723759.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/4a/8e/6c/4a8e6ca3-7115-7d8f-dc6a-3f9b25e85743/mzaf_11238878578001068482.plus.aac.p.m4a"
   },
   "album/kendrick-lamar-to-pimp-a-butterfly": {
     "link": "https://music.apple.com/fr/album/to-pimp-a-butterfly/1440871877?uo=4",
-    "img": "/media/covers/album-kendrick-lamar-to-pimp-a-butterfly.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/b5/a6/91/b5a69171-5232-3d5b-9c15-8963802f83dd/15UMGIM15814.rgb.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/e5/5e/d0/e55ed0d4-7322-6e62-5628-2dd1bf9ecb1e/mzaf_14797433044280126864.plus.aac.p.m4a"
   },
   "album/massive-attack-mezzanine": {
     "link": "https://music.apple.com/fr/album/mezzanine-deluxe/1428684976?uo=4",
-    "img": "/media/covers/album-massive-attack-mezzanine.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/8a/c1/04/8ac104fb-d37e-1433-5d2e-805710d7a7c4/00602567930983.rgb.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a8/31/d7/a831d756-dfb0-ad78-4b07-4fda20cc9fc4/mzaf_15798981806262053396.plus.aac.p.m4a"
   },
   "album/michael-jackson-thriller": {
     "link": "https://music.apple.com/fr/album/thriller/269572838?uo=4",
-    "img": "/media/covers/album-michael-jackson-thriller.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/32/4f/fd/324ffda2-9e51-8f6a-0c2d-c6fd2b41ac55/074643811224.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/81/9a/e4/819ae4ff-12b7-35c4-6fca-2923fb16852c/mzaf_10788836398273150393.plus.aac.p.m4a"
   },
   "album/miles-davis-kind-of-blue": {
     "link": "https://music.apple.com/fr/album/kind-of-blue/268443092?uo=4",
-    "img": "/media/covers/album-miles-davis-kind-of-blue.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music/7f/9f/d6/mzi.vtnaewef.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/54/e8/0a/54e80a8b-1d60-6b59-e908-6fd65c4ff783/mzaf_2469862574651846302.plus.aac.p.m4a"
   },
   "album/orelsan-civilisation": {
     "link": "https://music.apple.com/fr/album/civilisation-%C3%A9dition-ultime/1788305915?uo=4",
-    "img": "/media/covers/album-orelsan-civilisation.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/43/a4/78/43a47870-f087-4e4e-e7b8-b1ca7d04a5dc/3596974281424.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/a5/63/dc/a563dcfe-0b54-55f1-3b37-acc2a3861ad3/mzaf_10090500385541262929.plus.aac.p.m4a"
   },
   "album/queen-a-night-at-the-opera": {
     "link": "https://music.apple.com/fr/album/a-night-at-the-opera/6781023399?uo=4",
-    "img": "/media/covers/album-queen-a-night-at-the-opera.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/dd/86/92/dd86925d-484d-8ee7-3985-ef3264214269/602527644264.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/5e/28/20/5e28200b-038e-0103-74e4-d42b830f63be/mzaf_9707247292846353614.plus.aac.p.m4a"
   },
   "album/tame-impala-currents": {
     "link": "https://music.apple.com/fr/album/currents-b-sides-remixes-ep/1440875696?uo=4",
-    "img": "/media/covers/album-tame-impala-currents.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/64/48/5c/64485cc9-968c-68cc-764e-9a7c71733def/00602567155454.rgb.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/ac/a5/07/aca5073f-d9c2-65a3-c71e-c6f32634908d/mzaf_8278254939935458321.plus.aac.p.m4a"
   },
   "album/the-beatles-abbey-road": {
     "link": "https://music.apple.com/fr/album/abbey-road-2019-mix/1474815798?uo=4",
-    "img": "/media/covers/album-the-beatles-abbey-road.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/48/53/43/485343e3-dd6a-0034-faec-f4b6403f8108/13UMGIM63890.rgb.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/97/b5/e4/97b5e459-d7e7-9806-2a87-96a760eca8ea/mzaf_16460868857902969803.plus.aac.p.m4a"
   },
   "album/the-weeknd-after-hours": {
     "link": "https://music.apple.com/fr/album/after-hours/1499385848?uo=4",
-    "img": "/media/covers/album-the-weeknd-after-hours.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music125/v4/2b/b9/fe/2bb9fef5-d7f3-8345-25a9-db0e79fde4e4/20UMGIM11048.rgb.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview211/v4/bc/67/9a/bc679ad2-1e1f-8768-2ed6-50cd25096531/mzaf_4457989875337295486.plus.aac.p.m4a"
   },
   "album/tinariwen-tassili": {
     "link": "https://music.apple.com/fr/album/tassili/945092250?uo=4",
-    "img": "/media/covers/album-tinariwen-tassili.jpg",
+    "img": "https://is1-ssl.mzstatic.com/image/thumb/Music114/v4/ad/a4/e3/ada4e3b6-f8fc-2df5-3ea3-3f2fc2a5eed1/cover.jpg/600x600bb.jpg",
     "preview": "https://audio-ssl.itunes.apple.com/itunes-assets/AudioPreview221/v4/26/95/9b/26959be2-00d3-1c1d-28ba-d78d4b9a74a6/mzaf_7369010028308259882.plus.aac.p.m4a"
   },
   "anime/cowboy-bebop": {
-    "img": "/media/covers/anime-cowboy-bebop.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1-GCsPm7waJ4kS.png",
     "link": "https://anilist.co/anime/1"
   },
   "anime/death-note": {
-    "img": "/media/covers/anime-death-note.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx1535-kUgkcrfOrkUM.jpg",
     "link": "https://anilist.co/anime/1535"
   },
   "anime/fullmetal-alchemist-brotherhood": {
-    "img": "/media/covers/anime-fullmetal-alchemist-brotherhood.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx5114-nSWCgQlmOMtj.jpg",
     "link": "https://anilist.co/anime/5114"
   },
   "anime/hunter-x-hunter": {
-    "img": "/media/covers/anime-hunter-x-hunter.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx136-gj0bbCpDNrKG.jpg",
     "link": "https://anilist.co/anime/136"
   },
   "anime/jujutsu-kaisen": {
-    "img": "/media/covers/anime-jujutsu-kaisen.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx113415-LHBAeoZDIsnF.jpg",
     "link": "https://anilist.co/anime/113415"
   },
   "anime/kimetsu-no-yaiba": {
-    "img": "/media/covers/anime-kimetsu-no-yaiba.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101922-WBsBl0ClmgYL.jpg",
     "link": "https://anilist.co/anime/101922"
   },
   "anime/naruto": {
-    "img": "/media/covers/anime-naruto.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx20-dE6UHbFFg1A5.jpg",
     "link": "https://anilist.co/anime/20"
   },
   "anime/shingeki-no-kyojin": {
-    "img": "/media/covers/anime-shingeki-no-kyojin.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx16498-buvcRTBx4NSm.jpg",
     "link": "https://anilist.co/anime/16498"
   },
   "anime/steins-gate": {
-    "img": "/media/covers/anime-steins-gate.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx9253-tIUXF2gfU8Sg.jpg",
     "link": "https://anilist.co/anime/9253"
   },
   "anime/vinland-saga": {
-    "img": "/media/covers/anime-vinland-saga.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/large/bx101348-2fhDFPCuMNiz.jpg",
     "link": "https://anilist.co/anime/101348"
   },
   "film/blade-runner-2049-2017": {
-    "img": "/media/covers/film-blade-runner-2049-2017.png",
+    "img": "https://upload.wikimedia.org/wikipedia/en/9/9b/Blade_Runner_2049_poster.png",
     "link": "https://en.wikipedia.org/wiki/Blade_Runner_2049"
   },
   "film/douze-hommes-en-colere-1957": {
-    "img": "/media/covers/film-douze-hommes-en-colere-1957.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/commons/b/b5/12_Angry_Men_%281957_film_poster%29.jpg",
     "link": "https://en.wikipedia.org/wiki/12_Angry_Men"
   },
   "film/dune-deuxieme-partie-2024": {
-    "img": "/media/covers/film-dune-deuxieme-partie-2024.jpeg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/5/52/Dune_Part_Two_poster.jpeg",
     "link": "https://en.wikipedia.org/wiki/Dune%3A_Part_Two"
   },
   "film/fight-club-1999": {
-    "img": "/media/covers/film-fight-club-1999.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/f/fc/Fight_Club_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Fight_Club"
   },
   "film/inception-2010": {
-    "img": "/media/covers/film-inception-2010.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Inception"
   },
   "film/interstellar-2014": {
-    "img": "/media/covers/film-interstellar-2014.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/b/bc/Interstellar_film_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Interstellar_(film)"
   },
   "film/intouchables-2011": {
-    "img": "/media/covers/film-intouchables-2011.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/9/93/The_Intouchables.jpg",
     "link": "https://en.wikipedia.org/wiki/The_Intouchables"
   },
   "film/la-haine-1995": {
-    "img": "/media/covers/film-la-haine-1995.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/0/01/La_Haine_%281995_movie_poster%29.jpg",
     "link": "https://en.wikipedia.org/wiki/La_Haine"
   },
   "film/le-fabuleux-destin-d-amelie-poulain-2001": {
-    "img": "/media/covers/film-le-fabuleux-destin-d-amelie-poulain-2001.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/5/53/Amelie_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Am%C3%A9lie"
   },
   "film/le-parrain-1972": {
-    "img": "/media/covers/film-le-parrain-1972.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/1/1c/Godfather_ver1.jpg",
     "link": "https://en.wikipedia.org/wiki/The_Godfather"
   },
   "film/le-seigneur-des-anneaux-le-retour-du-roi-2003": {
-    "img": "/media/covers/film-le-seigneur-des-anneaux-le-retour-du-roi-2003.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/4/48/Lord_Rings_Return_King.jpg",
     "link": "https://en.wikipedia.org/wiki/The_Lord_of_the_Rings%3A_The_Return_of_the_King"
   },
   "film/le-voyage-de-chihiro-2001": {
-    "img": "/media/covers/film-le-voyage-de-chihiro-2001.png",
+    "img": "https://upload.wikimedia.org/wikipedia/en/d/db/Spirited_Away_Japanese_poster.png",
     "link": "https://en.wikipedia.org/wiki/Spirited_Away"
   },
   "film/oppenheimer-2023": {
-    "img": "/media/covers/film-oppenheimer-2023.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg",
     "link": "https://en.wikipedia.org/wiki/Oppenheimer_(film)"
   },
   "film/parasite-2019": {
-    "img": "/media/covers/film-parasite-2019.png",
+    "img": "https://upload.wikimedia.org/wikipedia/en/5/53/Parasite_%282019_film%29.png",
     "link": "https://en.wikipedia.org/wiki/Parasite_(2019_film)"
   },
   "film/pulp-fiction-1994": {
-    "img": "/media/covers/film-pulp-fiction-1994.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/3/3b/Pulp_Fiction_%281994%29_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Pulp_Fiction"
   },
   "film/spider-man-new-generation-2018": {
-    "img": "/media/covers/film-spider-man-new-generation-2018.png",
+    "img": "https://upload.wikimedia.org/wikipedia/en/f/fa/Spider-Man_Into_the_Spider-Verse_poster.png",
     "link": "https://en.wikipedia.org/wiki/Spider-Man%3A_Into_the_Spider-Verse"
   },
   "film/the-dark-knight-2008": {
-    "img": "/media/covers/film-the-dark-knight-2008.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/1/1c/The_Dark_Knight_%282008_film%29.jpg",
     "link": "https://en.wikipedia.org/wiki/The_Dark_Knight"
   },
   "film/whiplash-2014": {
-    "img": "/media/covers/film-whiplash-2014.jpg",
+    "img": "https://upload.wikimedia.org/wikipedia/en/0/01/Whiplash_poster.jpg",
     "link": "https://en.wikipedia.org/wiki/Whiplash_(2014_film)"
   },
   "livre/1984-george-orwell": {
-    "img": "/media/covers/livre-1984-george-orwell.jpg",
+    "img": "https://covers.openlibrary.org/b/id/9267242-L.jpg",
     "link": "https://openlibrary.org/works/OL1168083W"
   },
   "livre/atomic-habits-james-clear": {
-    "img": "/media/covers/livre-atomic-habits-james-clear.jpg",
+    "img": "https://covers.openlibrary.org/b/id/12539702-L.jpg",
     "link": "https://openlibrary.org/works/OL17930368W"
   },
   "livre/clean-code-robert-c-martin": {
-    "img": "/media/covers/livre-clean-code-robert-c-martin.jpg",
+    "img": "https://covers.openlibrary.org/b/id/8065615-L.jpg",
     "link": "https://openlibrary.org/works/OL17618370W"
   },
   "livre/crime-et-chatiment-fiodor-dostoievski": {
-    "img": "/media/covers/livre-crime-et-chatiment-fiodor-dostoievski.jpg",
+    "img": "https://covers.openlibrary.org/b/id/13643709-L.jpg",
     "link": "https://openlibrary.org/works/OL29495654W"
   },
   "livre/deep-learning-ian-goodfellow": {
-    "img": "/media/covers/livre-deep-learning-ian-goodfellow.jpg",
+    "img": "https://covers.openlibrary.org/b/id/8086288-L.jpg",
     "link": "https://openlibrary.org/works/OL17801809W"
   },
   "livre/dune-frank-herbert": {
-    "img": "/media/covers/livre-dune-frank-herbert.jpg",
+    "img": "https://covers.openlibrary.org/b/id/11481354-L.jpg",
     "link": "https://openlibrary.org/works/OL893414W"
   },
   "livre/fondation-isaac-asimov": {
-    "img": "/media/covers/livre-fondation-isaac-asimov.jpg",
+    "img": "https://covers.openlibrary.org/b/id/13110557-L.jpg",
     "link": "https://openlibrary.org/works/OL32890850W"
   },
   "livre/harry-potter-a-l-ecole-des-sorciers-j-k-rowling": {
-    "img": "/media/covers/livre-harry-potter-a-l-ecole-des-sorciers-j-k-rowling.jpg",
+    "img": "https://covers.openlibrary.org/b/id/15155833-L.jpg",
     "link": "https://openlibrary.org/works/OL82563W"
   },
   "livre/kafka-sur-le-rivage-haruki-murakami": {
-    "img": "/media/covers/livre-kafka-sur-le-rivage-haruki-murakami.jpg",
+    "img": "https://covers.openlibrary.org/b/id/4982600-L.jpg",
     "link": "https://openlibrary.org/works/OL2625431W"
   },
   "livre/l-alchimiste-paulo-coelho": {
-    "img": "/media/covers/livre-l-alchimiste-paulo-coelho.jpg",
+    "img": "https://covers.openlibrary.org/b/id/994197-L.jpg",
     "link": "https://openlibrary.org/works/OL29249066W"
   },
   "livre/l-etranger-albert-camus": {
-    "img": "/media/covers/livre-l-etranger-albert-camus.jpg",
+    "img": "https://covers.openlibrary.org/b/id/13151269-L.jpg",
     "link": "https://openlibrary.org/works/OL1230613W"
   },
   "livre/la-peste-albert-camus": {
-    "img": "/media/covers/livre-la-peste-albert-camus.jpg",
+    "img": "https://covers.openlibrary.org/b/id/13151272-L.jpg",
     "link": "https://openlibrary.org/works/OL1230715W"
   },
   "livre/le-comte-de-monte-cristo-alexandre-dumas": {
-    "img": "/media/covers/livre-le-comte-de-monte-cristo-alexandre-dumas.jpg",
+    "img": "https://covers.openlibrary.org/b/id/14566393-L.jpg",
     "link": "https://openlibrary.org/works/OL36287W"
   },
   "livre/le-hobbit-j-r-r-tolkien": {
-    "img": "/media/covers/livre-le-hobbit-j-r-r-tolkien.jpg",
+    "img": "https://covers.openlibrary.org/b/id/14627509-L.jpg",
     "link": "https://openlibrary.org/works/OL27482W"
   },
   "livre/le-nom-de-la-rose-umberto-eco": {
-    "img": "/media/covers/livre-le-nom-de-la-rose-umberto-eco.jpg",
+    "img": "https://covers.openlibrary.org/b/id/10490796-L.jpg",
     "link": "https://openlibrary.org/works/OL22707636W"
   },
   "livre/le-petit-prince-antoine-de-saint-exupery": {
-    "img": "/media/covers/livre-le-petit-prince-antoine-de-saint-exupery.jpg",
+    "img": "https://covers.openlibrary.org/b/id/10708272-L.jpg",
     "link": "https://openlibrary.org/works/OL10263W"
   },
   "livre/le-probleme-a-trois-corps-liu-cixin": {
-    "img": "/media/covers/livre-le-probleme-a-trois-corps-liu-cixin.jpg",
     "link": "https://openlibrary.org/works/OL45830158W"
   },
   "livre/le-seigneur-des-anneaux-j-r-r-tolkien": {
-    "img": "/media/covers/livre-le-seigneur-des-anneaux-j-r-r-tolkien.jpg",
+    "img": "https://covers.openlibrary.org/b/id/14627060-L.jpg",
     "link": "https://openlibrary.org/works/OL27513W"
   },
   "livre/le-vieil-homme-et-la-mer-ernest-hemingway": {
-    "img": "/media/covers/livre-le-vieil-homme-et-la-mer-ernest-hemingway.jpg",
+    "img": "https://covers.openlibrary.org/b/id/10311982-L.jpg",
     "link": "https://openlibrary.org/works/OL20943047W"
   },
   "livre/les-fils-de-la-medina-naguib-mahfouz": {
-    "img": "/media/covers/livre-les-fils-de-la-medina-naguib-mahfouz.jpg",
+    "img": "https://covers.openlibrary.org/b/id/14814096-L.jpg",
     "link": "https://openlibrary.org/works/OL1599698W"
   },
   "livre/les-miserables-victor-hugo": {
-    "img": "/media/covers/livre-les-miserables-victor-hugo.jpg",
+    "img": "https://covers.openlibrary.org/b/id/12721865-L.jpg",
     "link": "https://openlibrary.org/works/OL1063588W"
   },
   "livre/neuromancien-william-gibson": {
-    "img": "/media/covers/livre-neuromancien-william-gibson.jpg",
+    "img": "https://covers.openlibrary.org/b/id/14596092-L.jpg",
     "link": "https://openlibrary.org/works/OL37916390W"
   },
   "livre/sapiens-yuval-noah-harari": {
-    "img": "/media/covers/livre-sapiens-yuval-noah-harari.jpg",
+    "img": "https://covers.openlibrary.org/b/id/8634250-L.jpg",
     "link": "https://openlibrary.org/works/OL17075811W"
   },
   "livre/thinking-fast-and-slow-daniel-kahneman": {
-    "img": "/media/covers/livre-thinking-fast-and-slow-daniel-kahneman.jpg",
+    "img": "https://covers.openlibrary.org/b/id/13290711-L.jpg",
     "link": "https://openlibrary.org/works/OL15992072W"
   },
   "manga/berserk": {
-    "img": "/media/covers/manga-berserk.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30002-Cul4OeN7bYtn.jpg",
     "link": "https://anilist.co/manga/30002"
   },
   "manga/blue-lock": {
-    "img": "/media/covers/manga-blue-lock.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx106130-yPNeuSu75ey1.jpg",
     "link": "https://anilist.co/manga/106130"
   },
   "manga/chainsaw-man": {
-    "img": "/media/covers/manga-chainsaw-man.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx105778-euxXZEIfDY2u.png",
     "link": "https://anilist.co/manga/105778"
   },
   "manga/one-piece": {
-    "img": "/media/covers/manga-one-piece.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30013-BeslEMqiPhlk.jpg",
     "link": "https://anilist.co/manga/30013"
   },
   "manga/solo-leveling": {
-    "img": "/media/covers/manga-solo-leveling.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx105398-b673Vt5ZSuz3.jpg",
     "link": "https://anilist.co/manga/105398"
   },
   "manga/vagabond": {
-    "img": "/media/covers/manga-vagabond.jpg",
+    "img": "https://s4.anilist.co/file/anilistcdn/media/manga/cover/large/bx30656-9mW113O7rDnA.png",
     "link": "https://anilist.co/manga/30656"
   }
 }

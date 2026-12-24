@@ -103,6 +103,7 @@ export class DriveIn
         if(src)
         {
             const img = new Image()
+            img.crossOrigin = 'anonymous'
             img.onload = () =>
             {
                 if(this.film() !== film)

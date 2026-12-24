@@ -181,6 +181,7 @@ function image(src)
         const img = new Image()
         img.onload = () => resolve(img)
         img.onerror = reject
+        img.crossOrigin = 'anonymous' // les couvertures viennent d'autres sites : sans ça, la toile ne peut pas devenir une texture
         img.src = src
     })
 }
@@ -213,9 +214,10 @@ function etoiles(note)
 
 function couverture(mesh, src, titre, sousTitre, fond = NUIT)
 {
+    // image absente ou site injoignable : une couverture dessinée, avec le titre
     if(src)
     {
-        loader.load(src, (texture) => materiau(mesh, texture))
+        loader.load(src, (texture) => materiau(mesh, texture), undefined, () => couverture(mesh, null, titre, sousTitre, fond))
         return
     }
     materiau(mesh, toile(512, 512, (ctx, w, h) =>

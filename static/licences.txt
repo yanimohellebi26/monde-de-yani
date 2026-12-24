@@ -37,6 +37,12 @@ Alfa Slab One, de JM Solé (SIL Open Font License 1.1) : les lettres peintes des
 modélisées dans Blender (blender/polices/, texte complet dans blender/polices/OFL-AlfaSlabOne.txt).
 Seules les formes des lettres, converties en maillage, sont publiées dans les modèles 3D.
 
+Couvertures, affiches et pochettes
+----------------------------------
+Elles appartiennent à leurs ayants droit et ne sont copiées ni dans le jeu ni dans son dépôt. Le
+navigateur les charge depuis Open Library (livres), Wikipédia (films), Apple Music (albums, avec
+les extraits de 30 secondes) et AniList (anime, manga). Chaque fiche renvoie vers la page d'origine.
+
 Effets visuels
 --------------
 Les textures des effets (halos, fumée, onde du klaxon, étincelles, LiDAR) sont rendues dans Blender

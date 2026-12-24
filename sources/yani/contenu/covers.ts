@@ -1,6 +1,6 @@
 import data from './covers.json';
 
-/** filled by `npm run covers` : slug → local image path (and preview for music) */
+/** rempli par scripts/adresses-couvertures.mjs : page officielle de chaque œuvre, adresse de son image, extrait pour la musique */
 const covers = data as Record<string, { img?: string; preview?: string; link?: string }>;
 
 export function slug(...parts: string[]) {
