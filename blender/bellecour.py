@@ -611,7 +611,7 @@ def mobilier():
     cols, tubes = [], []
     loc = lambda x, z: (x - gx, -(z - gz))  # noqa: E731
     # quatre candélabres : deux au bord de la route, deux au fond, de part et d'autre de l'axe
-    for x, z in ((-0.4, 1.7), (8.4, 1.7), (-8.0, 14.3), (22.3, 8.4)):
+    for x, z in ((22.3, 8.4),):
         lx, ly = loc(x, z)
         candelabre(F, lx, ly, 0 if x < 20 else math.pi / 2)
         tubes.append((0.2, 3.2, (lx, ly, 1.6)))
@@ -861,7 +861,10 @@ def livre():
     Concept : correctifs/captures-cv-10/ref/cv-livre.png."""
     R = random.Random(9)
     c = LAYOUT["affiches"]["cv"]
+    rz = math.radians(c["angle"])
+    tourne = repere(0, 0, rz)
     F = Fab()
+    F.T = tourne
     I = [Fab(), Fab()]
 
     def stade(hx, r, m=8):
@@ -889,7 +892,7 @@ def livre():
     m = 14
     U = [(k / m) ** 1.5 for k in range(m + 1)]
     for face, sens in ((0, 1), (1, -1)):
-        T = (lambda x, y, z: (x, y, z)) if sens > 0 else (lambda x, y, z: (-x, -y, z))
+        T = tourne if sens > 0 else repere(0, 0, rz + math.pi)
         F.T = I[face].T = T
         for s in (-1, 1):
             for u0, u1 in zip(U, U[1:]):
@@ -940,16 +943,16 @@ def livre():
     F.T = lambda x, y, z: (x, y, z)
     ob = F.objet("cvPhysicalFixed__cv")
     images = [I[0].objet("imageDos__cv"), I[1].objet("imageAffiche__cv")]
-    points = [empty("refPointCv__cv", (0, s * 2.3, 0.4)) for s in (1, -1)]
+    points = [empty("refPointCv__cv", tourne(0, s * 2.3, 0.4)) for s in (1, -1)]
     points[1].name = "refPointCv__cv.001"
     zone = empty("refZoneBounding__cv", (0, 0, 1), (9, 9, 9))
     for s in (-1, 1):
-        lumiere(c["x"], c["z"] + s * 1.8, "or", 6.0, 2.0)
-        for x in (-2.0, 2.0):
-            lumiere(c["x"] + x, c["z"] + s * 1.5, "or", 3.2, 1.2)
+        for x, y, r, f in ((0, 1.8, 6.0, 2.0), (-2.0, 1.5, 3.2, 1.2), (2.0, 1.5, 3.2, 1.2)):
+            lx, ly, _ = tourne(x, s * y, 0)
+            lumiere(c["x"] + lx, c["z"] - ly, "or", r, f)
     return racine("cv", c["x"], c["z"], [ob, *images, *points, zone],
-                  [((3.8, 2.72, 0.5), (0, 0, 0.23), 0), ((2 * xc, 1.1, zh), (0, 0, zh / 2), 0)],
-                  [(1.36, 0.5, (s * 1.9, 0, 0.23)) for s in (-1, 1)], rayon=15)
+                  [((3.8, 2.72, 0.5), (0, 0, 0.23), rz), ((2 * xc, 1.1, zh), (0, 0, zh / 2), rz)],
+                  [(1.36, 0.5, tourne(s * 1.9, 0, 0.23)) for s in (-1, 1)], rayon=15)
 
 
 def main():

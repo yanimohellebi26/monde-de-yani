@@ -506,8 +506,8 @@ export class View
         // et le brouillard, dimensionnés pour l'angle d'origine, laisseraient voir leurs bords
         this.spherical.phiDefault = this.spherical.phi
         this.spherical.phiEdges = { min: this.spherical.phi - Math.PI * 0.12, max: this.spherical.phi + Math.PI * 0.025 }
-        // Yani : au départ, la voiture regarde le portail (sud) ; la caméra est derrière, un peu de biais
-        this.spherical.theta = Math.PI * 0.82
+        // Yani : au départ, la voiture est sur la route, vers l'est ; la caméra est derrière elle, un peu de biais, et voit les pages du livre du CV
+        this.spherical.theta = Math.PI * 1.42
 
         this.spherical.radius = {}
         // Yani : dehors, la caméra recule d'environ 35 % pour voir les façades et les toits (ordinateur,

@@ -82,7 +82,7 @@ export class Map
             // l'épingle se pose sur le bâtiment quand il existe (le point de réapparition est sur la route,
             // à côté) ; le clic emmène toujours au point de réapparition
             const batiment = this.game.world.batiments?.items.get(item.respawnName)
-            // la place : l'épingle au milieu de l'esplanade (le départ est sur le paddock, à côté du cinéma)
+            // la place : l'épingle au milieu de l'esplanade (le départ est sur la route, au nord-ouest du livre du CV)
             const mapPosition = this.worldToMap(item.epingle ?? batiment?.centre ?? respawn.position)
 
             // un vrai bouton : nommé, atteint avec Tab, activé à Entrée ; le nom grossit au survol et au focus

@@ -493,7 +493,7 @@ export class Player
                 this.cadrage = null
                 return
             }
-            this.cadrage = { origine: this.position.clone(), cible: cv.centre.clone(), force: 0, part: 0.55 }
+            this.cadrage = { origine: this.position.clone(), cible: cv.centre.clone(), force: 0, part: 0.35 }
         }
         const c = this.cadrage
         // l'intro passée (Reveal, étape 1 et plus), le cadrage monte en 1,5 s

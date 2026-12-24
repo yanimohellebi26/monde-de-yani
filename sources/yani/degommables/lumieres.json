@@ -1,14 +1,1 @@
-[
-  {"type": "domino", "x": 1.60, "z": 6.95, "rot": 292.4, "chaine": "place"},
-  {"type": "domino", "x": 0.90, "z": 6.67, "rot": 289.6, "chaine": "place"},
-  {"type": "domino", "x": 0.18, "z": 6.47, "rot": 281.2, "chaine": "place"},
-  {"type": "domino", "x": -0.57, "z": 6.40, "rot": 268.6, "chaine": "place"},
-  {"type": "domino", "x": -1.32, "z": 6.50, "rot": 256.5, "chaine": "place"},
-  {"type": "domino", "x": -2.03, "z": 6.73, "rot": 249.3, "chaine": "place"},
-  {"type": "domino", "x": -2.73, "z": 7.01, "rot": 247.7, "chaine": "place"},
-  {"type": "domino", "x": -3.44, "z": 7.28, "rot": 251.7, "chaine": "place"},
-  {"type": "domino", "x": -4.17, "z": 7.46, "rot": 261.2, "chaine": "place"},
-  {"type": "domino", "x": -4.92, "z": 7.49, "rot": 274.2, "chaine": "place"},
-  {"type": "domino", "x": -5.66, "z": 7.36, "rot": 285.4, "chaine": "place"},
-  {"type": "domino", "x": -6.37, "z": 7.12, "rot": 291.5, "chaine": "place"}
-]
+[]

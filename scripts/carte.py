@@ -239,12 +239,12 @@ def dessiner(nom):
                                   monde_vers_px(q["x"] + pk["largeur"] / 2, q["z"] + pk["longueur"] / 2))
         d.line([(cx0, cz0), (cx0, cz1), (cx1, cz1), (cx1, cz0)], fill=pal["ligne"], width=4)
     cv = L["affiches"]["cv"]
-    d.rounded_rectangle((*monde_vers_px(cv["x"] - 3.26, cv["z"] - 1.36), *monde_vers_px(cv["x"] + 3.26, cv["z"] + 1.36)), 1.36 / SIZE * N,
-                        fill=teinte("#ece4d4", pal["lumiere"]))
-    d.rectangle((*monde_vers_px(cv["x"] - 2.95, cv["z"] - 0.95), *monde_vers_px(cv["x"] + 2.95, cv["z"] + 0.95)), fill=teinte("#2a3f7a", pal["lumiere"]))
-    for s in (0, 1):
-        d.rectangle((*monde_vers_px(cv["x"] - 2.7 + 2.75 * s, cv["z"] - 0.72), *monde_vers_px(cv["x"] - 0.05 + 2.75 * s, cv["z"] + 0.72)),
-                    fill=teinte("#f6eedb", pal["lumiere"]))
+    an = -cv["angle"]
+    ct, st = math.cos(math.radians(an)), math.sin(math.radians(an))
+    d.polygon(rectangle(cv["x"], cv["z"], 6.6, 2.7, an), fill=teinte("#ece4d4", pal["lumiere"]))
+    d.polygon(rectangle(cv["x"], cv["z"], 5.9, 1.9, an), fill=teinte("#2a3f7a", pal["lumiere"]))
+    for s in (-1.38, 1.38):
+        d.polygon(rectangle(cv["x"] + ct * s, cv["z"] + st * s, 2.65, 1.44, an), fill=teinte("#f6eedb", pal["lumiere"]))
     # le goudron de la route du nord repasse par-dessus le bord de la place
     for t in GEN["routes"]:
         if t["route"] in ("boucle-ouest", "route-sud", "acces-circuit"):

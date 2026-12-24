@@ -124,13 +124,13 @@ L = {
  # quatre places de parking côte à côte au sud-est de la place, nez au nord. La première (la plus à l'est) est
  # celle du départ.
  "paddock": {"largeur": PADDOCK_L, "longueur": 5.5,
-             "places": [{"x": round(20 - PADDOCK_L * (k + 0.5), 2), "z": 11.1, "angle": 0} for k in range(4)]},
+             "places": [{"x": round(17.25 - PADDOCK_L * (k + 0.5), 2), "z": 11.1, "angle": 0} for k in range(4)]},
  "bowling": {"x": 21 + NE[0], "z0": -53 + NE[1], "z1": -33 + NE[1], "w": 3},
  # le CV : grand panneau au nord de la place, de l'autre côté de la route, parallèle à elle et face à la place,
  # lisible des deux côtés. L'esplanade reste libre, et il ne cache pas la place quand la caméra regarde au sud.
  # Affiches (CV et kiosques) : angle = rotation de Blender, sens antihoraire vu du dessus ; 0 = face au sud.
  # Pour les kiosques : 148 = face à la caméra par défaut (View.js : theta = 0,82 π), −32 = dos à la caméra
- "affiches": {"cv": {"x": 4, "z": 8.6, "angle": 0},
+ "affiches": {"cv": {"x": 19.1, "z": 6, "angle": 80},
               "projets": [{"id": "hemicycle-12", "x": -11.9, "z": -50.3, "angle": -40},
                           {"id": "course-assistant-m1", "x": -73.4, "z": -39.7, "angle": 140},
                           {"id": "lyon", "x": 60.8, "z": 3.6, "angle": -36},
@@ -148,8 +148,8 @@ L = {
  "bivouac": {"x": 12 + NE[0], "z": -53 + NE[1]},
  "peche": {"x0": 16.5, "x1": 8.6, "z": 34, "w": 2.4},
  "portal": {"x": 4, "z": 18, "rot": 0},
- # départ : la première place du paddock
- "spawn": {"x": round(20 - PADDOCK_L * 0.5, 2), "z": 11.1, "angle": 0},
+ # départ : sur la route, le long de la place, face au livre du CV ; tout droit, la voie est libre
+ "spawn": {"x": 5, "z": -2.6, "angle": 100},
  "track": {"x": -50 + SO[0], "z": 56 + SO[1], "straight": 16, "r": 9, "w": 3},
  "pool": {"x": -50 + SO[0], "z": 56 + SO[1], "w": 14, "d": 6},
  # Car-Foot (sprint 3) : mini-stade à l'ouest de la piste, grand axe nord-sud. x, z = centre du terrain ; demiX,

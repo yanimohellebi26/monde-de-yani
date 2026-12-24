@@ -450,7 +450,11 @@ export class Autopilote
         const respawn = this.game.respawns.getByName(nomRespawn)
         if(!respawn)
             return false
-        const parti = this.partir(respawn.position.x, respawn.position.z, nom)
+        // la place : devant les pages du livre du CV, pas au point de départ (sur la route, le livre au loin)
+        const cv = nomRespawn === 'landing' ? this.game.map?.arrivees?.cible('landing') : null
+        const parti = cv
+            ? this.partir(cv.x + cv.dx * 5, cv.z + cv.dz * 5, nom)
+            : this.partir(respawn.position.x, respawn.position.z, nom)
         if(parti)
             this.nomRespawn = nomRespawn
         return parti

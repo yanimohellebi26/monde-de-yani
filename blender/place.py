@@ -918,7 +918,7 @@ def place_centrale(Zone, GEN):
     zn = P["z"] - P["demiZ"]
     # (scripts/placements.py pose les bancs et les platanes entre eux)
     for x, z in ((X0 + 0.9, zn + 1.3), (X0 + 0.9, Z1 - 3.0), (entree - 5.15, 15.45), (entree + 5.15, 15.45),
-                 ((PADDOCK["places"][1]["x"] + PADDOCK["places"][2]["x"]) / 2, Z1 - b / 2), (X1 - 0.9, Z1 - 0.9),
+                 (14.5, Z1 - b / 2), (X1 - 0.9, Z1 - 0.9),
                  (X1 - 0.9, zn + 4.6)):   # sprint 6 : celui-ci était à 0,8 m de la route sud (zn + 3,4)
         lampadaire(Z, x, z)
     return Z.build(24)

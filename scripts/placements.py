@@ -163,6 +163,7 @@ for zz in range(int(bo["z0"]) - 2, int(bo["z1"]) + 3, 3):
 # cinq affiches de projets, clairière de l'ancien panneau du CV (vue dégagée vers la place) et ponton de pêche : rien devant, rien dessus
 _a = L["affiches"]
 taken.append((13, -10.8, 5.0))
+taken.append((_a["cv"]["x"], _a["cv"]["z"], 2.6))      # le livre du CV
 for _pn in L.get("panneaux", []):
     taken.append((_pn["x"], _pn["z"], 2.2))
 _n = math.radians(-10.6)

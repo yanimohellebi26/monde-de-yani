@@ -463,7 +463,8 @@ export class Place
         if(!a)
             return
         const zb = 0.86, H = 3.85, page = 2.75
-        const versMonde = (x, y, z) => new THREE.Vector3(a.x + x, z, a.z - y)
+        const c = Math.cos(a.angle * Math.PI / 180), s = Math.sin(a.angle * Math.PI / 180)
+        const versMonde = (x, y, z) => new THREE.Vector3(a.x + x * c - y * s, z, a.z - (x * s + y * c))
         const morceaux = []
         for(const cote of [ -1, 1 ])
             for(const xx of [ - page / 2, page / 2 ])
