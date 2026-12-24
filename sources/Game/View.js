@@ -842,7 +842,7 @@ export class View
     regarder()
     {
         const game = this.game
-        // en troisième personne, la vue ne tourne qu'à la souris (glisser ou pointeur verrouillé), jamais seule
+        // en troisième personne, la vue suit le personnage (suivrePieton) ou un geste, pas la position de la souris
         const libre = this.mode === View.MODE_DEFAULT && !this.cinematic.active && game.inputs.filters.has('wandering') && game.inputs.mode !== Inputs.MODE_TOUCH && !this.basseVoulue()
         const cible = libre ? this.regard.cible : 0
         const valeur = this.regard.valeur + (cible - this.regard.valeur) * (1 - Math.exp(- 3.5 * game.ticker.delta))
@@ -917,6 +917,11 @@ export class View
         if(this.mode !== View.MODE_DEFAULT || this.cinematic.active || !game.player)
             return
         const poursuite = this.poursuiteVoulue()
+        if(game.pieton?.actif && this.tpsVoulu())
+        {
+            this.suivrePieton()
+            return
+        }
         if(game.ticker.elapsed - this.orbite.dernierGeste < (poursuite ? RETOUR_VOITURE : 1.2))
             return
 
@@ -954,11 +959,7 @@ export class View
         let cap = null
         let force = 0
         const pieton = game.pieton
-        // troisième personne : comme dans Minecraft, la caméra ne bouge qu'à la souris, à la manette ou au
-        // doigt ; avancer en diagonale va tout droit (elle tournait avec le personnage, qui finissait en rond)
-        if(pieton?.actif && this.tpsVoulu())
-            return
-        else if(pieton?.actif)
+        if(pieton?.actif)
         {
             const v = Math.hypot(pieton.vitesse.x, pieton.vitesse.z)
             if(v > 0.6)
@@ -997,6 +998,55 @@ export class View
             this.spherical.theta += pas
             this.optimalArea.needsUpdate = true
         }
+    }
+
+    /**
+     * Yani : à pied, la caméra passe d'elle-même dans le dos du personnage dès qu'il change de direction.
+     * Touches (et stick tiré vers soi) : le cap reste celui de l'appui, `pieton.decalageSuivi` retient ce dont
+     * la caméra a tourné seule ; on marche donc tout droit pendant qu'elle se replace, sans tourner en rond.
+     * Stick : il dirige comme un volant, la caméra suit plus doucement.
+     * Un geste (souris, doigt, stick droit) garde la main 0,8 s.
+     */
+    suivrePieton()
+    {
+        const game = this.game
+        const tps = this.tps
+        const pieton = game.pieton
+        const dt = Math.min(game.ticker.delta, 1 / 20)
+        const vitesse = Math.hypot(pieton.vitesse.x, pieton.vitesse.z)
+        const { repere } = pieton
+        let voulue = 0
+        if(repere.source && vitesse > 0.6 && game.ticker.elapsed - this.orbite.dernierGeste > 0.8)
+        {
+            let ecart = Math.atan2(pieton.vitesse.x, pieton.vitesse.z) + Math.PI - this.spherical.theta
+            ecart = Math.atan2(Math.sin(ecart), Math.cos(ecart))
+            // demi-tour : on garde le sens déjà pris (à 180°, le signe de l'écart saute d'une image à l'autre)
+            if(Math.abs(ecart) > 2.6 && Math.abs(tps.suivi) > 0.05 && Math.sign(ecart) !== Math.sign(tps.suivi))
+                ecart += Math.sign(tps.suivi) * Math.PI * 2
+            const allure = Math.min(1, vitesse / 2.5)
+            if(repere.fixe)
+            {
+                // un petit pas en arrière ne fait pas pivoter toute la vue
+                const attente = Math.abs(ecart) > 2.4 && Math.abs(tps.suivi) < 0.05 ? 0.3 : 0
+                if(game.ticker.elapsed - repere.depuis >= attente)
+                    voulue = clamp(ecart * 3.4, -3, 3) * allure
+            }
+            else
+                voulue = clamp(Math.sign(ecart) * Math.max(0, Math.abs(ecart) - 0.12) * 2, -1.5, 1.5) * allure
+            if(game.conduite?.reduits)
+                voulue *= 0.5
+        }
+        tps.suivi += (voulue - tps.suivi) * (1 - Math.exp(- 8 * dt))
+        if(Math.abs(tps.suivi) < 1e-3)
+        {
+            tps.suivi = 0
+            return
+        }
+        const pas = tps.suivi * dt
+        this.spherical.theta += pas
+        if(repere.fixe)
+            pieton.decalageSuivi += pas
+        this.optimalArea.needsUpdate = true
     }
 
     /**
@@ -1056,6 +1106,8 @@ export class View
             dummy: new THREE.PerspectiveCamera(),
             vise: new THREE.Vector3(),
             dernierGeste: -Infinity,
+            // vitesse à laquelle la caméra se replace dans le dos du personnage (rad/s, voir suivrePieton)
+            suivi: 0,
             verrou: false,
             libereA: -Infinity,
             flouBase: null,
@@ -1296,6 +1348,8 @@ export class View
         if(!pieton)
             return
         this.spherical.theta = pieton.cap + Math.PI
+        pieton.decalageSuivi = 0
+        this.tps.suivi = 0
         this.regard.valeur = 0
         this.regard.cible = 0
         this.tps.libre = this.tps.distance

@@ -91,6 +91,9 @@ export class Pieton
         this.patins = false
         this.nage = false
         this.auSol = false
+        // suivi de la caméra à pied (voir reperer et View.suivrePieton)
+        this.repere = { cle: null, source: null, fixe: false, depuis: 0 }
+        this.decalageSuivi = 0
         this.position = new THREE.Vector3(0, -50, 0)
         this.vitesse = new THREE.Vector3()
         this.cap = 0
@@ -267,6 +270,8 @@ export class Pieton
         if(actions.get('right').active) x += 1
         if(actions.get('left').active) x -= 1
 
+        const clavier = x !== 0 || y !== 0
+
         const joystick = this.game.inputs.gamepad?.joysticks?.left
         if(x === 0 && y === 0 && joystick?.active)
         {
@@ -284,9 +289,12 @@ export class Pieton
             y = s.y
         }
 
+        this.reperer(clavier ? 'touches' : x !== 0 || y !== 0 ? 'stick' : null, x, y)
+
         // l'avant est l'angle horizontal de la caméra (le même en troisième personne et vue du dessus) :
-        // plus robuste que la direction de l'objet caméra, mélangée pendant les transitions
-        const theta = this.game.view.spherical.theta
+        // plus robuste que la direction de l'objet caméra, mélangée pendant les transitions. On en retire ce
+        // dont la caméra a tourné seule depuis l'appui : la touche garde son cap (View.suivrePieton)
+        const theta = this.game.view.spherical.theta - this.decalageSuivi
         const avant = TMP.set(- Math.sin(theta), 0, - Math.cos(theta))
         const droite = TMP2.set(- avant.z, 0, avant.x)
         // vecteur partagé, relu dans la même image seulement
@@ -294,6 +302,28 @@ export class Pieton
         if(d.lengthSq() > 1)
             d.normalize()
         return d
+    }
+
+    /** repère de marche : un nouvel appui (autre touche, stick relâché) repart de la vue du moment */
+    reperer(source, x, y)
+    {
+        const r = this.repere
+        let cle = source
+        if(source === 'touches')
+            cle = `${x},${y}`
+        else if(source === 'stick')
+        {
+            // stick tiré vers soi : même traitement qu'une touche, la caméra fait le tour du personnage
+            const angle = Math.abs(Math.atan2(x, y))
+            cle = angle > (r.cle === 'arriere' ? 2.1 : 2.45) ? 'arriere' : 'stick'
+        }
+        if(cle === r.cle)
+            return
+        r.cle = cle
+        r.source = source
+        r.fixe = source === 'touches' || cle === 'arriere'
+        r.depuis = this.game.ticker.elapsed
+        this.decalageSuivi = 0
     }
 
     // ------------------------------------------------------------------ voiture
