@@ -111,23 +111,24 @@ export class Overlay
         })
     }
 
-    show(callback)
+    // Yani : durées réglables, la visite express enchaîne des fondus plus courts
+    show(callback, duration = 2)
     {
         this.inverted.value = 0
         this.mesh.visible = true
         this.sounds.show.play()
-        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration: 2, onComplete: () =>
+        gsap.to(this.progress, { value: 1, ease: 'power1.inOut', overwrite: true, duration, onComplete: () =>
         {
             if(typeof callback === 'function')
                 callback()
         } })
     }
 
-    hide(callback)
+    hide(callback, duration = 4)
     {
         this.inverted.value = 1
         this.sounds.hide.play()
-        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration: 4, onComplete: () =>
+        gsap.to(this.progress, { value: 0, ease: 'power1.inOut', overwrite: true, duration, onComplete: () =>
         {
             this.mesh.visible = false
 

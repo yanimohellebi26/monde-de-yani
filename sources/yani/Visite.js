@@ -21,6 +21,8 @@ import './visite.css'
 
 const PAUSE = 11          // secondes par arrêt
 const SAUT = 36          // mètres de route conduits avant chaque lieu lointain
+// le fondu ne cache aucun chargement (le labo est attendu avant) : deux fois plus court que ceux du jeu
+const FONDU = { aller: 1, retour: 2 }
 const MARGE = 14         // un trajet de moins de SAUT + MARGE mètres se fait entièrement en pilote auto
 
 const fiche = (piece, cle) => () => window.dispatchEvent(new CustomEvent('yani:contenu', { detail: { piece, cle } }))
@@ -295,7 +297,7 @@ export class Visite
             if(!this.actif)
             {
                 this.fondu = false
-                g.overlay.hide()
+                g.overlay.hide(null, FONDU.retour)
                 return
             }
             if(g.salle?.batiment)
@@ -312,10 +314,10 @@ export class Visite
             g.physicalVehicle.moveTo(g.map.arrivees.degager(position, lacet), lacet)
             g.player.state = Player.STATE_DEFAULT
             this.recadrer()
-            g.overlay.hide()
+            g.overlay.hide(null, FONDU.retour)
             this.fondu = false
             g.ticker.wait(2, suite)
-        })
+        }, FONDU.aller)
     }
 
     suivante()
@@ -379,7 +381,7 @@ export class Visite
         {
             this.fondu = false
             if(!this.actif)
-                return g.overlay.hide()
+                return g.overlay.hide(null, FONDU.retour)
             if(etape.lieu === 'phare' && g.archipel?.etat === 'cache')
                 g.archipel.montrer(true)
             for(const d of [ 0, - 3, 3, - 6, 6, - 9 ])
@@ -394,10 +396,10 @@ export class Visite
                 break
             }
             this.recadrer()
-            g.overlay.hide()
+            g.overlay.hide(null, FONDU.retour)
             // deux images : la vitesse et le cap de la voiture sont relus après le pas de physique
             g.ticker.wait(2, () => this.actif && suite())
-        })
+        }, FONDU.aller)
     }
 
     conduire()
