@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [master, portfolio-upgrade]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  construire-et-ouvrir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # la même commande que Vercel (vercel.json)
+      - run: bash scripts/construire.sh
+      # ouvre dist/ dans le Chrome du runner, en rendu logiciel
+      - run: npm run verifier -- --captures captures
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: ignore

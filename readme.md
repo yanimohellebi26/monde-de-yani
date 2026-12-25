@@ -1,5 +1,14 @@
 # Le monde de Yani
 
+**Jouer : [monde-de-yani.vercel.app](https://monde-de-yani.vercel.app)** (ordinateur ou téléphone, en français ou en anglais)
+
+![La place de l'île : le livre du CV, le paddock et ses voitures, les façades lyonnaises](docs/captures/place.webp)
+
+*In English: a small 3D island you explore by car, on foot or on skates. Each building holds one of my
+interests, my projects are fished out of a pond, and a self-driving buggy gives a 90-second tour. It is built
+on the engine of Bruno Simon's folio-2025 (MIT); the island, buildings, characters and mini-games are mine,
+modelled with Blender scripts. The game itself is available in English.*
+
 Une petite île en 3D qu'on visite en voiture, à pied ou en patins. Chaque bâtiment correspond à une
 chose que j'aime : la bibliothèque pour mes lectures, le cinéma, le disquaire, le musée de mes
 dessins, la salle de sport, la salle des écrits, la salle anime et manga, l'arcade et mon bureau.
@@ -7,6 +16,13 @@ Au sud-ouest, il y a une piste d'athlétisme avec un chrono et une piscine. Au n
 automobile chronométré, avec un bowling au milieu de la boucle.
 
 Mon portfolio pro est sur [yanimohellebi.tech](https://yanimohellebi.tech). Ici, c'est le reste.
+
+| L'îlot du phare et le labo ouvert | L'étang, où l'on pêche mes projets | Au téléphone |
+| --- | --- | --- |
+| ![L'îlot du phare, avec le labo vu sans son toit](docs/captures/phare.webp) | ![L'étang et son ponton, au milieu des cerisiers](docs/captures/etang.webp) | <img src="docs/captures/telephone.webp" width="180" alt="Le jeu sur téléphone, avec ses commandes tactiles"> |
+
+Les listes de livres, films, albums, animes et jeux, et les records de sport, sont encore des exemples :
+le jeu l'indique sur chaque panneau concerné.
 
 ## D'où vient le moteur
 
@@ -33,10 +49,15 @@ Ce qui est fait pour ce projet :
 Il faut Node.js. Copier `.env.example` en `.env`, puis :
 
 ```bash
-npm install --force
-npm run dev      # adresse affichée par Vite (port 5173 par défaut)
-npm run build    # version de production dans dist/
+npm ci
+npm run dev       # adresse affichée par Vite (port 5173 par défaut)
+npm run build     # version de production dans dist/
+npm run verifier  # ouvre dist/ dans Chrome et vérifie que le jeu démarre
 ```
+
+À chaque push, la CI refait ces deux dernières étapes : le bouton « Jouer » doit apparaître sans erreur, tous
+les boutons doivent avoir un nom, et un navigateur sans 3D ou un fichier manquant doit donner le bon message
+(`sources/yani/Panne.js`).
 
 Dans le `.env`, laisser `VITE_COMPRESSED` vide : les textures de l'île sont en PNG.
 
@@ -97,4 +118,4 @@ Les images de référence générées avant la modélisation sont dans `concepts
 
 Le code d'origine est sous licence MIT, © 2025 Bruno Simon (`license.md`). Les trois musiques sont de
 [Kounine](https://linktr.ee/Kounine), sous licence CC0. Les bruitages de folio-2025 viennent de banques de
-sons sous licence : ils ne sont pas publiés, donc en ligne le jeu n'a que la musique.
+sons sous licence : ils ne sont pas publiés. Ceux du jeu sont synthétisés dans `sources/yani/Sons.js`.

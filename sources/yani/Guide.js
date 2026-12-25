@@ -101,7 +101,7 @@ export class Guide
                 </div>
                 <button type="button" class="passer">${t({ fr: 'Passer', en: 'Skip' })}</button>
             </div>
-            <button type="button" class="rappel"></button>
+            <button type="button" class="rappel" hidden></button>
         `
         this.carte = this.element.querySelector('.carte-guide')
         this.rappel = this.element.querySelector('.rappel')

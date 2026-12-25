@@ -72,7 +72,7 @@ import { PreRenderer } from './PreRenderer.js'
 import { Options } from './Options.js'
 import gsap from 'gsap'
 import { Map } from './Map.js'
-import { t } from '../yani/langue.js'
+import { afficherPanne, genreDePanne, passerEnWebGL } from '../yani/Panne.js'
 
 export class Game
 {
@@ -97,33 +97,12 @@ export class Game
     erreurChargement(erreur)
     {
         console.error('Démarrage > le jeu n\'a pas pu se charger', erreur)
-        if(document.querySelector('.yani-erreur'))
+        // la page se recharge déjà avec WebGL : l'erreur vient de l'affichage perdu
+        if(this.rendering?.perdu)
             return
-
-        const boite = document.createElement('div')
-        boite.className = 'yani-erreur'
-        boite.setAttribute('role', 'alert')
-        boite.style.cssText = 'position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 24px; background: rgba(8, 14, 32, 0.86); color: #f4f1e8; font: 500 17px/1.5 Nunito, system-ui, sans-serif; text-align: center;'
-        const carte = document.createElement('div')
-        carte.style.cssText = 'max-width: 420px; display: grid; gap: 14px; justify-items: center;'
-        const titre = document.createElement('strong')
-        titre.style.cssText = 'font-size: 21px;'
-        titre.textContent = t({ fr: 'Le jeu n\'a pas pu se charger', en: 'The game could not load' })
-        const texte = document.createElement('p')
-        texte.style.margin = '0'
-        texte.textContent = t({ fr: 'Un fichier n\'est pas arrivé, sans doute à cause du réseau. Vérifie ta connexion, puis recharge la page.', en: 'A file did not come through, probably because of the network. Check your connection, then reload the page.' })
-        const detail = document.createElement('small')
-        detail.style.cssText = 'opacity: 0.6; word-break: break-all;'
-        detail.textContent = erreur?.fichier ?? erreur?.message ?? ''
-        const bouton = document.createElement('button')
-        bouton.type = 'button'
-        bouton.textContent = t({ fr: 'Recharger', en: 'Reload' })
-        bouton.style.cssText = 'padding: 10px 22px; border: 0; border-radius: 999px; background: #f2c14e; color: #0d1730; font: inherit; font-weight: 700; cursor: pointer;'
-        bouton.addEventListener('click', () => location.reload())
-        carte.append(titre, texte, detail, bouton)
-        boite.append(carte)
-        document.body.append(boite)
-        bouton.focus()
+        if(erreur?.graphique && passerEnWebGL())
+            return
+        afficherPanne(genreDePanne(erreur), erreur?.fichier ?? erreur?.message ?? '')
     }
 
     async init()
