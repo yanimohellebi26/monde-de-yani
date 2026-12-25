@@ -29,7 +29,8 @@ function lire()
 /** l'état noté avant le rechargement, ou null (premier chargement, ou stockage refusé) */
 export const reprise = lire()
 
-avantChangementDeLangue(() =>
+/** note la place du joueur : avant un changement de langue, ou quand l'affichage 3D lâche (Panne.js) */
+export function noterPlace()
 {
     const game = Game.getInstance()
     const voiture = game?.physicalVehicle
@@ -45,7 +46,9 @@ avantChangementDeLangue(() =>
         sessionStorage.setItem(CLE, JSON.stringify(etat))
     }
     catch(e) {}
-})
+}
+
+avantChangementDeLangue(noterPlace)
 
 /** remet le joueur là où il était (appelé par Reveal quand l'intro est sautée) */
 export function reprendre()

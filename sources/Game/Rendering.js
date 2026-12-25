@@ -3,6 +3,7 @@ import { pass, mrt, output, emissive, renderOutput, vec4 } from 'three/tsl'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { Game } from './Game.js'
 import { cheapDOF } from './Passes/cheapDOF.js'
+import { afficherPanne, passerEnWebGL, webglForce } from '../yani/Panne.js'
 
 export class Rendering
 {
@@ -39,7 +40,8 @@ export class Rendering
         this.renderer = new THREE.WebGPURenderer({
             canvas: this.game.canvasElement,
             powerPreference: 'high-performance',
-            forceWebGL: false,
+            // Yani : vrai quand WebGPU a déjà lâché dans cet onglet (Panne.js)
+            forceWebGL: webglForce(),
             antialias: this.game.viewport.pixelRatio < 2,
             // Yani : mesure du temps GPU, seulement avec #profil dans l'adresse
             trackTimestamp: location.hash.includes('profil')
@@ -70,8 +72,27 @@ export class Rendering
         // Make the renderer control the ticker
         this.renderer.setAnimationLoop((elapsedTime) => { this.game.ticker.update(elapsedTime) })
 
-        return this.renderer
-            .init()
+        // Yani : la carte graphique peut couper l'affichage en cours de partie. WebGPU : on recharge une fois
+        // avec WebGL ; WebGL, ou WebGL déjà essayé : on le dit
+        const parDefaut = this.renderer.onDeviceLost
+        this.renderer.onDeviceLost = (info) =>
+        {
+            parDefaut.call(this.renderer, info)
+            if(this.perdu)
+                return
+            this.perdu = true
+            if(info.api !== 'WebGPU' || !passerEnWebGL())
+                afficherPanne('perdue')
+        }
+
+        try
+        {
+            await this.renderer.init()
+        }
+        catch(cause)
+        {
+            throw Object.assign(new Error(cause?.message ?? String(cause), { cause }), { graphique: true })
+        }
     }
 
     /**

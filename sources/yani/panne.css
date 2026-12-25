@@ -1,0 +1,97 @@
+/* Le jeu ne démarre pas, ou la 3D s'est arrêtée : un message, une action, et l'île en vidéo si la 3D manque */
+
+.yani-panne {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    align-items: center;
+    justify-items: center;
+    overflow-y: auto;
+    background: #0c1530;
+    color: #eef1ff;
+    font-family: "Bricolage Grotesque", "Nunito", system-ui, sans-serif;
+}
+
+.yani-panne .message {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 520px;
+    padding: 32px 28px;
+}
+.yani-panne h1 {
+    margin: 0 0 14px;
+    font-size: clamp(28px, 3.4vw, 44px);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.01em;
+    color: #ffffff;
+    text-wrap: balance;
+}
+.yani-panne p {
+    margin: 0 0 24px;
+    font-size: 17px;
+    line-height: 1.5;
+    color: #c4cdee;
+}
+.yani-panne .recharger {
+    min-height: 48px;
+    padding: 0 24px;
+    border: none;
+    border-radius: 999px;
+    background: #ffd36b;
+    color: #0c1530;
+    font: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.15s ease-in;
+}
+.yani-panne .recharger:hover { background: #ffe19a; }
+.yani-panne .ailleurs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+    margin: 14px 0 0;
+}
+.yani-panne .ailleurs a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #eef1ff;
+    text-decoration: underline;
+    text-decoration-color: #6f7fb5;
+    text-underline-offset: 4px;
+}
+.yani-panne .ailleurs a:hover { text-decoration-color: #ffd36b; }
+.yani-panne small {
+    display: block;
+    margin-top: 14px;
+    font-size: 13px;
+    line-height: 1.4;
+    color: #8f9cc8;
+    overflow-wrap: anywhere;
+}
+.yani-panne small:empty { display: none; }
+.yani-panne :is(button, a):focus-visible { outline: 2px solid #ffd36b; outline-offset: 3px; }
+
+.yani-panne video {
+    display: block;
+    width: 100%;
+    background: #101d42;
+    object-fit: cover;
+}
+
+@media (min-width: 900px) {
+    .yani-panne.avec-video { grid-template-columns: minmax(400px, 2fr) 3fr; }
+    .yani-panne.avec-video .message { padding: 48px; }
+    .yani-panne.avec-video video {
+        order: 1;
+        height: 100%;
+        min-height: 100vh;
+    }
+}
+@media (max-width: 899px) {
+    .yani-panne.avec-video { align-content: start; }
+    .yani-panne video { aspect-ratio: 16 / 10; max-height: 46vh; }
+}
