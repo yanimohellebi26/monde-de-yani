@@ -258,6 +258,7 @@ export class Passeport
         this.annonce.type = 'button'
         this.annonce.className = 'yani-tampon-annonce'
         this.annonce.inert = true
+        this.annonce.setAttribute('aria-label', t({ fr: 'Ouvrir le passeport', en: 'Open the passport' }))
         this.annonce.addEventListener('click', () =>
         {
             this.cacherAnnonce()

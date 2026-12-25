@@ -415,6 +415,8 @@ export class Autopilote
         const conteneur = modal.element.querySelector('.js-map-container')
         ;(conteneur?.parentElement ?? modal.element).append(bouton)
         modal.events.on('open', () => this.majCarte())
+        // son texte vient à l'ouverture de la carte (majCarte) : vide, il reste caché
+        bouton.hidden = true
     }
 
     majCarte()

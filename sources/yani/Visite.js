@@ -131,9 +131,9 @@ export class Visite
                     <p class="texte"></p>
                 </div>
                 <div class="actions">
-                    <button type="button" class="bouton fiche"></button>
-                    <button type="button" class="bouton suivant"></button>
-                    <button type="button" class="bouton discret quitter"></button>
+                    <button type="button" class="bouton fiche" hidden></button>
+                    <button type="button" class="bouton suivant" hidden></button>
+                    <button type="button" class="bouton discret quitter">${t({ fr: 'Quitter la visite', en: 'Leave the tour' })}</button>
                 </div>
                 <div class="barre" aria-hidden="true"><i></i></div>
             </div>
